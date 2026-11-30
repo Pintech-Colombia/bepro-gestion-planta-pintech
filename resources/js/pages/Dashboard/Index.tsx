@@ -164,7 +164,7 @@ export default function Dashboard({
                                 icon={Factory}
                                 label="Kilos producidos en el mes"
                                 value={`${formatKind(production_month.kilograms.value, 'quantity', '0')} kg`}
-                                change={production_month.kilograms.change}
+                                comparison={production_month.kilograms}
                             />
                             <KpiCard
                                 icon={TrendingUp}
@@ -174,7 +174,7 @@ export default function Dashboard({
                                     'percent',
                                     'Sin datos',
                                 )}
-                                change={production_month.average_yield.change}
+                                comparison={production_month.average_yield}
                                 changeUnit="points"
                             />
                             <KpiCard
@@ -185,7 +185,7 @@ export default function Dashboard({
                                     'units',
                                     '0',
                                 )}
-                                change={production_month.completed.change}
+                                comparison={production_month.completed}
                             />
                             <KpiCard
                                 icon={TriangleAlert}
@@ -195,7 +195,7 @@ export default function Dashboard({
                                     'units',
                                     '0',
                                 )}
-                                change={production_month.overconsumption.change}
+                                comparison={production_month.overconsumption}
                                 higherIsBetter={false}
                             />
                         </>
@@ -210,17 +210,17 @@ export default function Dashboard({
                                     'clientPrice',
                                     '$0',
                                 )}
-                                change={quotes.quoted_value.change}
+                                comparison={quotes.quoted_value}
                             />
                             <KpiCard
                                 icon={Handshake}
-                                label="Cotizaciones aceptadas"
+                                label="Tasa de aceptación del mes"
                                 value={formatKind(
                                     quotes.acceptance_rate.value,
                                     'percent',
                                     'Sin cotizaciones',
                                 )}
-                                change={quotes.acceptance_rate.change}
+                                comparison={quotes.acceptance_rate}
                                 changeUnit="points"
                             />
                         </>
@@ -304,7 +304,7 @@ export default function Dashboard({
                     {production_open && (
                         <DashboardListCard
                             title="OP abiertas"
-                            summary={`${count(production_open.pending, 'pendiente', 'pendientes')} · ${count(production_open.in_progress, 'en curso', 'en curso')}${production_open.returned > 0 ? ` (${count(production_open.returned, 'devuelta', 'devueltas')})` : ''}`}
+                            summary={`${count(production_open.pending, 'pendiente', 'pendientes')} · ${count(production_open.in_progress, 'en curso', 'en curso')} · ${count(production_open.in_review, 'en revisión', 'en revisión')}${production_open.returned > 0 ? ` (${count(production_open.returned, 'devuelta', 'devueltas')})` : ''}`}
                             items={production_open.orders.map(
                                 productionOrderItem,
                             )}

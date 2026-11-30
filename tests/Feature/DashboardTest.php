@@ -460,8 +460,8 @@ test('the production trend groups kilograms by day, week and month', function ()
     $this->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('production_trend.days', 30)
-            ->where('production_trend.days.29', ['period' => '2026-11-20', 'kilograms' => '0'])
-            ->where('production_trend.days.27', ['period' => '2026-11-18', 'kilograms' => '0'])
+            ->where('production_trend.days.29', ['period' => '2026-11-20', 'kilograms' => '0.0'])
+            ->where('production_trend.days.27', ['period' => '2026-11-18', 'kilograms' => '0.0'])
             ->where('production_trend.days.26', ['period' => '2026-11-17', 'kilograms' => '40.0'])
             ->has('production_trend.weeks', 12)
             // La semana del lunes 16 suma las dos.
@@ -522,4 +522,47 @@ test('the cost figures value the raw material stock and need costs.view', functi
     actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
     $this->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page->missing('costs'));
+});
+
+// Restar meses a un 31 desborda (31 de enero − 11 meses = 3 de marzo): la barra de febrero quedaba sin sus OP.
+test('the 12-month trend keeps the oldest month on the 31st', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-31 15:00:00', 'UTC'));
+    dashboardCompletedOrder('OP-2026-0030', '2026-02-10', '75');
+
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_trend.months.0', ['period' => '2026-02', 'kilograms' => '75.0']));
+});
+
+test('a chart bar and the month figure round the same total', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    foreach (['OP-2026-0040', 'OP-2026-0041', 'OP-2026-0042'] as $number) {
+        dashboardCompletedOrder($number, '2026-11-20', '10.29');
+    }
+
+    actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_month.kilograms.value', '30.9')
+            ->where('production_trend.days.29.kilograms', '30.9')
+            ->where('production_trend.months.11.kilograms', '30.9'));
+});
+
+test('orders in review stay in the open list for whoever cannot review them', function () {
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_open.in_review', 1)
+            ->has('production_open.orders', 3)
+            ->where('production_open.orders', fn ($orders) => collect($orders)->contains('order_number', 'OP-2026-0003')));
+
+    // Quien revisa ya las tiene en «OP por revisar»: en su lista no se repiten, pero el conteo sí está.
+    actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_open.in_review', 1)
+            ->has('production_open.orders', 2));
 });

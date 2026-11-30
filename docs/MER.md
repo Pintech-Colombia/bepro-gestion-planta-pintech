@@ -1144,7 +1144,8 @@ Algunas tienen además una restricción `CHECK` en PostgreSQL.
 | `PaintDevelopmentRequestStatus` | `paint_development_requests.status` | draft, submitted, in_review, approved, rejected |
 
 Enums sin columna propia: `SystemRole` (nombres de `roles.name` de los roles del sistema), `Permission` y
-`PermissionModule` (catálogo de `permissions.name`, ver `MATRIZ_RBAC.md`) y `DashboardProfile` (vista del dashboard).
+`PermissionModule` (catálogo de `permissions.name`, ver `MATRIZ_RBAC.md`). El dashboard no tiene perfiles: sus bloques
+se deciden por permiso (`DashboardService`).
 
 ## 5. Notas de implementación
 

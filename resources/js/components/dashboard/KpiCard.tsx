@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
+import type { Kpi } from '@/components/dashboard/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatKind } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -11,10 +12,10 @@ type Props = {
     /** La cifra ya formateada. */
     value: string;
     /**
-     * Cambio contra el mes anterior, calculado en el servidor; null si no hay con qué comparar. Sin la prop, la cifra no
-     * se compara (el valor del inventario es a hoy) y en su lugar va `note`.
+     * La cifra del mes con la del anterior y el cambio, calculados en el servidor. Sin la prop, la cifra no se compara
+     * (el valor del inventario es a hoy) y en su lugar va `note`.
      */
-    change?: string | null;
+    comparison?: Kpi;
     note?: string;
     /** `percent`: el cambio es un % del mes anterior. `points`: la cifra ya es un %, el cambio va en puntos. */
     changeUnit?: 'percent' | 'points';
@@ -30,15 +31,15 @@ export function KpiCard({
     icon: Icon,
     label,
     value,
-    change,
+    comparison,
     note,
     changeUnit = 'percent',
     higherIsBetter = true,
 }: Props) {
-    const numericChange =
-        change === null || change === undefined ? 0 : Number(change);
+    const change = comparison?.change ?? null;
+    const numericChange = change === null ? 0 : Number(change);
     const direction =
-        change === null || change === undefined || numericChange === 0
+        change === null || numericChange === 0
             ? 'flat'
             : numericChange > 0
               ? 'up'
@@ -51,9 +52,14 @@ export function KpiCard({
             : direction === 'down'
               ? ArrowDownRight
               : ArrowRight;
+    // Sin cambio, se dice por qué: no es lo mismo que falte este mes, el anterior o que el anterior haya sido 0.
     const changeText =
         change === null
-            ? 'Sin datos del mes anterior'
+            ? comparison?.value === null
+                ? 'Sin datos este mes'
+                : comparison?.previous === null
+                  ? 'Sin datos del mes anterior'
+                  : 'El mes anterior fue 0: sin % de cambio'
             : `${numericChange > 0 ? '+' : ''}${
                   changeUnit === 'points'
                       ? `${formatKind(change, 'quantity')} pts`
@@ -71,7 +77,7 @@ export function KpiCard({
                     />
                 </div>
                 <p className="text-2xl font-semibold tabular-nums">{value}</p>
-                {change === undefined ? (
+                {comparison === undefined ? (
                     <p className="text-xs text-muted-foreground">{note}</p>
                 ) : (
                     <p

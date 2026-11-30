@@ -202,12 +202,13 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
   (ruta `DELETE settings/profile`); una cuenta solo la desactiva un Admin.
 - **Cambio de bodega activa** (`warehouses.set-current`): todo usuario autenticado, pero solo entre sus bodegas asignadas
   (o todas, con `warehouses.view_all`).
-- **Dashboard:** no hay permisos `dashboard.*` por tarjeta. La entrada exige `dashboard.view`. Se conservan las 4 vistas,
-  elegidas por permiso: `users.view` → administración, `production_orders.create` → producción, `production_orders.view` →
-  planta, `quotations.view_own|view_all` o `sales_orders.view_own|view_all` → comercial; si no aplica ninguna, vista vacía.
-  Dentro de cada vista, cada tarjeta solo aparece si el usuario tiene el permiso del dato: órdenes →
-  `production_orders.view`, alertas → `alerts.view`, stock bajo y lotes por vencer → `raw_materials.view`, totales →
-  `users.view` / `products.view` / `warehouses.view` / `clients.view`. Un rol nuevo nunca recibe un error.
+- **Dashboard:** no hay permisos `dashboard.*` por bloque. La entrada exige `dashboard.view`. Sin perfiles: cada bloque
+  aparece solo con su permiso (`DashboardService`), así un rol con permisos de varias áreas ve todos los suyos. Cifras
+  del mes y gráfico de kilos → `production_orders.view`; OP por revisar → `production_orders.complete`; OP abiertas →
+  `production_orders.view`; pedidos por aprobar → `sales_orders.approve`; alertas → `alerts.view` (y el permiso de
+  cada tipo); cotizaciones (cifras, gráfico y por vencer) → `quotations.view_own|view_all`; pedidos en curso →
+  `sales_orders.view_own|view_all`; valor del inventario de MP → `costs.view`. Sin ningún bloque, un aviso. Un rol
+  nuevo nunca recibe un error.
 - **Movimientos MP inmutables — ✅ retirado (2026-09-14):** se eliminaron las rutas `inventory-movements.edit/update/destroy`,
   su lógica en `InventoryService` y la página de edición, que era un placeholder desde el commit inicial: **la interfaz nunca
   permitió editar ni borrar**, pero el backend lo aceptaba por petición directa y podía reescribir el costo de un lote.

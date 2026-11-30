@@ -53,7 +53,7 @@ class DashboardService
             ...($user->can(Permission::ProductionOrdersComplete->value) ? ['production_review' => $this->productionReview()] : []),
             ...($user->can(Permission::SalesOrdersApprove->value) ? ['sales_approval' => $this->salesApproval($user)] : []),
             ...($user->can(Permission::AlertsView->value) ? ['alerts' => $this->alertService->unresolvedBreakdown($user)] : []),
-            ...($canViewProduction ? ['production_open' => $this->productionOpen()] : []),
+            ...($canViewProduction ? ['production_open' => $this->productionOpen($user)] : []),
             ...($canViewQuotes ? ['quotes' => $this->quotes($user)] : []),
             ...($canViewSalesOrders ? ['sales_orders' => $this->salesOrders($user)] : []),
             ...($canViewProduction ? ['production_month' => $this->productionMonth()] : []),
@@ -79,21 +79,33 @@ class DashboardService
     }
 
     /**
-     * OP abiertas en planta: pendientes y en curso, con las devueltas por revisión marcadas con su motivo. Las OP no se
-     * asignan a un operador: son todas las abiertas.
+     * OP abiertas en planta: pendientes, en curso y en revisión, con las devueltas por revisión marcadas con su motivo.
+     * Las OP no se asignan a un operador: son todas las abiertas. Las en revisión solo entran a la lista de quien no tiene
+     * el bloque «OP por revisar» (el operador sigue viendo lo que envió); a quien revisa ya le salen allí.
      *
-     * @return array{pending: int, in_progress: int, returned: int, orders: list<array<string, mixed>>}
+     * @return array{pending: int, in_progress: int, in_review: int, returned: int, orders: list<array<string, mixed>>}
      */
-    private function productionOpen(): array
+    private function productionOpen(User $user): array
     {
-        $open = ProductionOrder::query()->whereIn('status', [ProductionOrderStatus::Pending, ProductionOrderStatus::InProgress]);
+        $statuses = [ProductionOrderStatus::Pending, ProductionOrderStatus::InProgress];
+
+        if (! $user->can(Permission::ProductionOrdersComplete->value)) {
+            $statuses[] = ProductionOrderStatus::PendingReview;
+        }
+
+        $count = fn (ProductionOrderStatus $status): int => ProductionOrder::query()->where('status', $status)->count();
 
         return [
-            'pending' => (clone $open)->where('status', ProductionOrderStatus::Pending)->count(),
-            'in_progress' => (clone $open)->where('status', ProductionOrderStatus::InProgress)->count(),
-            'returned' => (clone $open)->where('status', ProductionOrderStatus::InProgress)->whereNotNull('rejection_reason')->count(),
+            'pending' => $count(ProductionOrderStatus::Pending),
+            'in_progress' => $count(ProductionOrderStatus::InProgress),
+            'in_review' => $count(ProductionOrderStatus::PendingReview),
+            'returned' => ProductionOrder::query()
+                ->where('status', ProductionOrderStatus::InProgress)
+                ->whereNotNull('rejection_reason')
+                ->count(),
             // Primero las devueltas (piden corregir algo), luego por fecha planeada.
-            'orders' => $this->productionOrderRows($open
+            'orders' => $this->productionOrderRows(ProductionOrder::query()
+                ->whereIn('status', $statuses)
                 ->orderByRaw('CASE WHEN rejection_reason IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('planned_date')
                 ->oldest('id')),
@@ -136,13 +148,16 @@ class DashboardService
     private function productionTrend(): array
     {
         $today = CarbonImmutable::parse($this->timezone->todayInPlant());
-        $orders = $this->completedOrdersBetween($today->subMonths(11)->startOfMonth()->toDateString(), $today->toDateString());
+        // Del día 1 hacia atrás: restar meses a un 31 desborda al mes siguiente (31 de enero − 11 meses = 3 de marzo) y la
+        // barra más vieja quedaría sin OP. Es el mismo inicio de la serie mensual.
+        $firstMonth = $today->startOfMonth()->subMonths(11);
+        $orders = $this->completedOrdersBetween($firstMonth->toDateString(), $today->toDateString());
 
-        $series = function (int $count, string $unit, string $format) use ($today, $orders): array {
+        $series = function (int $count, string $unit, string $format) use ($today, $orders, $firstMonth): array {
             $start = match ($unit) {
                 'day' => $today->subDays($count - 1),
                 'week' => $today->startOfWeek(CarbonInterface::MONDAY)->subWeeks($count - 1),
-                default => $today->startOfMonth()->subMonths($count - 1),
+                default => $firstMonth,
             };
             $buckets = [];
 
@@ -155,12 +170,13 @@ class DashboardService
                 $key = ($unit === 'week' ? $date->startOfWeek(CarbonInterface::MONDAY) : $date)->format($format);
 
                 if (isset($buckets[$key])) {
-                    $buckets[$key] = $this->calculator->add($buckets[$key], (string) ($order->yield_real_quantity ?? '0'), 1);
+                    $buckets[$key] = $this->calculator->add($buckets[$key], (string) ($order->yield_real_quantity ?? '0'));
                 }
             }
 
+            // Como las tarjetas: se suma con 4 decimales y se redondea solo el total de cada barra.
             return array_map(
-                fn (string $period, string $kilograms): array => ['period' => $period, 'kilograms' => $kilograms],
+                fn (string $period, string $kilograms): array => ['period' => $period, 'kilograms' => $this->calculator->round($kilograms, 1)],
                 array_keys($buckets),
                 array_values($buckets),
             );
@@ -203,15 +219,19 @@ class DashboardService
                 continue;
             }
 
-            $months[$key]['quoted'] = $this->calculator->add($months[$key]['quoted'], (string) $quote->total, 0);
+            $months[$key]['quoted'] = $this->calculator->add($months[$key]['quoted'], (string) $quote->total);
 
             if ($quote->status === QuotationStatus::Accepted) {
-                $months[$key]['accepted'] = $this->calculator->add($months[$key]['accepted'], (string) $quote->total, 0);
+                $months[$key]['accepted'] = $this->calculator->add($months[$key]['accepted'], (string) $quote->total);
             }
         }
 
         return array_map(
-            fn (string $period, array $values): array => ['period' => $period, ...$values],
+            fn (string $period, array $values): array => [
+                'period' => $period,
+                'quoted' => $this->calculator->round($values['quoted'], 0),
+                'accepted' => $this->calculator->round($values['accepted'], 0),
+            ],
             array_keys($months),
             array_values($months),
         );
@@ -225,14 +245,15 @@ class DashboardService
      */
     private function costs(User $user): array
     {
-        $batches = InventoryBatch::query()
-            ->where('remaining_quantity', '>', 0)
-            ->get(['id', 'remaining_quantity', 'unit_price']);
+        // Sumado en la base, como el precio de referencia (`RawMaterialReferencePriceService`); `normalize` por si SQLite lo
+        // devuelve como float en notación científica.
+        $inventoryValue = InventoryBatch::query()
+            ->available()
+            ->selectRaw('SUM(remaining_quantity * unit_price) as total')
+            ->value('total');
 
         return [
-            'inventory_value' => $this->calculator->round($this->calculator->sum(
-                $batches->map(fn (InventoryBatch $batch): string => $this->calculator->mul((string) $batch->remaining_quantity, (string) $batch->unit_price))->all(),
-            ), 0),
+            'inventory_value' => $this->calculator->round($this->calculator->normalize($inventoryValue ?? '0'), 0),
             'price_variations' => Alert::query()
                 ->visibleTo($user)
                 ->where('is_resolved', false)

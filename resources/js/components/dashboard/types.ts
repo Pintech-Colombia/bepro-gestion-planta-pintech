@@ -53,6 +53,7 @@ export type DashboardBlocks = {
     production_open?: {
         pending: number;
         in_progress: number;
+        in_review: number;
         returned: number;
         orders: DashboardProductionOrder[];
     };
