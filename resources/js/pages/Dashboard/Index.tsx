@@ -1,10 +1,9 @@
-import { Head, usePage } from '@inertiajs/react';
-import { CheckCircle2, LayoutDashboard, TrendingUp } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import { CalendarCheck, CheckCircle2, TrendingUp } from 'lucide-react';
 
-import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
+import { AlertsSummaryCard } from '@/components/dashboard/AlertsSummaryCard';
 import { DashboardListCard } from '@/components/dashboard/DashboardListCard';
 import type { DashboardListItem } from '@/components/dashboard/DashboardListCard';
-import { RecentAlertsCard } from '@/components/dashboard/RecentAlertsCard';
 import { StatCard } from '@/components/dashboard/StatCard';
 import type {
     DashboardBlocks,
@@ -15,9 +14,10 @@ import { EmptyState } from '@/components/empty-state';
 import { FormattedDate } from '@/components/formatted-date';
 import { FormattedNumber } from '@/components/formatted-number';
 import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
+import { formatKind } from '@/lib/formatters';
 import { quotationName } from '@/lib/quotation-name';
-import { index as alertsIndex } from '@/routes/alerts';
 import {
     index as productionOrdersIndex,
     show as productionOrderShow,
@@ -35,6 +35,11 @@ type DashboardProps = DashboardBlocks & {
     roleLabel: string;
     userName: string;
 };
+
+/** «1 retenido», «3 retenidos»: el conteo con el formato de unidades y la palabra que le corresponde. */
+function count(total: number, one: string, many: string): string {
+    return `${formatKind(total, 'units')} ${total === 1 ? one : many}`;
+}
 
 function productionOrderItem(
     order: DashboardProductionOrder,
@@ -104,8 +109,14 @@ export default function Dashboard({
     sales_orders,
     production_month,
 }: DashboardProps) {
-    // Las alertas recientes son la prop compartida de la campana: no se repite la consulta.
-    const { recentAlerts } = usePage().props;
+    const hasBlocksInGrid = [
+        production_review,
+        sales_approval,
+        alerts,
+        production_open,
+        quotes,
+        sales_orders,
+    ].some((block) => block !== undefined);
     const hasBlocks = [
         production_review,
         sales_approval,
@@ -117,156 +128,152 @@ export default function Dashboard({
     ].some((block) => block !== undefined);
 
     return (
-        <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950">
+        <div className="space-y-6 p-6">
             <Head title="Inicio" />
 
-            <DashboardHeader
-                userName={userName}
-                role={roleLabel}
+            <PageHeader
                 title="Inicio"
-                subtitle="Hola, {name}. Esto es lo que necesita tu atención."
-                icon={LayoutDashboard}
+                description={`Hola, ${userName} (${roleLabel}). Esto es lo que necesita tu atención.`}
             />
+            {!hasBlocks && (
+                <EmptyState>
+                    Tu rol todavía no tiene bloques en el inicio. Usa el menú
+                    para entrar a tus pantallas.
+                </EmptyState>
+            )}
 
-            <div className="mx-auto -mt-6 max-w-6xl space-y-6 px-4 pb-12 sm:px-8">
-                {!hasBlocks && (
-                    <EmptyState>
-                        Tu rol todavía no tiene bloques en el inicio. Usa el
-                        menú para entrar a tus pantallas.
-                    </EmptyState>
-                )}
+            {/* Una sola rejilla: primero lo que pide una acción, después el estado. `items-start`: cada tarjeta con
+                su alto, sin huecos estirados. */}
+            {hasBlocksInGrid && (
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                    {production_review && (
+                        <DashboardListCard
+                            title="OP por revisar"
+                            // En 0, la cifra repetiría el aviso de vacío.
+                            summary={
+                                production_review.count > 0
+                                    ? `${count(production_review.count, 'orden espera', 'órdenes esperan')} revisión para completarse.`
+                                    : undefined
+                            }
+                            items={production_review.orders.map(
+                                productionOrderItem,
+                            )}
+                            empty="No hay órdenes esperando revisión."
+                            viewAllHref={
+                                productionOrdersIndex({
+                                    query: { status: 'pending_review' },
+                                }).url
+                            }
+                        />
+                    )}
+                    {sales_approval && (
+                        <DashboardListCard
+                            title="Pedidos por aprobar"
+                            summary={
+                                sales_approval.orders.length > 0
+                                    ? `${count(sales_approval.awaiting, 'por aprobar', 'por aprobar')} · ${count(sales_approval.on_hold, 'retenido', 'retenidos')}`
+                                    : undefined
+                            }
+                            items={sales_approval.orders.map(salesOrderItem)}
+                            empty="No hay pedidos esperando decisión."
+                            viewAllHref={
+                                salesOrdersIndex({
+                                    query: {
+                                        status: 'pending_approval',
+                                    },
+                                }).url
+                            }
+                        />
+                    )}
+                    {alerts && <AlertsSummaryCard breakdown={alerts} />}
+                    {production_open && (
+                        <DashboardListCard
+                            title="OP abiertas"
+                            summary={`${count(production_open.pending, 'pendiente', 'pendientes')} · ${count(production_open.in_progress, 'en curso', 'en curso')}${production_open.returned > 0 ? ` (${count(production_open.returned, 'devuelta', 'devueltas')})` : ''}`}
+                            items={production_open.orders.map(
+                                productionOrderItem,
+                            )}
+                            empty="No hay órdenes abiertas."
+                            viewAllHref={productionOrdersIndex().url}
+                            viewAllLabel="Ver todas"
+                        />
+                    )}
+                    {quotes && (
+                        <DashboardListCard
+                            title="Cotizaciones por vencer"
+                            summary={`${count(quotes.active, 'activa', 'activas')} · ${count(quotes.accepted, 'aceptada', 'aceptadas')}`}
+                            items={quotes.expiring.map((quote) => ({
+                                key: quote.id,
+                                href: quotationShow(quote.id).url,
+                                title: quotationName(quote),
+                                subtitle: (
+                                    <>
+                                        {quote.client_name ?? 'Sin cliente'}
+                                        {' · Vence: '}
+                                        <FormattedDate
+                                            value={quote.expires_on}
+                                            format="short"
+                                        />
+                                    </>
+                                ),
+                            }))}
+                            empty="Ninguna cotización enviada vence esta semana."
+                            viewAllHref={
+                                quotationsIndex({
+                                    query: { status: 'sent' },
+                                }).url
+                            }
+                            viewAllLabel="Ver enviadas"
+                        />
+                    )}
+                    {sales_orders && (
+                        <DashboardListCard
+                            title="Pedidos en curso"
+                            summary={
+                                sales_orders.open > 0
+                                    ? `${count(sales_orders.open, 'pedido', 'pedidos')} por entregar; primero el de entrega más cercana.`
+                                    : undefined
+                            }
+                            items={sales_orders.orders.map(salesOrderItem)}
+                            empty="No hay pedidos en curso."
+                            viewAllHref={salesOrdersIndex().url}
+                        />
+                    )}
+                </div>
+            )}
 
-                {/* Lo que pide una acción. */}
-                {(production_review || sales_approval || alerts) && (
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        {production_review && (
-                            <DashboardListCard
-                                title="OP por revisar"
-                                summary={`${production_review.count} esperan revisión para completarse.`}
-                                items={production_review.orders.map(
-                                    productionOrderItem,
-                                )}
-                                empty="No hay órdenes esperando revisión."
-                                viewAllHref={
-                                    productionOrdersIndex({
-                                        query: { status: 'pending_review' },
-                                    }).url
-                                }
-                            />
-                        )}
-                        {sales_approval && (
-                            <DashboardListCard
-                                title="Pedidos por aprobar"
-                                summary={`${sales_approval.awaiting} por aprobar · ${sales_approval.on_hold} retenidos`}
-                                items={sales_approval.orders.map(
-                                    salesOrderItem,
-                                )}
-                                empty="No hay pedidos esperando decisión."
-                                viewAllHref={
-                                    salesOrdersIndex({
-                                        query: { status: 'pending_approval' },
-                                    }).url
-                                }
-                            />
-                        )}
-                        {alerts && (
-                            <RecentAlertsCard
-                                alerts={recentAlerts}
-                                alert_breakdown={alerts}
-                                panelHref={alertsIndex().url}
-                            />
-                        )}
+            {/* Las cifras del mes. */}
+            {production_month && (
+                <section className="space-y-3">
+                    <Heading title="Producción del mes" />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <StatCard
+                            icon={CheckCircle2}
+                            label="OP completadas"
+                            value={production_month.completed}
+                            iconClassName="bg-success/10 text-success-text"
+                        />
+                        <StatCard
+                            icon={CalendarCheck}
+                            label="Completadas hoy"
+                            value={production_month.completed_today}
+                            iconClassName="bg-info/10 text-info-text"
+                        />
+                        <StatCard
+                            icon={TrendingUp}
+                            label="Rendimiento promedio"
+                            value={
+                                <FormattedNumber
+                                    value={production_month.average_yield}
+                                    kind="percent"
+                                    emptyValue="Sin datos"
+                                />
+                            }
+                            iconClassName="bg-muted text-muted-foreground"
+                        />
                     </div>
-                )}
-
-                {/* El estado de la planta y lo comercial. */}
-                {(production_open || quotes || sales_orders) && (
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        {production_open && (
-                            <DashboardListCard
-                                title="OP abiertas"
-                                summary={`${production_open.pending} pendientes · ${production_open.in_progress} en curso${production_open.returned > 0 ? ` (${production_open.returned} devueltas)` : ''}`}
-                                items={production_open.orders.map(
-                                    productionOrderItem,
-                                )}
-                                empty="No hay órdenes abiertas."
-                                viewAllHref={productionOrdersIndex().url}
-                                viewAllLabel="Ver todas"
-                            />
-                        )}
-                        {quotes && (
-                            <DashboardListCard
-                                title="Cotizaciones por vencer"
-                                summary={`${quotes.active} activas · ${quotes.accepted} aceptadas`}
-                                items={quotes.expiring.map((quote) => ({
-                                    key: quote.id,
-                                    href: quotationShow(quote.id).url,
-                                    title: quotationName(quote),
-                                    subtitle: (
-                                        <>
-                                            {quote.client_name ?? 'Sin cliente'}
-                                            {' · Vence: '}
-                                            <FormattedDate
-                                                value={quote.expires_on}
-                                                format="short"
-                                            />
-                                        </>
-                                    ),
-                                }))}
-                                empty="Ninguna cotización enviada vence esta semana."
-                                viewAllHref={
-                                    quotationsIndex({
-                                        query: { status: 'sent' },
-                                    }).url
-                                }
-                                viewAllLabel="Ver enviadas"
-                            />
-                        )}
-                        {sales_orders && (
-                            <DashboardListCard
-                                title="Pedidos recientes"
-                                summary={`${sales_orders.pending} pendientes en planta`}
-                                items={sales_orders.recent.map(salesOrderItem)}
-                                empty="No hay pedidos registrados."
-                                viewAllHref={salesOrdersIndex().url}
-                            />
-                        )}
-                    </div>
-                )}
-
-                {/* Las cifras del mes. */}
-                {production_month && (
-                    <section className="space-y-3">
-                        <Heading title="Producción del mes" />
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <StatCard
-                                icon={CheckCircle2}
-                                label="OP completadas"
-                                value={production_month.completed}
-                                iconClassName="bg-success/10 text-success-text"
-                            />
-                            <StatCard
-                                icon={CheckCircle2}
-                                label="Completadas hoy"
-                                value={production_month.completed_today}
-                                iconClassName="bg-info/10 text-info-text"
-                            />
-                            <StatCard
-                                icon={TrendingUp}
-                                label="Rendimiento promedio"
-                                value={
-                                    <FormattedNumber
-                                        value={production_month.average_yield}
-                                        kind="percent"
-                                        emptyValue="Sin datos"
-                                    />
-                                }
-                                iconClassName="bg-muted text-muted-foreground"
-                            />
-                        </div>
-                    </section>
-                )}
-            </div>
+                </section>
+            )}
         </div>
     );
 }

@@ -137,15 +137,24 @@ class DashboardService
     }
 
     /**
-     * Pedidos aprobados que la planta aún no termina, más los recientes. Respeta view_own / view_all.
+     * Pedidos en curso (pendientes, en progreso y listos), el de fecha requerida más cercana primero: a comercial le dice
+     * cómo van, a producción qué toca entregar. Respeta view_own / view_all.
      *
-     * @return array{pending: int, recent: list<array<string, mixed>>}
+     * @return array{open: int, orders: list<array<string, mixed>>}
      */
     private function salesOrders(User $user): array
     {
+        $open = SalesOrder::query()
+            ->visibleTo($user)
+            ->whereIn('status', [SalesOrderStatus::Pending, SalesOrderStatus::InProgress, SalesOrderStatus::Ready]);
+
         return [
-            'pending' => SalesOrder::query()->visibleTo($user)->pending()->count(),
-            'recent' => $this->salesOrderRows(SalesOrder::query()->visibleTo($user)->latest()->latest('id')),
+            'open' => (clone $open)->count(),
+            // Sin fecha requerida (pedidos de antes de que fuera obligatoria), al final.
+            'orders' => $this->salesOrderRows($open
+                ->orderByRaw('CASE WHEN required_date IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('required_date')
+                ->oldest('id')),
         ];
     }
 

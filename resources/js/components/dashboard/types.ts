@@ -1,6 +1,3 @@
-/** Misma forma que la prop compartida `recentAlerts`. */
-export type { RecentAlert } from '@/types/shared';
-
 export type AlertBreakdown = {
     stock_bajo: number;
     vencimiento_proximo: number;
@@ -54,7 +51,7 @@ export type DashboardBlocks = {
         accepted: number;
         expiring: DashboardExpiringQuote[];
     };
-    sales_orders?: { pending: number; recent: DashboardSalesOrder[] };
+    sales_orders?: { open: number; orders: DashboardSalesOrder[] };
     production_month?: {
         completed: number;
         completed_today: number;

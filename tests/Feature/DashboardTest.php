@@ -202,9 +202,9 @@ test('commercial sees its quotations and orders, not production', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('quotes.active', 1)
             ->where('quotes.accepted', 0)
-            ->where('sales_orders.pending', 2)
-            ->has('sales_orders.recent', 2)
-            ->where('sales_orders.recent.0.client_name', 'Cliente Test')
+            ->where('sales_orders.open', 2)
+            ->has('sales_orders.orders', 2)
+            ->where('sales_orders.orders.0.client_name', 'Cliente Test')
             ->missing('production_open')
             ->missing('sales_approval'));
 });
@@ -279,8 +279,8 @@ test('a role with view_all sees everyone\'s quotations and orders', function () 
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('quotes.active', 1)
-            ->where('sales_orders.pending', 1)
-            ->has('sales_orders.recent', 1));
+            ->where('sales_orders.open', 1)
+            ->has('sales_orders.orders', 1));
 });
 
 test('users without the dashboard.view permission receive a 403', function () {
@@ -318,6 +318,31 @@ test('the approval queue counts awaiting and on hold orders, oldest first', func
             ->where('sales_approval.on_hold', 1)
             ->has('sales_approval.orders', 2)
             ->where('sales_approval.orders.0.id', $older->id));
+});
+
+test('orders in progress come by nearest required date, without the closed or unapproved ones', function () {
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $client = Client::create(['business_name' => 'Cliente Entregas', 'nit' => '600444', 'is_active' => true]);
+    $order = fn (SalesOrderStatus $status, ?string $date) => SalesOrder::create([
+        'client_id' => $client->id,
+        'status' => $status,
+        'required_date' => $date,
+        'created_by' => $comercial->id,
+    ]);
+
+    $later = $order(SalesOrderStatus::Pending, now()->addDays(10)->toDateString());
+    $sooner = $order(SalesOrderStatus::Ready, now()->addDays(2)->toDateString());
+    $undated = $order(SalesOrderStatus::InProgress, null);
+    $order(SalesOrderStatus::Delivered, now()->addDay()->toDateString());
+    $order(SalesOrderStatus::PendingApproval, now()->addDay()->toDateString());
+
+    $this->actingAs($comercial)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sales_orders.open', 3)
+            ->where('sales_orders.orders.0.id', $sooner->id)
+            ->where('sales_orders.orders.1.id', $later->id)
+            ->where('sales_orders.orders.2.id', $undated->id));
 });
 
 test('expiring quotations are the sent ones whose validity ends within a week', function () {

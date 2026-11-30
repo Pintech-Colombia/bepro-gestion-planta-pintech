@@ -1,93 +1,62 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { BellRing } from 'lucide-react';
 
-import { formatSafeDate } from '@/components/formatted-date';
-import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { AlertBreakdown, RecentAlert } from './types';
+import { index as alertsIndex } from '@/routes/alerts';
+import type { AlertBreakdown } from './types';
 
-interface RecentAlertsCardProps {
-    alerts: RecentAlert[];
-    alert_breakdown: AlertBreakdown;
-    panelHref?: string;
+interface AlertsSummaryCardProps {
+    breakdown: AlertBreakdown;
 }
 
-export function RecentAlertsCard({
-    alerts,
-    alert_breakdown,
-    panelHref,
-}: RecentAlertsCardProps) {
-    return (
-        <Card className="border-none shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                    <BellRing className="h-5 w-5 text-warning-text" />
-                    Alertas activas
-                </CardTitle>
-                {panelHref && (
-                    <Button size="sm" variant="secondary" asChild>
-                        <Link href={panelHref}>Ver panel</Link>
-                    </Button>
-                )}
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="rounded-lg bg-muted/50 p-2">
-                        <p className="text-2xl font-semibold">
-                            {alert_breakdown.stock_bajo}
-                        </p>
-                        <p className="text-muted-foreground">Stock</p>
-                    </div>
-                    <div className="rounded-lg bg-muted/50 p-2">
-                        <p className="text-2xl font-semibold">
-                            {alert_breakdown.vencimiento_proximo}
-                        </p>
-                        <p className="text-muted-foreground">Vence</p>
-                    </div>
-                    <div className="rounded-lg bg-muted/50 p-2">
-                        <p className="text-2xl font-semibold">
-                            {alert_breakdown.variacion_precio}
-                        </p>
-                        <p className="text-muted-foreground">Precio</p>
-                    </div>
-                </div>
+/**
+ * Alertas abiertas en conteos: uno por cada tipo que tiene alguna, con la etiqueta del enum y enlace al listado de
+ * alertas filtrado por ese tipo. La lista de las recientes ya está en la campana: aquí no se repite. Los tipos que el
+ * usuario no puede ver llegan en 0 y no se muestran.
+ */
+export function AlertsSummaryCard({ breakdown }: AlertsSummaryCardProps) {
+    const { enums } = usePage().props;
+    const counts = Object.entries(breakdown).filter(
+        (entry): entry is [string, number] => (entry[1] ?? 0) > 0,
+    );
 
-                <div className="space-y-2">
-                    {alerts.length === 0 ? (
-                        <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
-                            No hay alertas activas en este momento.
-                        </p>
-                    ) : (
-                        alerts.map((alert) => (
-                            <div
-                                key={alert.id}
-                                className="rounded-lg border border-border p-3 text-sm"
-                            >
-                                <div className="mb-1 flex items-center gap-2">
-                                    <StatusBadge
-                                        enum="AlertSeverity"
-                                        value={alert.severity}
-                                    />
-                                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                        {alert.type_label}
+    return (
+        <Card>
+            <CardHeader className="flex-row items-center justify-between gap-3">
+                <CardTitle className="flex items-center gap-2">
+                    <BellRing className="size-5 text-warning-text" />
+                    Alertas abiertas
+                </CardTitle>
+                <Button size="sm" variant="ghost" asChild>
+                    <Link href={alertsIndex().url}>Ver todas</Link>
+                </Button>
+            </CardHeader>
+            <CardContent>
+                {counts.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-muted-foreground">
+                        No hay alertas abiertas.
+                    </p>
+                ) : (
+                    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {counts.map(([type, total]) => (
+                            <li key={type}>
+                                <Link
+                                    href={alertsIndex({ query: { type } }).url}
+                                    className="block rounded-lg bg-muted/50 p-2 text-center transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <span className="block text-2xl font-semibold tabular-nums">
+                                        {total}
                                     </span>
-                                </div>
-                                <p className="leading-snug text-foreground">
-                                    {alert.message}
-                                </p>
-                                {alert.created_at && (
-                                    <p className="mt-2 text-xs text-muted-foreground">
-                                        {formatSafeDate(
-                                            alert.created_at,
-                                            'datetime',
-                                        )}
-                                    </p>
-                                )}
-                            </div>
-                        ))
-                    )}
-                </div>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {enums?.AlertType?.[type]?.label ??
+                                            type}
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </CardContent>
         </Card>
     );
