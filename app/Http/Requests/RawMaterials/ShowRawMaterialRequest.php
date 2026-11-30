@@ -23,7 +23,8 @@ class ShowRawMaterialRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'batches' => ['nullable', 'string', 'in:active,exhausted'],
+            // Lotes con existencia, historial, precios de los lotes y consumo: una sola barra de pestañas.
+            'batches' => ['nullable', 'string', 'in:active,exhausted,prices,consumption'],
             'batches_page' => ['nullable', 'integer', 'min:1', 'max:100000'],
         ];
     }
@@ -34,13 +35,13 @@ class ShowRawMaterialRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'batches' => 'pestaña de lotes',
+            'batches' => 'pestaña de lotes y consumo',
             'batches_page' => 'página del historial de lotes',
         ];
     }
 
     /**
-     * Pestaña activa de la sección de lotes en la ficha.
+     * Pestaña activa de la sección de lotes y consumo en la ficha.
      */
     public function batchesTab(): string
     {

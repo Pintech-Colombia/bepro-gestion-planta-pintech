@@ -12,7 +12,6 @@ import {
 import { AlertsSummaryCard } from '@/components/dashboard/AlertsSummaryCard';
 import { DashboardListCard } from '@/components/dashboard/DashboardListCard';
 import type { DashboardListItem } from '@/components/dashboard/DashboardListCard';
-import { KpiCard } from '@/components/dashboard/KpiCard';
 import { TrendChartCard } from '@/components/dashboard/TrendChartCard';
 import type {
     DashboardBlocks,
@@ -21,6 +20,7 @@ import type {
 } from '@/components/dashboard/types';
 import { EmptyState } from '@/components/empty-state';
 import { FormattedDate } from '@/components/formatted-date';
+import { KpiCard } from '@/components/kpi-card';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { formatKind } from '@/lib/formatters';
