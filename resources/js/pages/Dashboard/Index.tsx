@@ -1,623 +1,360 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import {
-    AlertTriangle,
-    ArrowRight,
-    BellRing,
-    Boxes,
-    Building2,
     CheckCircle2,
-    ClipboardCheck,
-    ClipboardList,
     Factory,
     FileText,
-    PackageX,
-    Send,
-    Settings,
-    ShieldCheck,
-    ShoppingBag,
-    ShoppingCart,
-    Timer,
+    Handshake,
     TrendingUp,
-    Users,
-    WalletCards,
+    TriangleAlert,
+    Warehouse,
 } from 'lucide-react';
 
-import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
-import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
-import { RecentAlertsCard } from '@/components/dashboard/RecentAlertsCard';
-import {
-    RecentOrdersCompact,
-    RecentOrdersList,
-} from '@/components/dashboard/RecentOrdersList';
-import { StatCard } from '@/components/dashboard/StatCard';
+import { AlertsSummaryCard } from '@/components/dashboard/AlertsSummaryCard';
+import { DashboardListCard } from '@/components/dashboard/DashboardListCard';
+import type { DashboardListItem } from '@/components/dashboard/DashboardListCard';
+import { KpiCard } from '@/components/dashboard/KpiCard';
+import { TrendChartCard } from '@/components/dashboard/TrendChartCard';
 import type {
-    AlertBreakdown,
-    DashboardStats,
-    RecentOrder,
-    RecentQuote,
-    RecentSalesOrder,
+    DashboardBlocks,
+    DashboardProductionOrder,
+    DashboardSalesOrder,
 } from '@/components/dashboard/types';
-import { formatBackendDate } from '@/components/dashboard/utils';
+import { EmptyState } from '@/components/empty-state';
+import { FormattedDate } from '@/components/formatted-date';
+import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { index as alertsIndex } from '@/routes/alerts';
-import { index as auditLogsIndex } from '@/routes/audit-logs';
-import { index as clientsIndex } from '@/routes/clients';
-import { index as inventoryMovementsIndex } from '@/routes/inventory-movements';
-import { index as pricesIndex } from '@/routes/prices';
+import { formatKind } from '@/lib/formatters';
+import { quotationName } from '@/lib/quotation-name';
 import {
     index as productionOrdersIndex,
     show as productionOrderShow,
 } from '@/routes/production-orders';
-import { index as productsIndex } from '@/routes/products';
 import {
     index as quotationsIndex,
     show as quotationShow,
 } from '@/routes/quotations';
-import { index as rawMaterialsIndex } from '@/routes/raw-materials';
 import {
     index as salesOrdersIndex,
     show as salesOrderShow,
 } from '@/routes/sales-orders';
-import { index as usersIndex } from '@/routes/users';
-import { index as warehousesIndex } from '@/routes/warehouses';
 
-interface DashboardProps {
-    profile: 'admin' | 'production' | 'plant' | 'commercial' | 'none';
+type DashboardProps = DashboardBlocks & {
     roleLabel: string;
     userName: string;
-    stats: DashboardStats;
-    recent_orders?: RecentOrder[];
-    alert_breakdown?: AlertBreakdown;
-    recent_quotes?: RecentQuote[];
-    recent_sales_orders?: RecentSalesOrder[];
+};
+
+/** «1 retenido», «3 retenidos»: el conteo con el formato de unidades y la palabra que le corresponde. */
+function count(total: number, one: string, many: string): string {
+    return `${formatKind(total, 'units')} ${total === 1 ? one : many}`;
 }
 
+function productionOrderItem(
+    order: DashboardProductionOrder,
+): DashboardListItem {
+    return {
+        key: order.id,
+        href: productionOrderShow(order.id).url,
+        title: <span className="font-mono">{order.order_number}</span>,
+        subtitle: (
+            <>
+                {order.product_name ?? 'Sin producto'}
+                {order.planned_date && (
+                    <>
+                        {' · Plan: '}
+                        <FormattedDate
+                            value={order.planned_date}
+                            format="short"
+                        />
+                    </>
+                )}
+            </>
+        ),
+        note: order.rejection_reason
+            ? `Devuelta: ${order.rejection_reason}`
+            : undefined,
+        badge: (
+            <StatusBadge enum="ProductionOrderStatus" value={order.status} />
+        ),
+    };
+}
+
+function salesOrderItem(order: DashboardSalesOrder): DashboardListItem {
+    return {
+        key: order.id,
+        href: salesOrderShow(order.id).url,
+        title: `Pedido #${order.id}`,
+        subtitle: (
+            <>
+                {order.client_name ?? 'Sin cliente'}
+                {order.required_date && (
+                    <>
+                        {' · Entrega: '}
+                        <FormattedDate
+                            value={order.required_date}
+                            format="short"
+                        />
+                    </>
+                )}
+            </>
+        ),
+        badge: <StatusBadge enum="SalesOrderStatus" value={order.status} />,
+    };
+}
+
+/**
+ * El dashboard por bloques: cada uno llega del servidor solo con su permiso. Van en orden de prioridad: primero lo que
+ * pide una acción, después el estado de la planta y lo comercial. Arriba, las cifras del mes y el gráfico.
+ */
 export default function Dashboard({
-    profile,
     roleLabel,
     userName,
-    stats,
-    recent_orders,
-    alert_breakdown,
-    recent_quotes,
-    recent_sales_orders,
+    production_review,
+    sales_approval,
+    alerts,
+    production_open,
+    quotes,
+    sales_orders,
+    production_month,
+    production_trend,
+    quotes_trend,
+    costs,
 }: DashboardProps) {
-    // Alertas recientes compartidas (las mismas de la campana de la cabecera).
-    const { recentAlerts, unresolvedAlertsCount } = usePage().props;
-    // El contador compartido (el de la campana) ya se calcula en cada petición; solo se muestra con alerts.view.
-    const alertsCount = alert_breakdown ? unresolvedAlertsCount : undefined;
+    const hasBlocksInGrid = [
+        production_review,
+        sales_approval,
+        alerts,
+        production_open,
+        quotes,
+        sales_orders,
+    ].some((block) => block !== undefined);
+    const hasBlocks = [
+        production_review,
+        sales_approval,
+        alerts,
+        production_open,
+        quotes,
+        sales_orders,
+        production_month,
+        production_trend,
+        quotes_trend,
+        costs,
+    ].some((block) => block !== undefined);
 
     return (
-        <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950">
-            <Head title="Dashboard" />
+        <div className="space-y-6 p-6">
+            <Head title="Inicio" />
 
-            {profile === 'admin' && (
-                <>
-                    <DashboardHeader
-                        userName={userName}
-                        role={roleLabel}
-                        title="Panel de Administración"
-                        subtitle="Hola, {name}. Resumen general del sistema."
-                        icon={Settings}
-                        iconBgClassName="bg-blue-600 shadow-blue-600/20"
-                        badgeBorderClassName="border-blue-600/30"
-                        badgeBgClassName="bg-blue-600/20"
-                        badgeTextClassName="text-blue-300"
-                    />
-                    <div className="mx-auto -mt-6 max-w-6xl space-y-8 px-8 pb-12">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <StatCard
-                                icon={Users}
-                                label="Usuarios"
-                                value={stats.total_users}
-                                iconClassName="bg-blue-100 text-blue-600"
-                            />
-                            <StatCard
-                                icon={ShoppingBag}
-                                label="Productos"
-                                value={stats.total_products}
-                                iconClassName="bg-emerald-100 text-emerald-600"
-                            />
-                            <StatCard
-                                icon={Building2}
-                                label="Almacenes"
-                                value={stats.total_warehouses}
-                                iconClassName="bg-violet-100 text-violet-600"
-                            />
-                            <StatCard
-                                icon={Timer}
-                                label="OP pendientes"
-                                value={stats.pending_orders}
-                                iconClassName="bg-slate-100 text-slate-600"
-                            />
-                            <StatCard
-                                icon={ClipboardList}
-                                label="OP en proceso"
-                                value={stats.active_orders}
-                                iconClassName="bg-orange-100 text-orange-600"
-                            />
-                            <StatCard
-                                icon={CheckCircle2}
-                                label="Completadas hoy"
-                                value={stats.completed_today}
-                                iconClassName="bg-emerald-100 text-emerald-600"
-                            />
-                            <StatCard
-                                icon={BellRing}
-                                label="Alertas activas"
-                                value={alertsCount}
-                                iconClassName="bg-red-100 text-red-600"
-                            />
-                            <StatCard
-                                icon={PackageX}
-                                label="MP stock bajo"
-                                value={stats.low_stock_materials}
-                                iconClassName="bg-amber-100 text-amber-600"
-                            />
-                            <StatCard
-                                icon={AlertTriangle}
-                                label="Lotes por vencer"
-                                value={stats.expiring_batches}
-                                iconClassName="bg-purple-100 text-purple-600"
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-                            <div className="space-y-6 lg:col-span-2">
-                                {recent_orders && (
-                                    <RecentOrdersList
-                                        orders={recent_orders}
-                                        viewAllHref={
-                                            productionOrdersIndex().url
-                                        }
-                                        showHref={(id) =>
-                                            productionOrderShow(id).url
-                                        }
-                                    />
-                                )}
-                                <QuickAccessGrid
-                                    items={[
-                                        {
-                                            label: 'Usuarios',
-                                            permission: 'users.view',
-                                            href: usersIndex().url,
-                                            icon: Users,
-                                        },
-                                        {
-                                            label: 'Productos',
-                                            permission: 'products.view',
-                                            href: productsIndex().url,
-                                            icon: ShoppingBag,
-                                        },
-                                        {
-                                            label: 'Almacenes',
-                                            permission: 'warehouses.view',
-                                            href: warehousesIndex().url,
-                                            icon: Building2,
-                                        },
-                                        {
-                                            label: 'Materias primas',
-                                            permission: 'raw_materials.view',
-                                            href: rawMaterialsIndex().url,
-                                            icon: Boxes,
-                                        },
-                                        {
-                                            label: 'Órdenes',
-                                            permission:
-                                                'production_orders.view',
-                                            href: productionOrdersIndex().url,
-                                            icon: ClipboardList,
-                                        },
-                                        {
-                                            label: 'Alertas',
-                                            permission: 'alerts.view',
-                                            href: alertsIndex().url,
-                                            icon: BellRing,
-                                        },
-                                        {
-                                            label: 'Auditoría',
-                                            permission: 'audit_logs.view',
-                                            href: auditLogsIndex().url,
-                                            icon: ShieldCheck,
-                                        },
-                                    ]}
-                                />
-                            </div>
-                            <div className="space-y-6">
-                                {alert_breakdown && (
-                                    <RecentAlertsCard
-                                        alerts={recentAlerts}
-                                        alert_breakdown={alert_breakdown}
-                                        panelHref={alertsIndex().url}
-                                    />
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </>
+            <PageHeader
+                title="Inicio"
+                description={`Hola, ${userName} (${roleLabel}). Esto es lo que necesita tu atención.`}
+            />
+            {!hasBlocks && (
+                <EmptyState>
+                    Tu rol todavía no tiene bloques en el inicio. Usa el menú
+                    para entrar a tus pantallas.
+                </EmptyState>
             )}
 
-            {profile === 'production' && (
-                <>
-                    <DashboardHeader
-                        userName={userName}
-                        role={roleLabel}
-                        title="Centro de Producción"
-                        subtitle="Hola, {name}. Resumen operativo de planta."
-                        icon={Factory}
-                        iconBgClassName="bg-orange-600 shadow-orange-600/20"
-                        badgeBorderClassName="border-orange-600/30"
-                        badgeBgClassName="bg-orange-600/20"
-                        badgeTextClassName="text-orange-300"
-                    />
-                    <div className="mx-auto -mt-6 max-w-6xl space-y-8 px-8 pb-12">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <StatCard
-                                icon={Timer}
-                                label="OP pendientes"
-                                value={stats.pending_orders}
-                                iconClassName="bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-400"
+            {/* Las cifras del mes contra el mes anterior: producción, comercial y costos, cada una con su permiso. */}
+            {(production_month || quotes || costs) && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {production_month && (
+                        <>
+                            <KpiCard
+                                icon={Factory}
+                                label="Kilos producidos en el mes"
+                                value={`${formatKind(production_month.kilograms.value, 'quantity', '0')} kg`}
+                                comparison={production_month.kilograms}
                             />
-                            <StatCard
-                                icon={ClipboardList}
-                                label="OP en proceso"
-                                value={stats.active_orders}
-                                iconClassName="bg-orange-100 text-orange-600"
-                            />
-                            <StatCard
-                                icon={CheckCircle2}
-                                label="Completadas hoy"
-                                value={stats.completed_today}
-                                iconClassName="bg-emerald-100 text-emerald-600"
-                            />
-                            <StatCard
-                                icon={Send}
-                                label="OP en revisión"
-                                value={stats.pending_review_orders}
-                                iconClassName="bg-blue-100 text-blue-600"
-                            />
-                            <StatCard
-                                icon={BellRing}
-                                label="Alertas activas"
-                                value={alertsCount}
-                                iconClassName="bg-red-100 text-red-600"
-                            />
-                            <StatCard
-                                icon={PackageX}
-                                label="MP stock bajo"
-                                value={stats.low_stock_materials}
-                                iconClassName="bg-amber-100 text-amber-600"
-                            />
-                            <StatCard
-                                icon={AlertTriangle}
-                                label="Lotes por vencer"
-                                value={stats.expiring_batches}
-                                iconClassName="bg-purple-100 text-purple-600"
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-                            <div className="space-y-6 lg:col-span-2">
-                                {recent_orders && (
-                                    <RecentOrdersList
-                                        orders={recent_orders}
-                                        viewAllHref={
-                                            productionOrdersIndex().url
-                                        }
-                                        showHref={(id) =>
-                                            productionOrderShow(id).url
-                                        }
-                                    />
+                            <KpiCard
+                                icon={TrendingUp}
+                                label="Rendimiento promedio"
+                                value={formatKind(
+                                    production_month.average_yield.value,
+                                    'percent',
+                                    'Sin datos',
                                 )}
-                                <QuickAccessGrid
-                                    items={[
-                                        {
-                                            label: 'Órdenes',
-                                            permission:
-                                                'production_orders.view',
-                                            href: productionOrdersIndex().url,
-                                            icon: ClipboardList,
-                                        },
-                                        {
-                                            label: 'Materias primas',
-                                            permission: 'raw_materials.view',
-                                            href: rawMaterialsIndex().url,
-                                            icon: Boxes,
-                                        },
-                                        {
-                                            label: 'Movimientos',
-                                            permission:
-                                                'inventory_movements.view',
-                                            href: inventoryMovementsIndex().url,
-                                            icon: TrendingUp,
-                                        },
-                                    ]}
-                                />
-                            </div>
-                            <div className="space-y-6">
-                                {alert_breakdown && (
-                                    <RecentAlertsCard
-                                        alerts={recentAlerts}
-                                        alert_breakdown={alert_breakdown}
-                                        panelHref={alertsIndex().url}
-                                    />
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </>
-            )}
-
-            {profile === 'plant' && (
-                <>
-                    <DashboardHeader
-                        userName={userName}
-                        role={roleLabel}
-                        title="Panel de Planta"
-                        subtitle="Hola, {name}. Órdenes asignadas para ejecución y precierre."
-                        icon={Factory}
-                        iconBgClassName="bg-blue-600 shadow-blue-600/20"
-                        badgeBorderClassName="border-blue-600/30"
-                        badgeBgClassName="bg-blue-600/20"
-                        badgeTextClassName="text-blue-300"
-                    />
-                    <div className="mx-auto -mt-6 max-w-6xl space-y-8 px-8 pb-12">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <StatCard
-                                icon={Timer}
-                                label="Pendientes"
-                                value={stats.pending_orders}
-                                iconClassName="bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-400"
+                                comparison={production_month.average_yield}
+                                changeUnit="points"
                             />
-                            <StatCard
-                                icon={ClipboardList}
-                                label="En proceso"
-                                value={stats.active_orders}
-                                iconClassName="bg-orange-100 text-orange-600"
-                            />
-                            <StatCard
-                                icon={Send}
-                                label="En revisión"
-                                value={stats.submitted_orders}
-                                iconClassName="bg-blue-100 text-blue-600"
-                            />
-                            <StatCard
+                            <KpiCard
                                 icon={CheckCircle2}
-                                label="Completadas hoy"
-                                value={stats.completed_today}
-                                iconClassName="bg-emerald-100 text-emerald-600"
+                                label="OP completadas en el mes"
+                                value={formatKind(
+                                    production_month.completed.value,
+                                    'units',
+                                    '0',
+                                )}
+                                comparison={production_month.completed}
                             />
-                        </div>
-                        {recent_orders && (
-                            <RecentOrdersCompact
-                                orders={recent_orders}
-                                viewAllHref={productionOrdersIndex().url}
-                                showHref={(id) => productionOrderShow(id).url}
+                            <KpiCard
+                                icon={TriangleAlert}
+                                label="OP con sobreconsumo en el mes"
+                                value={formatKind(
+                                    production_month.overconsumption.value,
+                                    'units',
+                                    '0',
+                                )}
+                                comparison={production_month.overconsumption}
+                                higherIsBetter={false}
                             />
-                        )}
-                    </div>
-                </>
-            )}
-
-            {profile === 'commercial' && (
-                <>
-                    <DashboardHeader
-                        userName={userName}
-                        role={roleLabel}
-                        title="Panel Comercial"
-                        subtitle="Hola, {name}. Resumen de cotizaciones, pedidos y clientes."
-                        icon={WalletCards}
-                        iconBgClassName="bg-emerald-600 shadow-emerald-600/20"
-                        badgeBorderClassName="border-emerald-600/30"
-                        badgeBgClassName="bg-emerald-600/20"
-                        badgeTextClassName="text-emerald-300"
-                    />
-                    <div className="mx-auto -mt-6 max-w-6xl space-y-8 px-8 pb-12">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <StatCard
-                                icon={ShoppingBag}
-                                label="Productos disponibles"
-                                value={stats.available_products}
-                                iconClassName="bg-blue-100 text-blue-600"
-                            />
-                            <StatCard
+                        </>
+                    )}
+                    {quotes && (
+                        <>
+                            <KpiCard
                                 icon={FileText}
-                                label="Cotizaciones activas"
-                                value={stats.active_quotes}
-                                iconClassName="bg-orange-100 text-orange-600"
+                                label="Valor cotizado en el mes"
+                                value={formatKind(
+                                    quotes.quoted_value.value,
+                                    'clientPrice',
+                                    '$0',
+                                )}
+                                comparison={quotes.quoted_value}
                             />
-                            <StatCard
-                                icon={CheckCircle2}
-                                label="Cotizaciones aceptadas"
-                                value={stats.accepted_quotes}
-                                iconClassName="bg-emerald-100 text-emerald-600"
+                            <KpiCard
+                                icon={Handshake}
+                                label="Tasa de aceptación del mes"
+                                value={formatKind(
+                                    quotes.acceptance_rate.value,
+                                    'percent',
+                                    'Sin cotizaciones',
+                                )}
+                                comparison={quotes.acceptance_rate}
+                                changeUnit="points"
                             />
-                            <StatCard
-                                icon={ShoppingCart}
-                                label="Pedidos pendientes"
-                                value={stats.pending_orders}
-                                iconClassName="bg-amber-100 text-amber-600"
+                        </>
+                    )}
+                    {costs && (
+                        <>
+                            <KpiCard
+                                icon={Warehouse}
+                                label="Valor del inventario de MP"
+                                value={formatKind(
+                                    costs.inventory_value,
+                                    'clientPrice',
+                                )}
+                                note="A hoy, por el precio de cada lote."
                             />
-                            <StatCard
-                                icon={ClipboardCheck}
-                                label="Por aprobar"
-                                value={stats.pending_approval_orders}
-                                iconClassName="bg-warning/15 text-warning-text"
-                                href={
-                                    salesOrdersIndex({
-                                        query: { status: 'pending_approval' },
-                                    }).url
-                                }
+                            <KpiCard
+                                icon={TrendingUp}
+                                label="MP con variación de precio"
+                                value={formatKind(
+                                    costs.price_variations,
+                                    'units',
+                                )}
+                                note="Alertas abiertas de variación de precio."
                             />
-                            <StatCard
-                                icon={Users}
-                                label="Total clientes"
-                                value={stats.total_clients}
-                                iconClassName="bg-violet-100 text-violet-600"
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-                            {recent_quotes && (
-                                <Card className="border-none shadow-lg">
-                                    <CardHeader className="flex flex-row items-center justify-between">
-                                        <CardTitle>
-                                            Cotizaciones recientes
-                                        </CardTitle>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            asChild
-                                        >
-                                            <Link href={quotationsIndex().url}>
-                                                Ver todas
-                                                <ArrowRight className="ml-1 h-4 w-4" />
-                                            </Link>
-                                        </Button>
-                                    </CardHeader>
-                                    <CardContent className="space-y-3">
-                                        {recent_quotes.length === 0 ? (
-                                            <p className="py-6 text-center text-sm text-muted-foreground">
-                                                No hay cotizaciones registradas.
-                                            </p>
-                                        ) : (
-                                            recent_quotes.map((quote) => (
-                                                <Link
-                                                    key={quote.id}
-                                                    href={
-                                                        quotationShow(quote.id)
-                                                            .url
-                                                    }
-                                                    className="flex items-center justify-between rounded-lg border border-border p-4 transition hover:bg-muted/40"
-                                                >
-                                                    <div className="space-y-1">
-                                                        <p className="font-mono font-semibold">
-                                                            {
-                                                                quote.reference_number
-                                                            }
-                                                        </p>
-                                                        <p className="text-sm text-muted-foreground">
-                                                            {quote.client_name}
-                                                            {quote.total !==
-                                                            null
-                                                                ? ` · ${new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(quote.total)}`
-                                                                : ''}
-                                                        </p>
-                                                    </div>
-                                                    <StatusBadge
-                                                        enum="QuotationStatus"
-                                                        value={quote.status}
-                                                    />
-                                                </Link>
-                                            ))
-                                        )}
-                                    </CardContent>
-                                </Card>
-                            )}
-
-                            {recent_sales_orders && (
-                                <Card className="border-none shadow-lg">
-                                    <CardHeader className="flex flex-row items-center justify-between">
-                                        <CardTitle>Pedidos recientes</CardTitle>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            asChild
-                                        >
-                                            <Link href={salesOrdersIndex().url}>
-                                                Ver todos
-                                                <ArrowRight className="ml-1 h-4 w-4" />
-                                            </Link>
-                                        </Button>
-                                    </CardHeader>
-                                    <CardContent className="space-y-3">
-                                        {recent_sales_orders.length === 0 ? (
-                                            <p className="py-6 text-center text-sm text-muted-foreground">
-                                                No hay pedidos registrados.
-                                            </p>
-                                        ) : (
-                                            recent_sales_orders.map((order) => (
-                                                <Link
-                                                    key={order.id}
-                                                    href={
-                                                        salesOrderShow(order.id)
-                                                            .url
-                                                    }
-                                                    className="flex items-center justify-between rounded-lg border border-border p-4 transition hover:bg-muted/40"
-                                                >
-                                                    <div className="space-y-1">
-                                                        <p className="font-mono font-semibold">
-                                                            Pedido #{order.id}
-                                                        </p>
-                                                        <p className="text-sm text-muted-foreground">
-                                                            {order.client_name}
-                                                            {order.required_date
-                                                                ? ` · Entrega: ${formatBackendDate(order.required_date)}`
-                                                                : ''}
-                                                        </p>
-                                                    </div>
-                                                    <StatusBadge
-                                                        enum="SalesOrderStatus"
-                                                        value={order.status}
-                                                    />
-                                                </Link>
-                                            ))
-                                        )}
-                                    </CardContent>
-                                </Card>
-                            )}
-                        </div>
-                        <QuickAccessGrid
-                            items={[
-                                {
-                                    label: 'Lista de Precios',
-                                    permission: 'price_lists.view',
-                                    href: pricesIndex().url,
-                                    icon: WalletCards,
-                                },
-                                {
-                                    label: 'Clientes',
-                                    permission: 'clients.view',
-                                    href: clientsIndex().url,
-                                    icon: Users,
-                                },
-                                {
-                                    label: 'Cotizaciones',
-                                    permission: [
-                                        'quotations.view_own',
-                                        'quotations.view_all',
-                                    ],
-                                    href: quotationsIndex().url,
-                                    icon: FileText,
-                                },
-                                {
-                                    label: 'Pedidos',
-                                    permission: [
-                                        'sales_orders.view_own',
-                                        'sales_orders.view_all',
-                                    ],
-                                    href: salesOrdersIndex().url,
-                                    icon: ShoppingCart,
-                                },
-                                {
-                                    label: 'Productos',
-                                    permission: 'products.view',
-                                    href: productsIndex().url,
-                                    icon: ShoppingBag,
-                                },
-                            ]}
-                        />
-                    </div>
-                </>
+                        </>
+                    )}
+                </div>
             )}
 
-            {profile === 'none' && (
-                <DashboardHeader
-                    userName={userName}
-                    role={roleLabel}
-                    title="Bienvenido"
-                    subtitle="Hola, {name}. Tu rol todavía no tiene tarjetas en el dashboard."
-                    icon={ShieldCheck}
+            {(production_trend || quotes_trend) && (
+                <TrendChartCard
+                    productionTrend={production_trend}
+                    quotesTrend={quotes_trend}
                 />
+            )}
+
+            {/* Una sola rejilla: primero lo que pide una acción, después el estado. `items-start`: cada tarjeta con
+                su alto, sin huecos estirados. */}
+            {hasBlocksInGrid && (
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                    {production_review && (
+                        <DashboardListCard
+                            title="OP por revisar"
+                            // En 0, la cifra repetiría el aviso de vacío.
+                            summary={
+                                production_review.count > 0
+                                    ? `${count(production_review.count, 'orden espera', 'órdenes esperan')} revisión para completarse.`
+                                    : undefined
+                            }
+                            items={production_review.orders.map(
+                                productionOrderItem,
+                            )}
+                            empty="No hay órdenes esperando revisión."
+                            viewAllHref={
+                                productionOrdersIndex({
+                                    query: { status: 'pending_review' },
+                                }).url
+                            }
+                        />
+                    )}
+                    {sales_approval && (
+                        <DashboardListCard
+                            title="Pedidos por aprobar"
+                            summary={
+                                sales_approval.orders.length > 0
+                                    ? `${count(sales_approval.awaiting, 'por aprobar', 'por aprobar')} · ${count(sales_approval.on_hold, 'retenido', 'retenidos')}`
+                                    : undefined
+                            }
+                            items={sales_approval.orders.map(salesOrderItem)}
+                            empty="No hay pedidos esperando decisión."
+                            viewAllHref={
+                                salesOrdersIndex({
+                                    query: {
+                                        status: 'pending_approval',
+                                    },
+                                }).url
+                            }
+                        />
+                    )}
+                    {alerts && <AlertsSummaryCard breakdown={alerts} />}
+                    {production_open && (
+                        <DashboardListCard
+                            title="OP abiertas"
+                            summary={`${count(production_open.pending, 'pendiente', 'pendientes')} · ${count(production_open.in_progress, 'en curso', 'en curso')} · ${count(production_open.in_review, 'en revisión', 'en revisión')}${production_open.returned > 0 ? ` (${count(production_open.returned, 'devuelta', 'devueltas')})` : ''}`}
+                            items={production_open.orders.map(
+                                productionOrderItem,
+                            )}
+                            empty="No hay órdenes abiertas."
+                            viewAllHref={productionOrdersIndex().url}
+                            viewAllLabel="Ver todas"
+                        />
+                    )}
+                    {quotes && (
+                        <DashboardListCard
+                            title="Cotizaciones por vencer"
+                            summary={`${count(quotes.active, 'activa', 'activas')} · ${count(quotes.accepted, 'aceptada', 'aceptadas')}`}
+                            items={quotes.expiring.map((quote) => ({
+                                key: quote.id,
+                                href: quotationShow(quote.id).url,
+                                title: quotationName(quote),
+                                subtitle: (
+                                    <>
+                                        {quote.client_name ?? 'Sin cliente'}
+                                        {' · Vence: '}
+                                        <FormattedDate
+                                            value={quote.expires_on}
+                                            format="short"
+                                        />
+                                    </>
+                                ),
+                            }))}
+                            empty="Ninguna cotización enviada vence esta semana."
+                            viewAllHref={
+                                quotationsIndex({
+                                    query: { status: 'sent' },
+                                }).url
+                            }
+                            viewAllLabel="Ver enviadas"
+                        />
+                    )}
+                    {sales_orders && (
+                        <DashboardListCard
+                            title="Pedidos en curso"
+                            summary={
+                                sales_orders.open > 0
+                                    ? `${count(sales_orders.open, 'pedido', 'pedidos')} por entregar; primero el de entrega más cercana.`
+                                    : undefined
+                            }
+                            items={sales_orders.orders.map(salesOrderItem)}
+                            empty="No hay pedidos en curso."
+                            viewAllHref={salesOrdersIndex().url}
+                        />
+                    )}
+                </div>
             )}
         </div>
     );

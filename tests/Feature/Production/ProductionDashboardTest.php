@@ -121,13 +121,13 @@ test('production dashboard exposes real operational stats', function (): void {
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Dashboard/Index')
-            ->where('stats.pending_orders', 1)
-            ->where('stats.active_orders', 1)
-            ->where('stats.pending_review_orders', 1)
+            ->where('production_open.pending', 1)
+            ->where('production_open.in_progress', 1)
+            ->where('production_review.count', 1)
             ->where('unresolvedAlertsCount', 1)
-            ->has('recent_orders', 3)
+            ->has('production_open.orders', 2)
             ->has('recentAlerts', 1)
-            ->where('alert_breakdown.stock_bajo', 1));
+            ->where('alerts.stock_bajo', 1));
 });
 
 test('raw materials index includes active alert indicators', function (): void {

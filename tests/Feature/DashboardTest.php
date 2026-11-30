@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
-use App\Enums\DashboardProfile;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\QuotationStatus;
+use App\Enums\QuotationValidity;
 use App\Enums\SalesOrderStatus;
 use App\Enums\SystemRole;
 use App\Models\Alert;
 use App\Models\Client;
 use App\Models\Formula;
+use App\Models\InventoryBatch;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionOrder;
+use App\Models\ProductionOrderConsumptionReason;
 use App\Models\Quotation;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
@@ -131,67 +133,57 @@ test('guests are redirected to the login page', function () {
     $response->assertRedirect(route('login'));
 });
 
-test('admin dashboard exposes global stats', function () {
+test('admin sees the blocks of every area it has permission for, without catalog counts', function () {
     actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
 
     $this->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Dashboard/Index')
-            ->where('profile', DashboardProfile::Admin->value)
             ->where('roleLabel', SystemRole::Admin->label())
-            ->has('stats.total_users')
-            ->where('stats.pending_orders', 1)
-            ->where('stats.active_orders', 1)
-            ->where('stats.completed_today', 0)
-            ->where('unresolvedAlertsCount', 1)
-            ->has('recent_orders', 3)
+            ->where('production_review.count', 1)
+            ->has('production_review.orders', 1)
+            ->where('production_open.pending', 1)
+            ->where('production_open.in_progress', 1)
+            ->has('production_open.orders', 2)
+            ->where('alerts.stock_bajo', 1)
             ->has('recentAlerts', 1)
-            ->where('alert_breakdown.stock_bajo', 1));
+            ->has('sales_approval')
+            ->has('production_month')
+            ->missing('stats')
+            ->missing('profile'));
 });
 
-test('production dashboard exposes operational stats', function () {
+test('production sees review, open orders and alerts, but not the approval queue', function () {
     actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
 
     $this->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Dashboard/Index')
-            ->where('profile', DashboardProfile::Production->value)
-            ->where('stats.pending_orders', 1)
-            ->where('stats.active_orders', 1)
-            ->where('stats.pending_review_orders', 1)
-            ->where('unresolvedAlertsCount', 1)
-            ->missing('stats.total_users')
-            ->has('recent_orders', 3)
-            ->has('recentAlerts', 1)
-            ->where('alert_breakdown.stock_bajo', 1));
+            ->where('production_review.count', 1)
+            ->where('production_open.pending', 1)
+            ->where('alerts.stock_bajo', 1)
+            ->missing('sales_approval')
+            ->missing('quotes'));
 });
 
-test('operator dashboard exposes plant stats', function () {
+test('operator sees open orders and the month, without alerts or review', function () {
     actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
 
     $this->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Dashboard/Index')
-            ->where('profile', DashboardProfile::Plant->value)
-            ->where('stats.pending_orders', 1)
-            ->where('stats.active_orders', 1)
-            ->where('stats.submitted_orders', 1)
-            ->has('recent_orders', 3)
+            ->where('production_open.pending', 1)
+            ->where('production_open.in_progress', 1)
+            ->has('production_month')
             ->where('recentAlerts', [])
-            ->missing('alert_breakdown'));
+            ->missing('alerts')
+            ->missing('production_review'));
 });
 
-test('comercial dashboard exposes sales stats', function () {
+test('commercial sees its quotations and orders, not production', function () {
     $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
-
-    $client = Client::create([
-        'business_name' => 'Cliente Test',
-        'nit' => '123456',
-        'is_active' => true,
-    ]);
+    $client = Client::create(['business_name' => 'Cliente Test', 'nit' => '123456', 'is_active' => true]);
 
     Quotation::create([
         'client_id' => $client->id,
@@ -203,65 +195,45 @@ test('comercial dashboard exposes sales stats', function () {
         'total' => 1190,
         'created_by' => $comercial->id,
     ]);
-
-    SalesOrder::create([
-        'client_id' => $client->id,
-        'status' => SalesOrderStatus::Pending,
-        'created_by' => $comercial->id,
-    ]);
-
-    SalesOrder::create([
-        'client_id' => $client->id,
-        'status' => SalesOrderStatus::InProgress,
-        'created_by' => $comercial->id,
-    ]);
+    SalesOrder::create(['client_id' => $client->id, 'status' => SalesOrderStatus::Pending, 'created_by' => $comercial->id]);
+    SalesOrder::create(['client_id' => $client->id, 'status' => SalesOrderStatus::InProgress, 'created_by' => $comercial->id]);
 
     $this->actingAs($comercial)
         ->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Dashboard/Index')
-            ->where('profile', DashboardProfile::Commercial->value)
-            ->where('stats.available_products', 1)
-            ->where('stats.active_quotes', 1)
-            ->where('stats.pending_orders', 2)
-            ->where('stats.total_clients', 1)
-            ->has('recent_quotes', 1)
-            ->where('recent_quotes.0.total', 1190)
-            ->has('recent_sales_orders', 2));
+            ->where('quotes.active', 1)
+            ->where('quotes.accepted', 0)
+            ->where('sales_orders.open', 2)
+            ->has('sales_orders.orders', 2)
+            ->where('sales_orders.orders.0.client_name', 'Cliente Test')
+            ->missing('production_open')
+            ->missing('sales_approval'));
 });
 
-test('super-admin gets the admin dashboard', function () {
-    actingAsRole(SystemRole::SuperAdmin, ['email_verified_at' => now()]);
-
-    $this->get(route('dashboard'))
-        ->assertSuccessful()
-        ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('profile', DashboardProfile::Admin->value)
-            ->where('roleLabel', SystemRole::SuperAdmin->label()));
-});
-
-test('a custom role gets the view that matches its permissions and only its data', function () {
+test('a role with permissions from two areas sees the blocks of both', function () {
     $this->seed(RolePermissionSeeder::class);
-    Role::create(['name' => 'calidad', 'guard_name' => 'web'])
-        ->givePermissionTo([Permission::DashboardView->value, Permission::ProductionOrdersView->value]);
+    Role::create(['name' => 'coordinador-operaciones', 'guard_name' => 'web'])->givePermissionTo([
+        Permission::DashboardView->value,
+        Permission::ProductionOrdersView->value,
+        Permission::QuotationsViewOwn->value,
+    ]);
 
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $user->assignRole('calidad');
+    $user->assignRole('coordinador-operaciones');
 
     $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('profile', DashboardProfile::Plant->value)
-            ->where('roleLabel', 'calidad')
-            ->where('stats.pending_orders', 1)
-            ->missing('stats.total_users')
-            ->where('recentAlerts', [])
-            ->missing('alert_breakdown'));
+            ->where('roleLabel', 'coordinador-operaciones')
+            ->where('production_open.pending', 1)
+            ->where('quotes.active', 0)
+            ->missing('alerts')
+            ->missing('sales_orders'));
 });
 
-test('a custom role without dashboard data gets an empty dashboard instead of an error', function () {
+test('a custom role without dashboard data gets no blocks instead of an error', function () {
     $this->seed(RolePermissionSeeder::class);
     Role::create(['name' => 'visitante', 'guard_name' => 'web'])
         ->givePermissionTo(Permission::DashboardView->value);
@@ -273,11 +245,13 @@ test('a custom role without dashboard data gets an empty dashboard instead of an
         ->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('profile', DashboardProfile::None->value)
-            ->where('stats', []));
+            ->component('Dashboard/Index')
+            ->missing('production_open')
+            ->missing('quotes')
+            ->missing('alerts'));
 });
 
-test('a commercial-profile role with view_all sees everyone\'s quotations and orders', function () {
+test('a role with view_all sees everyone\'s quotations and orders', function () {
     $this->seed(RolePermissionSeeder::class);
     Role::create(['name' => 'jefe-ventas', 'guard_name' => 'web'])->givePermissionTo([
         Permission::DashboardView->value,
@@ -288,7 +262,6 @@ test('a commercial-profile role with view_all sees everyone\'s quotations and or
     $manager = User::factory()->create(['email_verified_at' => now()]);
     $manager->assignRole('jefe-ventas');
     $seller = User::factory()->create();
-
     $client = Client::create(['business_name' => 'Cliente Ventas', 'nit' => '900111', 'is_active' => true]);
 
     Quotation::create([
@@ -301,23 +274,15 @@ test('a commercial-profile role with view_all sees everyone\'s quotations and or
         'total' => 119,
         'created_by' => $seller->id,
     ]);
-
-    SalesOrder::create([
-        'client_id' => $client->id,
-        'status' => SalesOrderStatus::Pending,
-        'created_by' => $seller->id,
-    ]);
+    SalesOrder::create(['client_id' => $client->id, 'status' => SalesOrderStatus::Pending, 'created_by' => $seller->id]);
 
     $this->actingAs($manager)
         ->get(route('dashboard'))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('profile', DashboardProfile::Commercial->value)
-            ->where('stats.active_quotes', 1)
-            ->where('stats.pending_orders', 1)
-            ->has('recent_quotes', 1)
-            ->has('recent_sales_orders', 1)
-            ->missing('stats.total_clients'));
+            ->where('quotes.active', 1)
+            ->where('sales_orders.open', 1)
+            ->has('sales_orders.orders', 1));
 });
 
 test('users without the dashboard.view permission receive a 403', function () {
@@ -328,28 +293,276 @@ test('users without the dashboard.view permission receive a 403', function () {
         ->assertForbidden();
 });
 
-// «Hoy» es el día de planta: a las 8 p. m. del 14 en Bogotá ya es el 15 en UTC. DashboardService ya lo hacía bien;
-// la prueba lo protege si alguien vuelve a un `today()` en UTC.
-test('completed today counts the plant day, not the UTC day', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-11-15 01:00:00', 'UTC'));
+test('open orders list the ones returned by review first, with their reason', function () {
+    ProductionOrder::query()->where('order_number', 'OP-2026-0002')->update(['rejection_reason' => 'Falta el registro de viscosidad']);
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
 
-    ProductionOrder::create([
-        'order_number' => 'OP-2026-0004',
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_open.returned', 1)
+            ->where('production_open.orders.0.order_number', 'OP-2026-0002')
+            ->where('production_open.orders.0.rejection_reason', 'Falta el registro de viscosidad')
+            ->where('production_open.orders.1.rejection_reason', null));
+});
+
+test('the approval queue counts awaiting and on hold orders, oldest first', function () {
+    $client = Client::create(['business_name' => 'Cliente Cola', 'nit' => '800222', 'is_active' => true]);
+    $creator = User::factory()->create();
+    $older = SalesOrder::create(['client_id' => $client->id, 'status' => SalesOrderStatus::OnHold, 'created_by' => $creator->id, 'created_at' => now()->subDays(3)]);
+    SalesOrder::create(['client_id' => $client->id, 'status' => SalesOrderStatus::PendingApproval, 'created_by' => $creator->id]);
+    SalesOrder::create(['client_id' => $client->id, 'status' => SalesOrderStatus::Pending, 'created_by' => $creator->id]);
+
+    actingAsRole(SystemRole::CommercialCoordination, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sales_approval.awaiting', 1)
+            ->where('sales_approval.on_hold', 1)
+            ->has('sales_approval.orders', 2)
+            ->where('sales_approval.orders.0.id', $older->id));
+});
+
+test('orders in progress come by nearest required date, without the closed or unapproved ones', function () {
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $client = Client::create(['business_name' => 'Cliente Entregas', 'nit' => '600444', 'is_active' => true]);
+    $order = fn (SalesOrderStatus $status, ?string $date) => SalesOrder::create([
+        'client_id' => $client->id,
+        'status' => $status,
+        'required_date' => $date,
+        'created_by' => $comercial->id,
+    ]);
+
+    $later = $order(SalesOrderStatus::Pending, now()->addDays(10)->toDateString());
+    $sooner = $order(SalesOrderStatus::Ready, now()->addDays(2)->toDateString());
+    $undated = $order(SalesOrderStatus::InProgress, null);
+    $order(SalesOrderStatus::Delivered, now()->addDay()->toDateString());
+    $order(SalesOrderStatus::PendingApproval, now()->addDay()->toDateString());
+
+    $this->actingAs($comercial)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sales_orders.open', 3)
+            ->where('sales_orders.orders.0.id', $sooner->id)
+            ->where('sales_orders.orders.1.id', $later->id)
+            ->where('sales_orders.orders.2.id', $undated->id));
+});
+
+test('expiring quotations are the sent ones whose validity ends within a week', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $client = Client::create(['business_name' => 'Cliente Vigencia', 'nit' => '700333', 'is_active' => true]);
+
+    $quote = fn (int $number, QuotationStatus $status, string $date) => Quotation::create([
+        'client_id' => $client->id,
+        'client_business_name' => 'Cliente Vigencia',
+        'quotation_number' => $number,
+        'status' => $status,
+        'quotation_date' => $date,
+        'validity_days' => QuotationValidity::ThirtyDays,
+        'subtotal' => 100,
+        'iva_percentage' => 19,
+        'iva_amount' => 19,
+        'total' => 119,
+        'created_by' => $comercial->id,
+    ]);
+
+    $quote(10, QuotationStatus::Sent, '2026-10-25');     // vence el 24 de noviembre: entra
+    $quote(11, QuotationStatus::Sent, '2026-10-21');     // vence hoy, 20 de noviembre: entra
+    $quote(12, QuotationStatus::Sent, '2026-11-10');     // vence el 10 de diciembre: todavía no
+    $quote(13, QuotationStatus::Sent, '2026-10-15');     // venció el 14 de noviembre: ya no
+    $quote(14, QuotationStatus::Draft, '2026-10-25');    // borrador: no se envió
+
+    $this->actingAs($comercial)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('quotes.expiring', 2)
+            ->where('quotes.expiring.0.quotation_number', 11)
+            ->where('quotes.expiring.0.expires_on', '2026-11-20')
+            ->where('quotes.expiring.1.quotation_number', 10)
+            ->where('quotes.expiring.1.client_name', 'Cliente Vigencia'));
+});
+
+/**
+ * OP completada con su rendimiento real (kilos) y su %.
+ */
+function dashboardCompletedOrder(string $number, string $date, string $kilograms, ?string $yield = null): ProductionOrder
+{
+    $test = test();
+
+    return ProductionOrder::create([
+        'order_number' => $number,
         'lot_number' => fake()->unique()->numberBetween(100000, 999999),
-        'product_id' => $this->product->id,
+        'product_id' => $test->product->id,
         'formula_id' => Formula::query()->firstOrFail()->id,
-        'warehouse_id' => $this->warehouse->id,
+        'warehouse_id' => $test->warehouse->id,
         'quantity' => 10,
         'status' => ProductionOrderStatus::Completed,
-        'planned_date' => '2026-11-14',
-        'completion_date' => '2026-11-14',
+        'planned_date' => $date,
+        'completion_date' => $date,
+        'yield_real_quantity' => $kilograms,
+        'yield_percentage' => $yield,
         'created_by' => User::query()->firstOrFail()->id,
     ]);
+}
+
+test('the month figures compare kilograms, completed orders, yield and overconsumption with the previous month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+
+    $withReason = dashboardCompletedOrder('OP-2026-0010', '2026-11-03', '120.5', '98.50');
+    dashboardCompletedOrder('OP-2026-0011', '2026-11-20', '79.5', '101.00');
+    dashboardCompletedOrder('OP-2026-0012', '2026-10-31', '160', '95.00');
+    ProductionOrderConsumptionReason::create([
+        'production_order_id' => $withReason->id,
+        'raw_material_id' => RawMaterial::query()->firstOrFail()->id,
+        'reason' => 'Derrame en el tanque',
+        'created_by' => User::query()->firstOrFail()->id,
+    ]);
+
+    actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            // 200 kg contra 160: +25 %.
+            ->where('production_month.kilograms.value', '200.0')
+            ->where('production_month.kilograms.previous', '160.0')
+            ->where('production_month.kilograms.change', '25.0')
+            ->where('production_month.completed.value', '2')
+            ->where('production_month.completed.change', '100.0')
+            // 99,8 % contra 95 %: +4,8 puntos.
+            ->where('production_month.average_yield.value', '99.8')
+            ->where('production_month.average_yield.change', '4.8')
+            ->where('production_month.overconsumption.value', '1')
+            // Sin sobreconsumo el mes anterior: no hay % que calcular.
+            ->where('production_month.overconsumption.change', null));
+});
+
+// El mes es el de planta: el 1 de diciembre a las 3 a. m. UTC todavía es 30 de noviembre en Bogotá.
+test('the month figures use the plant month, not the UTC month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 03:00:00', 'UTC'));
+    dashboardCompletedOrder('OP-2026-0013', '2026-11-30', '50');
 
     actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
 
     $this->get(route('dashboard'))
-        ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('stats.completed_today', 1));
+            ->where('production_month.completed.value', '1')
+            ->where('production_month.kilograms.value', '50.0'));
+});
+
+test('the production trend groups kilograms by day, week and month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    dashboardCompletedOrder('OP-2026-0020', '2026-11-17', '40');   // martes
+    dashboardCompletedOrder('OP-2026-0021', '2026-11-19', '60');   // jueves, misma semana
+    dashboardCompletedOrder('OP-2026-0022', '2026-09-02', '10');
+
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('production_trend.days', 30)
+            ->where('production_trend.days.29', ['period' => '2026-11-20', 'kilograms' => '0.0'])
+            ->where('production_trend.days.27', ['period' => '2026-11-18', 'kilograms' => '0.0'])
+            ->where('production_trend.days.26', ['period' => '2026-11-17', 'kilograms' => '40.0'])
+            ->has('production_trend.weeks', 12)
+            // La semana del lunes 16 suma las dos.
+            ->where('production_trend.weeks.11', ['period' => '2026-11-16', 'kilograms' => '100.0'])
+            ->has('production_trend.months', 12)
+            ->where('production_trend.months.11', ['period' => '2026-11', 'kilograms' => '100.0'])
+            ->where('production_trend.months.9', ['period' => '2026-09', 'kilograms' => '10.0']));
+});
+
+test('the commercial figures compare quoted value and acceptance with the previous month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $client = Client::create(['business_name' => 'Cliente Cifras', 'nit' => '500555', 'is_active' => true]);
+    $quote = fn (int $number, QuotationStatus $status, string $date, int $total) => Quotation::create([
+        'client_id' => $client->id,
+        'quotation_number' => $number,
+        'status' => $status,
+        'quotation_date' => $date,
+        'subtotal' => $total,
+        'iva_percentage' => 0,
+        'iva_amount' => 0,
+        'total' => $total,
+        'created_by' => $comercial->id,
+    ]);
+
+    $quote(30, QuotationStatus::Accepted, '2026-11-05', 1000000);
+    $quote(31, QuotationStatus::Sent, '2026-11-10', 500000);
+    $quote(32, QuotationStatus::Rejected, '2026-11-12', 500000);
+    $quote(33, QuotationStatus::Draft, '2026-11-15', 9000000);      // borrador: no cuenta
+    $quote(34, QuotationStatus::Accepted, '2026-10-10', 1000000);
+
+    $this->actingAs($comercial)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('quotes.quoted_value.value', '2000000')
+            ->where('quotes.quoted_value.change', '100.0')
+            // 1 de 3 aceptada (33,3 %) contra 1 de 1 (100 %): -66,7 puntos.
+            ->where('quotes.acceptance_rate.value', '33.3')
+            ->where('quotes.acceptance_rate.change', '-66.7')
+            ->has('quotes_trend', 6)
+            ->where('quotes_trend.5', ['period' => '2026-11', 'quoted' => '2000000', 'accepted' => '1000000'])
+            ->where('quotes_trend.4', ['period' => '2026-10', 'quoted' => '1000000', 'accepted' => '1000000'])
+            ->missing('production_trend')
+            ->missing('costs'));
+});
+
+test('the cost figures value the raw material stock and need costs.view', function () {
+    $rawMaterial = RawMaterial::query()->firstOrFail();
+    InventoryBatch::factory()->create(['raw_material_id' => $rawMaterial->id, 'warehouse_id' => $this->warehouse->id, 'initial_quantity' => 10, 'remaining_quantity' => 4, 'unit_price' => '2500.5']);
+    InventoryBatch::factory()->create(['raw_material_id' => $rawMaterial->id, 'warehouse_id' => $this->warehouse->id, 'initial_quantity' => 5, 'remaining_quantity' => 0, 'unit_price' => '9999']);
+
+    actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('costs.inventory_value', '10002')
+            ->where('costs.price_variations', 0));
+
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->missing('costs'));
+});
+
+// Restar meses a un 31 desborda (31 de enero − 11 meses = 3 de marzo): la barra de febrero quedaba sin sus OP.
+test('the 12-month trend keeps the oldest month on the 31st', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-31 15:00:00', 'UTC'));
+    dashboardCompletedOrder('OP-2026-0030', '2026-02-10', '75');
+
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_trend.months.0', ['period' => '2026-02', 'kilograms' => '75.0']));
+});
+
+test('a chart bar and the month figure round the same total', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    foreach (['OP-2026-0040', 'OP-2026-0041', 'OP-2026-0042'] as $number) {
+        dashboardCompletedOrder($number, '2026-11-20', '10.29');
+    }
+
+    actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_month.kilograms.value', '30.9')
+            ->where('production_trend.days.29.kilograms', '30.9')
+            ->where('production_trend.months.11.kilograms', '30.9'));
+});
+
+test('orders in review stay in the open list for whoever cannot review them', function () {
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_open.in_review', 1)
+            ->has('production_open.orders', 3)
+            ->where('production_open.orders', fn ($orders) => collect($orders)->contains('order_number', 'OP-2026-0003')));
+
+    // Quien revisa ya las tiene en «OP por revisar»: en su lista no se repiten, pero el conteo sí está.
+    actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('production_open.in_review', 1)
+            ->has('production_open.orders', 2));
 });

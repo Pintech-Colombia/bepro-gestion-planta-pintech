@@ -274,8 +274,6 @@ describe('contrato de DESIGN.md', () => {
     it('solo usa h1 visible en PageHeader (y excepciones aprobadas)', () => {
         const h1Exceptions = [
             'resources/js/components/page-header.tsx',
-            // Temporal: el banner del dashboard se reemplaza cuando se rediseñe el dashboard.
-            'resources/js/components/dashboard/DashboardHeader.tsx',
             'resources/js/pages/auth/',
             'resources/js/layouts/auth/',
             'resources/js/pages/Public/QrLanding/',
@@ -942,8 +940,6 @@ describe('contrato de DESIGN.md', () => {
         const numberFormattingExceptions = [
             // Orden de producción: se rediseña aparte.
             'resources/js/pages/Production/Orders/',
-            // Se retoma con el rediseño del dashboard.
-            'resources/js/pages/Dashboard/Index.tsx',
         ];
         const rules = [
             {

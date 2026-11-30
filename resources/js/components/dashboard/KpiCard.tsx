@@ -1,0 +1,98 @@
+import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+import type { Kpi } from '@/components/dashboard/types';
+import { Card, CardContent } from '@/components/ui/card';
+import { formatKind } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
+
+type Props = {
+    icon: LucideIcon;
+    label: string;
+    /** La cifra ya formateada. */
+    value: string;
+    /**
+     * La cifra del mes con la del anterior y el cambio, calculados en el servidor. Sin la prop, la cifra no se compara
+     * (el valor del inventario es a hoy) y en su lugar va `note`.
+     */
+    comparison?: Kpi;
+    note?: string;
+    /** `percent`: el cambio es un % del mes anterior. `points`: la cifra ya es un %, el cambio va en puntos. */
+    changeUnit?: 'percent' | 'points';
+    /** Si subir es bueno (kilos, ventas) o malo (sobreconsumo): decide el tono del cambio. */
+    higherIsBetter?: boolean;
+};
+
+/**
+ * Una cifra del dashboard con su cambio contra el mes anterior (DESIGN.md §5: cifra KPI). El tono del cambio no va solo
+ * en el color: lleva flecha y signo.
+ */
+export function KpiCard({
+    icon: Icon,
+    label,
+    value,
+    comparison,
+    note,
+    changeUnit = 'percent',
+    higherIsBetter = true,
+}: Props) {
+    const change = comparison?.change ?? null;
+    const numericChange = change === null ? 0 : Number(change);
+    const direction =
+        change === null || numericChange === 0
+            ? 'flat'
+            : numericChange > 0
+              ? 'up'
+              : 'down';
+    const isGood =
+        direction === 'flat' ? null : (direction === 'up') === higherIsBetter;
+    const ChangeIcon =
+        direction === 'up'
+            ? ArrowUpRight
+            : direction === 'down'
+              ? ArrowDownRight
+              : ArrowRight;
+    // Sin cambio, se dice por qué: no es lo mismo que falte este mes, el anterior o que el anterior haya sido 0.
+    const changeText =
+        change === null
+            ? comparison?.value === null
+                ? 'Sin datos este mes'
+                : comparison?.previous === null
+                  ? 'Sin datos del mes anterior'
+                  : 'El mes anterior fue 0: sin % de cambio'
+            : `${numericChange > 0 ? '+' : ''}${
+                  changeUnit === 'points'
+                      ? `${formatKind(change, 'quantity')} pts`
+                      : formatKind(change, 'percent')
+              } vs el mes anterior`;
+
+    return (
+        <Card>
+            <CardContent className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">{label}</p>
+                    <Icon
+                        className="size-5 text-muted-foreground"
+                        aria-hidden
+                    />
+                </div>
+                <p className="text-2xl font-semibold tabular-nums">{value}</p>
+                {comparison === undefined ? (
+                    <p className="text-xs text-muted-foreground">{note}</p>
+                ) : (
+                    <p
+                        className={cn(
+                            'flex items-center gap-1 text-xs',
+                            isGood === null && 'text-muted-foreground',
+                            isGood === true && 'text-success-text',
+                            isGood === false && 'text-destructive-text',
+                        )}
+                    >
+                        <ChangeIcon className="size-3.5" aria-hidden />
+                        {changeText}
+                    </p>
+                )}
+            </CardContent>
+        </Card>
+    );
+}

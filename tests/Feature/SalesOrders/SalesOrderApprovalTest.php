@@ -477,14 +477,15 @@ it('cuenta los pedidos por aprobar en el menú y en el dashboard de quien aprueb
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('pendingApprovalCount', 2)
-            ->where('profile', 'commercial')
-            ->where('stats.pending_approval_orders', 2));
+            // El bloque de la cola muestra también los retenidos, aparte.
+            ->where('sales_approval.awaiting', 2)
+            ->where('sales_approval.on_hold', 1));
 
     $this->actingAs($this->commercial)
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('pendingApprovalCount', 0)
-            ->missing('stats.pending_approval_orders'));
+            ->missing('sales_approval'));
 });
 
 // Avisos de la campana
