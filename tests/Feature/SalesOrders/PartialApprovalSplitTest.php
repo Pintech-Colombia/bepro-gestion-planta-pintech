@@ -350,8 +350,12 @@ it('deja en la auditoría la línea movida y la reducida', function () {
         ->and($changeOf($reduced)->properties['old'])->toBe(['quantity' => 100])
         ->and($changeOf($reduced)->properties['attributes'])->toBe(['quantity' => 40])
         ->and($changeOf($reduced)->description)->toBe("Línea de pedido \"Pedido #{$order->id} · {$reduced->product->name}\" actualizada")
-        // Crear líneas no se audita (tampoco la diferencia que nace en el resto): solo sus cambios.
-        ->and(Activity::query()->where('subject_type', SalesOrderItem::class)->where('event', 'created')->count())->toBe(0);
+        // La diferencia que nace en el resto no se audita al crearla: lo dice la reducción de la línea original.
+        ->and(Activity::query()
+            ->where('subject_type', SalesOrderItem::class)
+            ->where('event', 'created')
+            ->whereIn('subject_id', $remainder->items()->whereKeyNot($moved->id)->pluck('id'))
+            ->count())->toBe(0);
 });
 
 it('ofrece aprobar parcial solo si el pedido suma al menos dos unidades', function (array $quantities, bool $canSplit) {

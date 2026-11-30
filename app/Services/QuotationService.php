@@ -409,13 +409,14 @@ class QuotationService
             ]);
 
             foreach ($lockedQuotation->items as $item) {
-                $order->items()->create([
+                // Sin auditoría por línea: el pedido ya registra su creación (`SalesOrderItem::$recordEvents`).
+                $order->items()->make([
                     'product_id' => $item->product_id,
                     'product_variant_id' => $item->product_variant_id,
                     'quantity' => $item->quantity,
                     // El color que pidió el cliente pasa al pedido (3.4).
                     'color' => $item->color,
-                ]);
+                ])->disableLogging()->save();
             }
 
             $lockedQuotation->update(['convert_to_order_id' => $order->id]);

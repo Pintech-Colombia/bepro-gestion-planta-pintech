@@ -48,23 +48,24 @@ class SalesOrderItem extends Model
     protected bool $auditFeminine = true;
 
     /**
-     * Solo se auditan las modificaciones: una línea solo cambia al aprobar parcial, cuando se reduce (cantidad) o pasa
-     * al pedido con el resto (pedido). Crear las líneas de cada pedido no se registra: el pedido ya deja su propia
-     * entrada, y una por línea solo llenaría la auditoría.
+     * Crear las líneas con el pedido (directo, desde una cotización o el resto de una aprobación parcial) no se registra:
+     * el pedido ya deja su propia entrada, y una por línea solo llenaría la auditoría. Esos puntos guardan con
+     * `disableLogging()`. Sí se registra lo que pasa después: reducir la cantidad o pasarla al resto al aprobar parcial,
+     * y agregar, cambiar o quitar líneas al editarlas (`UpdateSalesOrderItemsAction`).
      *
      * @var list<string>
      */
-    protected static $recordEvents = ['updated'];
+    protected static $recordEvents = ['created', 'updated', 'deleted'];
 
     /**
-     * La auditoría guarda qué cantidad tenía cada línea y a qué pedido pasó.
+     * La auditoría guarda qué tenía cada línea (producto, presentación, cantidad y color) y a qué pedido pasó.
      */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
             ->useLogName('pedidos')
             ->setDescriptionForEvent(fn (string $eventName) => $this->getAuditDescription($eventName))
-            ->logOnly(['sales_order_id', 'quantity'])
+            ->logOnly(['sales_order_id', 'product_id', 'product_variant_id', 'quantity', 'color'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

@@ -1,0 +1,399 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\SalesOrders\SplitSalesOrderRemainder;
+use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
+use App\Enums\Permission;
+use App\Enums\SalesOrderStatus;
+use App\Enums\SystemRole;
+use App\Models\Client;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Quotation;
+use App\Models\QuotationItem;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
+use App\Models\User;
+use App\Notifications\SalesOrders\SalesOrderAwaitingApproval;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
+
+/**
+ * Editar las líneas de un pedido (producto, presentación, cantidad, color) mientras no arranca: «Por aprobar»,
+ * «Retenido» o «Pendiente». Un pedido «Pendiente» que cambia vuelve a aprobación; cada cambio queda en la auditoría.
+ */
+beforeEach(function (): void {
+    $this->coordinator = userWithRole(SystemRole::CommercialCoordination);
+    $this->admin = userWithRole(SystemRole::Admin);
+    $this->commercial = userWithRole(SystemRole::Commercial);
+
+    $this->paint = Product::factory()->create(['name' => 'Esmalte blanco', 'is_active' => true]);
+    $this->gallon = ProductVariant::factory()->create(['product_id' => $this->paint->id, 'presentation_label' => 'Galón', 'is_active' => true]);
+    $this->bucket = ProductVariant::factory()->create(['product_id' => $this->paint->id, 'presentation_label' => 'Cuñete', 'is_active' => true]);
+    $this->primer = Product::factory()->create(['name' => 'Anticorrosivo gris', 'is_active' => true]);
+});
+
+/**
+ * Pedido con dos líneas: 10 galones RAL 3020 y 2 cuñetes sin color.
+ */
+function editItemsOrder(User $creator, SalesOrderStatus $status, array $attributes = []): SalesOrder
+{
+    $client = Client::factory()->create(['business_name' => 'Pinturas Andinas']);
+    $order = SalesOrder::factory()->create([
+        'client_id' => $client->id,
+        'client_business_name' => 'Pinturas Andinas',
+        'created_by' => $creator->id,
+        'status' => $status->value,
+        ...$attributes,
+    ]);
+
+    $test = test();
+    SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => $test->paint->id,
+        'product_variant_id' => $test->gallon->id,
+        'quantity' => 10,
+        'color' => 'RAL 3020',
+    ]);
+    SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => $test->paint->id,
+        'product_variant_id' => $test->bucket->id,
+        'quantity' => 2,
+        'color' => null,
+    ]);
+
+    return $order;
+}
+
+/**
+ * Las líneas del pedido como las envía el formulario.
+ *
+ * @return list<array<string, mixed>>
+ */
+function editItemsPayload(SalesOrder $order): array
+{
+    return $order->items()->get()->map(fn (SalesOrderItem $item): array => [
+        'product_id' => $item->product_id,
+        'product_variant_id' => $item->product_variant_id,
+        'quantity' => $item->quantity,
+        'color' => $item->color,
+    ])->all();
+}
+
+/**
+ * @return list<string>
+ */
+function editItemsLines(SalesOrder $order): array
+{
+    return $order->items()->get()->map(fn (SalesOrderItem $item): string => implode('|', [
+        $item->product_id,
+        $item->product_variant_id ?? '-',
+        $item->quantity,
+        $item->color ?? '-',
+    ]))->all();
+}
+
+/**
+ * @return Collection<int, Activity>
+ */
+function editItemsActivities(SalesOrder $order, string $event): Illuminate\Support\Collection
+{
+    return Activity::query()
+        ->where('subject_type', SalesOrderItem::class)
+        ->where('event', $event)
+        ->where('causer_id', '!=', null)
+        ->get()
+        ->filter(fn (Activity $activity): bool => str_contains((string) $activity->description, "Pedido #{$order->id} ·"))
+        ->values();
+}
+
+it('edita cantidad, color y presentación, agrega y quita líneas sin cambiar el estado', function (SalesOrderStatus $status) {
+    $order = editItemsOrder($this->commercial, $status);
+    [$gallonLine, $bucketLine] = $order->items()->get()->all();
+
+    $this->actingAs($this->coordinator)
+        ->put(route('sales-orders.items.update', $order), ['items' => [
+            // Misma presentación: cambia cantidad y color.
+            ['product_id' => $this->paint->id, 'product_variant_id' => $this->gallon->id, 'quantity' => 12, 'color' => 'RAL 7016'],
+            // Línea nueva; la de cuñetes se quita.
+            ['product_id' => $this->primer->id, 'product_variant_id' => null, 'quantity' => 3, 'color' => ''],
+        ]])
+        ->assertRedirect(route('sales-orders.show', $order))
+        ->assertInertiaFlash('success', 'Productos del pedido actualizados.');
+
+    $order->refresh();
+    expect($order->status)->toBe($status)
+        ->and(editItemsLines($order))->toBe([
+            "{$this->paint->id}|{$this->gallon->id}|12|RAL 7016",
+            "{$this->primer->id}|-|3|-",
+        ])
+        // La línea que sigue conserva su id: se actualizó, no se borró y creó de nuevo.
+        ->and($order->items()->first()->id)->toBe($gallonLine->id)
+        ->and(SalesOrderItem::query()->find($bucketLine->id))->toBeNull()
+        ->and(DatabaseNotification::query()->count())->toBe(0);
+
+    $updated = editItemsActivities($order, 'updated')->sole();
+    expect($updated->properties['old'])->toBe(['quantity' => 10, 'color' => 'RAL 3020'])
+        ->and($updated->properties['attributes'])->toBe(['quantity' => 12, 'color' => 'RAL 7016'])
+        ->and($updated->causer_id)->toBe($this->coordinator->id)
+        ->and($updated->description)->toBe("Línea de pedido \"Pedido #{$order->id} · ESMALTE BLANCO\" actualizada")
+        ->and(editItemsActivities($order, 'deleted')->sole()->properties['old']['product_variant_id'])->toBe($this->bucket->id)
+        ->and(editItemsActivities($order, 'created')->sole()->description)->toBe("Línea de pedido \"Pedido #{$order->id} · ANTICORROSIVO GRIS\" creada");
+})->with([SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold]);
+
+it('cambia la presentación de una línea sin perderla de la auditoría', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    $payload = editItemsPayload($order);
+    $payload[1]['product_variant_id'] = $this->gallon->id;
+    $payload[1]['color'] = 'RAL 9010';
+
+    $this->actingAs($this->coordinator)
+        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->assertRedirect();
+
+    expect(editItemsLines($order))->toBe([
+        "{$this->paint->id}|{$this->gallon->id}|10|RAL 3020",
+        "{$this->paint->id}|{$this->gallon->id}|2|RAL 9010",
+    ]);
+});
+
+it('devuelve a aprobación un pedido pendiente que cambia, sin los datos de la aprobación, y avisa', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::Pending, [
+        'approved_by' => $this->admin->id,
+        'approved_at' => now(),
+        'approval_note' => 'Cliente al día',
+    ]);
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 100;
+
+    $this->actingAs($this->admin)
+        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->assertRedirect(route('sales-orders.show', $order))
+        ->assertInertiaFlash('success', 'Productos del pedido actualizados. El pedido volvió a aprobación.');
+
+    $order->refresh();
+    expect($order->status)->toBe(SalesOrderStatus::PendingApproval)
+        ->and($order->approved_by)->toBeNull()
+        ->and($order->approved_at)->toBeNull()
+        ->and($order->approval_note)->toBeNull()
+        ->and(DatabaseNotification::query()->where('type', SalesOrderAwaitingApproval::class)->pluck('notifiable_id')->map(fn ($id): int => (int) $id)->all())
+        ->toContain($this->coordinator->id);
+
+    // Lo que tenía la aprobación queda en la auditoría del pedido.
+    $orderChange = Activity::query()
+        ->where('subject_type', SalesOrder::class)
+        ->where('subject_id', $order->id)
+        ->where('event', 'updated')
+        ->latest('id')
+        ->first();
+    expect($orderChange->properties['old']['approved_by'])->toBe($this->admin->id)
+        ->and($orderChange->properties['old']['approval_note'])->toBe('Cliente al día');
+});
+
+it('no devuelve a aprobación ni avisa si las líneas quedan igual', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::Pending, ['approved_by' => $this->admin->id, 'approved_at' => now()]);
+    // «RAL 3020 » con un espacio de más sigue siendo el mismo color.
+    $payload = editItemsPayload($order);
+    $payload[0]['color'] = 'RAL 3020 ';
+
+    $this->actingAs($this->admin)
+        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->assertRedirect()
+        ->assertInertiaFlash('success', 'No hubo cambios en los productos del pedido.');
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::Pending)
+        ->and($order->fresh()->approved_by)->toBe($this->admin->id)
+        ->and(DatabaseNotification::query()->count())->toBe(0)
+        ->and(editItemsActivities($order, 'updated'))->toHaveCount(0);
+});
+
+it('no deja editar las líneas de un pedido que ya arrancó', function (SalesOrderStatus $status) {
+    $order = editItemsOrder($this->commercial, $status);
+    $before = editItemsLines($order);
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 1;
+
+    $this->actingAs($this->admin)->get(route('sales-orders.items.edit', $order))->assertForbidden();
+    $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['items' => $payload])->assertForbidden();
+
+    $this->actingAs($this->admin)
+        ->get(route('sales-orders.show', $order))
+        ->assertInertia(fn (Assert $page) => $page->where('can.update', false));
+
+    expect(editItemsLines($order))->toBe($before);
+})->with([SalesOrderStatus::InProgress, SalesOrderStatus::Ready, SalesOrderStatus::Delivered, SalesOrderStatus::Cancelled]);
+
+it('no deja editar las líneas sin el permiso', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+
+    // Comercial ve sus pedidos pero no tiene `sales_orders.edit`.
+    $this->actingAs($this->commercial)
+        ->put(route('sales-orders.items.update', $order), ['items' => editItemsPayload($order)])
+        ->assertForbidden();
+});
+
+it('no deja editar las líneas de un pedido ajeno a quien solo ve los propios', function () {
+    test()->seed(RolePermissionSeeder::class);
+    $user = User::factory()->create();
+    $user->givePermissionTo([Permission::SalesOrdersViewOwn->value, Permission::SalesOrdersEdit->value]);
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+
+    $this->actingAs($user)->get(route('sales-orders.items.edit', $order))->assertForbidden();
+    $this->actingAs($user)
+        ->put(route('sales-orders.items.update', $order), ['items' => editItemsPayload($order)])
+        ->assertForbidden();
+});
+
+it('valida las líneas igual que al crear', function (Closure $mutate, string $errorKey) {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    $before = editItemsLines($order);
+
+    $this->actingAs($this->coordinator)
+        ->put(route('sales-orders.items.update', $order), ['items' => $mutate(editItemsPayload($order))])
+        ->assertSessionHasErrors($errorKey);
+
+    expect(editItemsLines($order))->toBe($before);
+})->with([
+    'sin líneas' => [fn (array $items): array => [], 'items'],
+    'cantidad 0' => [function (array $items): array {
+        $items[0]['quantity'] = 0;
+
+        return $items;
+    }, 'items.0.quantity'],
+    'presentación de otro producto' => [function (array $items): array {
+        $items[0]['product_id'] = test()->primer->id;
+
+        return $items;
+    }, 'items.0.product_variant_id'],
+    'producto inactivo nuevo' => [function (array $items): array {
+        $inactive = Product::factory()->create(['is_active' => false]);
+        $items[] = ['product_id' => $inactive->id, 'product_variant_id' => null, 'quantity' => 1, 'color' => null];
+
+        return $items;
+    }, 'items.2.product_id'],
+]);
+
+it('conserva y deja cambiar una línea cuyo producto y presentación se desactivaron después', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    $this->paint->update(['is_active' => false]);
+    $this->gallon->update(['is_active' => false]);
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 15;
+
+    $this->actingAs($this->coordinator)
+        ->get(route('sales-orders.items.edit', $order))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('SalesOrders/EditItems')
+            ->where('products', fn ($products) => collect($products)->contains(
+                fn ($product) => $product['id'] === $this->paint->id
+                    && collect($product['variants'])->contains('id', $this->gallon->id)
+            )));
+
+    $this->actingAs($this->coordinator)
+        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->assertSessionHasNoErrors();
+
+    expect(editItemsLines($order)[0])->toBe("{$this->paint->id}|{$this->gallon->id}|15|RAL 3020");
+});
+
+it('muestra la página de edición con las líneas y el aviso de volver a aprobación', function (SalesOrderStatus $status, bool $returnsToApproval) {
+    $order = editItemsOrder($this->commercial, $status);
+
+    $this->actingAs($this->admin)
+        ->get(route('sales-orders.items.edit', $order))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('SalesOrders/EditItems')
+            ->where('order.id', $order->id)
+            ->has('order.items', 2)
+            ->where('order.items.0.quantity', 10)
+            ->where('order.items.0.color', 'RAL 3020')
+            ->where('returnsToApproval', $returnsToApproval));
+})->with([
+    [SalesOrderStatus::PendingApproval, false],
+    [SalesOrderStatus::OnHold, false],
+    [SalesOrderStatus::Pending, true],
+]);
+
+it('avisa en el detalle cuando las líneas ya no son las de la cotización', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    $quotation = Quotation::factory()->create(['created_by' => $this->commercial->id]);
+    foreach ($order->items()->get() as $line) {
+        QuotationItem::factory()->create([
+            'quotation_id' => $quotation->id,
+            'product_id' => $line->product_id,
+            'product_variant_id' => $line->product_variant_id,
+            'quantity' => $line->quantity,
+            'color' => $line->color,
+        ]);
+    }
+    $order->update(['quotation_id' => $quotation->id]);
+
+    $showDiffers = fn (bool $expected) => $this->actingAs($this->admin)
+        ->get(route('sales-orders.show', $order))
+        ->assertInertia(fn (Assert $page) => $page->where('differsFromQuotation', $expected));
+
+    $showDiffers(false);
+
+    $payload = editItemsPayload($order);
+    $payload[0]['color'] = 'RAL 1015';
+    $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['items' => $payload]);
+
+    $showDiffers(true);
+});
+
+it('rechaza editar un pedido que otra petición hizo arrancar mientras tanto', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::Pending);
+    // La policy de la petición lo vio «Pendiente»; antes del bloqueo, la planta lo pasó a «En progreso».
+    $stale = SalesOrder::query()->findOrFail($order->id);
+    DB::table('sales_orders')->where('id', $order->id)->update(['status' => SalesOrderStatus::InProgress->value]);
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 99;
+
+    expect(fn () => app(UpdateSalesOrderItemsAction::class)->execute($stale, $this->admin, array_map(fn (array $item): array => [
+        'product_id' => (int) $item['product_id'],
+        'product_variant_id' => $item['product_variant_id'] !== null ? (int) $item['product_variant_id'] : null,
+        'quantity' => (int) $item['quantity'],
+        'color' => $item['color'],
+    ], $payload)))->toThrow(ValidationException::class, 'El pedido ya cambió de estado.');
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::InProgress)
+        ->and($order->items()->first()->quantity)->toBe(10);
+});
+
+it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a aprobación', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    $lines = $order->items()->get();
+
+    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'is_partial' => true,
+        'note' => 'Falta cupo',
+        'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => $line->id === $lines[0]->id ? 5 : 2])->all(),
+    ])->assertSessionHasNoErrors();
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::Pending);
+
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 8;
+    $this->actingAs($this->coordinator)->put(route('sales-orders.items.update', $order), ['items' => $payload]);
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval);
+
+    $this->actingAs($this->coordinator)
+        ->get(route('sales-orders.show', $order))
+        ->assertInertia(fn (Assert $page) => $page->where('can.approve', true)->where('can.approvePartially', false));
+
+    $lines = $order->items()->get();
+    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'is_partial' => true,
+        'note' => 'Otra vez parcial',
+        'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => 1])->all(),
+    ])->assertSessionHasErrors(['items' => SplitSalesOrderRemainder::ALREADY_SPLIT]);
+
+    expect(SalesOrder::query()->where('parent_sales_order_id', $order->id)->count())->toBe(1);
+});
