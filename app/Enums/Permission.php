@@ -111,6 +111,7 @@ enum Permission: string
     case SalesOrdersViewAll = 'sales_orders.view_all';
     case SalesOrdersCreate = 'sales_orders.create';
     case SalesOrdersEdit = 'sales_orders.edit';
+    case SalesOrdersEditOwn = 'sales_orders.edit_own';
     case SalesOrdersUpdateStatus = 'sales_orders.update_status';
     case SalesOrdersApprove = 'sales_orders.approve';
     case SalesOrdersReceiveApprovalRequests = 'sales_orders.receive_approval_requests';
@@ -221,6 +222,7 @@ enum Permission: string
             self::SalesOrdersViewAll => __('Ver todos los pedidos'),
             self::SalesOrdersCreate => __('Crear pedidos'),
             self::SalesOrdersEdit => __('Editar pedidos'),
+            self::SalesOrdersEditOwn => __('Editar mis pedidos antes de la aprobación'),
             self::SalesOrdersUpdateStatus => __('Cambiar el estado de pedidos'),
             self::SalesOrdersApprove => __('Aprobar pedidos'),
             self::SalesOrdersReceiveApprovalRequests => __('Recibir avisos de pedidos por aprobar'),
@@ -321,6 +323,7 @@ enum Permission: string
             self::SalesOrdersViewAll,
             self::SalesOrdersCreate,
             self::SalesOrdersEdit,
+            self::SalesOrdersEditOwn,
             self::SalesOrdersUpdateStatus,
             self::SalesOrdersApprove,
             self::SalesOrdersReceiveApprovalRequests => PermissionModule::SalesOrders,
@@ -451,6 +454,7 @@ enum Permission: string
             self::SalesOrdersViewAll,
             self::SalesOrdersCreate,
             self::SalesOrdersEdit,
+            self::SalesOrdersEditOwn,
             self::SalesOrdersUpdateStatus,
             self::SalesOrdersApprove,
             self::ClientsView,
@@ -516,7 +520,8 @@ enum Permission: string
             self::ProductsDownloadDocuments => [self::ProductsView],
             // La casilla "Producto activo" vive en el formulario de edición.
             self::ProductsDeactivate => [self::ProductsEdit],
-            self::CostsUpdate => [self::CostsView],
+            // El margen de venta se edita en la lista de precios: sin verla, el permiso no serviría para eso.
+            self::CostsUpdate => [self::CostsView, self::PriceListsView],
             self::FormulasCreate,
             self::FormulasEdit,
             self::FormulasActivate,
@@ -548,6 +553,7 @@ enum Permission: string
             self::SalesOrdersViewAll,
             self::SalesOrdersCreate,
             self::SalesOrdersEdit,
+            self::SalesOrdersEditOwn,
             self::SalesOrdersUpdateStatus => [self::SalesOrdersViewOwn],
             // Decidir sobre pedidos ajenos exige ver todos: sin view_all, el enlace del aviso daría 403.
             self::SalesOrdersApprove,
@@ -740,6 +746,12 @@ enum Permission: string
             self::PaintDevelopmentRequestsEdit,
             self::PaintDevelopmentRequestsSubmit,
             self::PaintDevelopmentRequestsExportPdf => [
+                SystemRole::Admin,
+                SystemRole::Commercial,
+                SystemRole::CommercialCoordination,
+            ],
+            // Admin y coordinación ya editan todos con `sales_orders.edit`; lo tienen para seguir teniendo todo lo de Comercial.
+            self::SalesOrdersEditOwn => [
                 SystemRole::Admin,
                 SystemRole::Commercial,
                 SystemRole::CommercialCoordination,

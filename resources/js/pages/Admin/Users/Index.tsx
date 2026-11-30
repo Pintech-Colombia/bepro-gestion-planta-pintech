@@ -52,9 +52,9 @@ interface Props {
     users: Paginated<User>;
     recentActivities: ActivityLog[];
     filters: Record<string, string | null | undefined>;
-    can?: {
-        create?: boolean;
-        viewActivity?: boolean;
+    can: {
+        create: boolean;
+        viewActivity: boolean;
     };
 }
 
@@ -117,7 +117,7 @@ const UsersIndex: FC<Props> = ({ users, recentActivities, filters, can }) => {
                     title="Usuarios"
                     description="Gestiona el acceso, permisos y roles del personal de planta."
                     actions={
-                        can?.create !== false && (
+                        can.create && (
                             <Button asChild>
                                 <Link href={usersCreate().url}>
                                     Nuevo usuario
@@ -184,7 +184,7 @@ const UsersIndex: FC<Props> = ({ users, recentActivities, filters, can }) => {
                     </div>
 
                     {/* ACTIVITY */}
-                    {can?.viewActivity && (
+                    {can.viewActivity && (
                         <div className="lg:col-span-3">
                             <Card>
                                 <CardHeader>

@@ -31,7 +31,10 @@ class UpdateSalesOrderRequest extends FormRequest
     {
         return [
             'priority' => ['sometimes', Rule::enum(SalesOrderPriority::class)],
-            'estimated_delivery_date' => ['sometimes', 'bail', 'nullable', $this->estimatedDeliveryDateRule()],
+            // Solo quien responde al cliente (`sales_orders.edit`); con `edit_own` se rechaza aunque llegue.
+            'estimated_delivery_date' => $this->canSetDeliveryEstimate()
+                ? ['sometimes', 'bail', 'nullable', $this->estimatedDeliveryDateRule()]
+                : ['prohibited'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             // Si llega, no puede quedar vacía (D-CLI3); una edición que no la toca la deja como estaba.
             'shipping_address' => ['sometimes', 'required', 'string', 'max:'.Client::SHIPPING_ADDRESS_MAX_LENGTH],
@@ -40,6 +43,13 @@ class UpdateSalesOrderRequest extends FormRequest
             'client_business_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'client_nit' => ['sometimes', ...$this->nitRules()],
         ];
+    }
+
+    private function canSetDeliveryEstimate(): bool
+    {
+        $salesOrder = $this->route('sales_order');
+
+        return $salesOrder instanceof SalesOrder && ($this->user()?->can('updateDeliveryEstimate', $salesOrder) ?? false);
     }
 
     /**

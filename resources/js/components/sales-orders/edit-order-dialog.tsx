@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { FormActions } from '@/components/form-actions';
-import { FormField } from '@/components/form-field';
+import { FormError, FormField } from '@/components/form-field';
 import { PlantDateInput } from '@/components/plant-date-input';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,6 +45,11 @@ type EditOrderDialogProps = {
     triggerClassName?: string;
     /** Cada vez que cambia, el diálogo se abre: para abrirlo desde fuera (el menú «⋯» del celular). */
     openRequest?: number;
+    /**
+     * Fecha estimada de entrega: la respuesta al cliente, solo con `sales_orders.edit`. Sin él (comercial con
+     * `edit_own`), el campo no se muestra ni se envía: el servidor lo rechazaría.
+     */
+    canSetDeliveryEstimate: boolean;
 };
 
 /**
@@ -57,6 +62,7 @@ export function EditOrderDialog({
     returnTo,
     triggerClassName,
     openRequest = 0,
+    canSetDeliveryEstimate,
 }: EditOrderDialogProps) {
     const [open, setOpen] = useState(false);
     const [handledRequest, setHandledRequest] = useState(openRequest);
@@ -101,17 +107,26 @@ export function EditOrderDialog({
 
     const submit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        transform((formData) =>
-            formData.shipping_address === (order.shipping_address ?? '')
-                ? {
-                      priority: formData.priority,
-                      estimated_delivery_date: formData.estimated_delivery_date,
-                      client_contact_name: formData.client_contact_name,
-                      client_phone: formData.client_phone,
-                      notes: formData.notes,
-                  }
-                : formData,
-        );
+        transform((formData) => {
+            const payload =
+                formData.shipping_address === (order.shipping_address ?? '')
+                    ? {
+                          priority: formData.priority,
+                          estimated_delivery_date:
+                              formData.estimated_delivery_date,
+                          client_contact_name: formData.client_contact_name,
+                          client_phone: formData.client_phone,
+                          notes: formData.notes,
+                      }
+                    : { ...formData };
+
+            if (!canSetDeliveryEstimate) {
+                delete (payload as Partial<typeof payload>)
+                    .estimated_delivery_date;
+            }
+
+            return payload;
+        });
         patch(salesOrderUpdate(order.id, returnToQuery(returnTo)).url, {
             preserveScroll: true,
             onSuccess: () => setOpen(false),
@@ -178,24 +193,35 @@ export function EditOrderDialog({
                                     )}
                                 </FormField>
 
-                                <FormField
-                                    id="estimated_delivery_date"
-                                    label="Fecha estimada de entrega"
-                                    error={errors.estimated_delivery_date}
-                                >
-                                    <PlantDateInput
-                                        clearable
-                                        min={order.created_on}
-                                        saved={order.estimated_delivery_date}
-                                        value={data.estimated_delivery_date}
-                                        onChange={(value) =>
-                                            setData(
-                                                'estimated_delivery_date',
-                                                value,
-                                            )
-                                        }
+                                {canSetDeliveryEstimate && (
+                                    <FormField
+                                        id="estimated_delivery_date"
+                                        label="Fecha estimada de entrega"
+                                        error={errors.estimated_delivery_date}
+                                    >
+                                        <PlantDateInput
+                                            clearable
+                                            min={order.created_on}
+                                            saved={
+                                                order.estimated_delivery_date
+                                            }
+                                            value={data.estimated_delivery_date}
+                                            onChange={(value) =>
+                                                setData(
+                                                    'estimated_delivery_date',
+                                                    value,
+                                                )
+                                            }
+                                        />
+                                    </FormField>
+                                )}
+                                {/* Oculta la fecha, pero si el servidor la rechaza (permiso que cambió), se ve el porqué. */}
+                                {!canSetDeliveryEstimate && (
+                                    <FormError
+                                        id="estimated_delivery_date"
+                                        message={errors.estimated_delivery_date}
                                     />
-                                </FormField>
+                                )}
                             </div>
 
                             <FormField

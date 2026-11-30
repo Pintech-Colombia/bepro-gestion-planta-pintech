@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\SalesOrders\ApproveSalesOrderAction;
 use App\Actions\SalesOrders\HoldSalesOrderAction;
 use App\Actions\SalesOrders\SalesOrderItemsUpdateResult;
+use App\Actions\SalesOrders\UpdateSalesOrderAction;
 use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
 use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
 use App\Enums\Permission;
@@ -37,6 +38,7 @@ class SalesOrderController extends Controller
     public function __construct(
         private readonly ApproveSalesOrderAction $approveSalesOrder,
         private readonly HoldSalesOrderAction $holdSalesOrder,
+        private readonly UpdateSalesOrderAction $updateSalesOrder,
         private readonly UpdateSalesOrderItemsAction $updateSalesOrderItems,
         private readonly UpdateSalesOrderStatusAction $updateSalesOrderStatus,
         private readonly SalesOrderNotifier $notifier,
@@ -176,6 +178,7 @@ class SalesOrderController extends Controller
             'returnTo' => $this->resolveReturnTo($request),
             'can' => [
                 'update' => $user?->can('update', $salesOrder) ?? false,
+                'updateDeliveryEstimate' => $user?->can('updateDeliveryEstimate', $salesOrder) ?? false,
                 'updateStatus' => $user?->can('updateStatus', $salesOrder) ?? false,
                 'approve' => $canApprove,
                 'approvePartially' => $canApprove && $salesOrder->canBeSplit(),
@@ -187,7 +190,7 @@ class SalesOrderController extends Controller
 
     public function update(UpdateSalesOrderRequest $request, SalesOrder $salesOrder): RedirectResponse
     {
-        $salesOrder->update($request->validated());
+        $this->updateSalesOrder->execute($salesOrder, $request->user(), $request->validated());
 
         Inertia::flash('success', 'Pedido actualizado con éxito.');
 

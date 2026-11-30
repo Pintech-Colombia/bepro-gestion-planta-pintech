@@ -88,8 +88,10 @@ type Props = {
     differsFromQuotation: boolean;
     returnTo?: string | null;
     can: {
-        /** Editar datos y productos: Por aprobar, Retenido o Pendiente, con `sales_orders.edit`. */
+        /** Editar datos y productos (`sales_orders.edit`, o `edit_own` en los propios antes de aprobar). */
         update: boolean;
+        /** La fecha estimada de entrega: solo con `sales_orders.edit`. */
+        updateDeliveryEstimate: boolean;
         updateStatus: boolean;
         /** Aprobar: en «Por aprobar» o «Retenido», con `sales_orders.approve`. */
         approve: boolean;
@@ -181,6 +183,9 @@ export default function SalesOrdersShow({
                                                 : undefined
                                         }
                                         openRequest={editRequest}
+                                        canSetDeliveryEstimate={
+                                            can.updateDeliveryEstimate
+                                        }
                                     />
                                 )}
                                 {can.hold && (

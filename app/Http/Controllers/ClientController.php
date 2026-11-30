@@ -36,6 +36,7 @@ class ClientController extends Controller
             'clients' => $clients,
             'filters' => $request->validated(),
             'can' => [
+                'create' => $user?->can(Permission::ClientsCreate->value) ?? false,
                 'edit' => $user?->can(Permission::ClientsEdit->value) ?? false,
                 'delete' => $user?->can(Permission::ClientsDelete->value) ?? false,
             ],

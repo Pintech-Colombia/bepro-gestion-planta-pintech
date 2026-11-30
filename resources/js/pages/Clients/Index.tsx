@@ -32,6 +32,7 @@ type Props = {
     clients: Paginated<ClientRow>;
     filters: Record<string, string | null | undefined>;
     can: {
+        create: boolean;
         edit: boolean;
         delete: boolean;
     };
@@ -113,11 +114,13 @@ export default function ClientsIndex({ clients, filters, can }: Props) {
                     title="Clientes"
                     description="Gestión de clientes."
                     actions={
-                        <Button asChild>
-                            <Link href={clientsCreate().url}>
-                                Nuevo cliente
-                            </Link>
-                        </Button>
+                        can.create && (
+                            <Button asChild>
+                                <Link href={clientsCreate().url}>
+                                    Nuevo cliente
+                                </Link>
+                            </Button>
+                        )
                     }
                 />
 

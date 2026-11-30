@@ -158,11 +158,77 @@ final class AuditLogPresenter
                 continue;
             }
 
+            // Un objeto JSON (los pasos de una solicitud de desarrollo): una fila por cada clave que cambió, no el JSON
+            // entero antes y después, que no se puede leer.
+            if ($this->splitsIntoKeys($before[$field] ?? null, $after[$field] ?? null)) {
+                array_push($changes, ...$this->objectDiff(
+                    $field,
+                    $this->isObject($before[$field] ?? null) ? $before[$field] : [],
+                    $this->isObject($after[$field] ?? null) ? $after[$field] : [],
+                ));
+
+                continue;
+            }
+
             $changes[] = [
                 'field' => $field,
                 'label' => self::attributeLabel($field) ?? $field,
                 'before' => $hasBefore ? $this->formatAttribute($subject, $field, $before[$field]) : null,
                 'after' => $hasAfter ? $this->formatAttribute($subject, $field, $after[$field]) : null,
+                'kind' => $hasBefore && $hasAfter ? 'changed' : ($hasAfter ? 'set' : 'unset'),
+            ];
+        }
+
+        return $changes;
+    }
+
+    private function isObject(mixed $value): bool
+    {
+        return is_array($value) && $value !== [] && ! array_is_list($value);
+    }
+
+    /**
+     * Se separa por claves solo si los dos lados son objetos, o uno es objeto y el otro está vacío. Un objeto que pasa
+     * a ser texto o lista (o al revés) va en la fila normal, para no perder el valor que no es objeto.
+     */
+    private function splitsIntoKeys(mixed $before, mixed $after): bool
+    {
+        $empty = fn (mixed $value): bool => $value === null || $value === '' || $value === [];
+
+        return ($this->isObject($before) && ($this->isObject($after) || $empty($after)))
+            || ($this->isObject($after) && $empty($before));
+    }
+
+    /**
+     * Las claves que cambiaron dentro de un objeto JSON, con la etiqueta del campo y la de la clave («Aplicación
+     * (solicitud) · superficie»). Un nivel: lo anidado más adentro se muestra como texto.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @return list<AuditChange>
+     */
+    private function objectDiff(string $field, array $before, array $after): array
+    {
+        $fieldLabel = self::attributeLabel($field) ?? $field;
+        $changes = [];
+
+        foreach (array_unique([...array_keys($before), ...array_keys($after)]) as $key) {
+            $hasBefore = array_key_exists($key, $before) && $before[$key] !== null && $before[$key] !== '';
+            $hasAfter = array_key_exists($key, $after) && $after[$key] !== null && $after[$key] !== '';
+
+            $formattedBefore = $hasBefore ? $this->formatValue(null, $before[$key]) : null;
+            $formattedAfter = $hasAfter ? $this->formatValue(null, $after[$key]) : null;
+
+            // Vacío a vacío («» → null) o el mismo texto («1» → 1): no es un cambio que mostrar.
+            if ($formattedBefore === $formattedAfter) {
+                continue;
+            }
+
+            $changes[] = [
+                'field' => "{$field}.{$key}",
+                'label' => $fieldLabel.' · '.(self::attributeLabel((string) $key) ?? str_replace('_', ' ', (string) $key)),
+                'before' => $formattedBefore,
+                'after' => $formattedAfter,
                 'kind' => $hasBefore && $hasAfter ? 'changed' : ($hasAfter ? 'set' : 'unset'),
             ];
         }
