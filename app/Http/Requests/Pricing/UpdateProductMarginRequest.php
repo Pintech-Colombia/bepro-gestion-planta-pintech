@@ -27,8 +27,9 @@ class UpdateProductMarginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // Margen menor que 100 % (el precio es costo ÷ (1 − margen)), con 2 decimales.
-            'sales_margin' => ['bail', 'nullable', ...NumberType::Percentage->rules('99.99'), 'min:0'],
+            // Margen menor que 100 % (el precio es costo ÷ (1 − margen)), con 2 decimales. `present`: borrarlo exige
+            // mandar `null`; una petición sin el campo no lo borra.
+            'sales_margin' => ['bail', 'present', 'nullable', ...NumberType::Percentage->rules('99.99'), 'min:0'],
         ];
     }
 
