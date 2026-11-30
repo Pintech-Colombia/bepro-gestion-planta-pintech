@@ -223,6 +223,17 @@ describe('updateMargin', function () {
         ]);
     });
 
+    it('does not clear sales_margin when the field is missing', function () {
+        $this->actingAs($this->adminUser)
+            ->patch(route('prices.margin.update', $this->product), [])
+            ->assertSessionHasErrors('sales_margin');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $this->product->id,
+            'sales_margin' => '25.00',
+        ]);
+    });
+
     it('allows sales_margin up to 99.99', function () {
         $this->actingAs($this->adminUser)
             ->patch(route('prices.margin.update', $this->product), [

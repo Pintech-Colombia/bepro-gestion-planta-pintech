@@ -189,10 +189,12 @@ export function PriceListProductSection({ product, can }: Props) {
                             : serverError,
                     );
                 },
+                // Inertia corta esta visita si empieza otra (el margen de otro producto, la paginación o un filtro), pero el
+                // servidor pudo haberla guardado: no se avisa un fallo que quizá no ocurrió. Se vuelve al valor del servidor,
+                // que la visita que la cortó trae al día o deja atrás al salir de la página.
                 onCancel: () => {
-                    setSaveError(
-                        'El guardado se canceló. Vuelve a intentarlo.',
-                    );
+                    setDraft(null);
+                    setSaveError(null);
                 },
                 onFinish: () => {
                     setSaving(false);
