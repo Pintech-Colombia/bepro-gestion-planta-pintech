@@ -942,8 +942,6 @@ describe('contrato de DESIGN.md', () => {
         const numberFormattingExceptions = [
             // Orden de producción: se rediseña aparte.
             'resources/js/pages/Production/Orders/',
-            // Se retoma con el rediseño del dashboard.
-            'resources/js/pages/Dashboard/Index.tsx',
         ];
         const rules = [
             {

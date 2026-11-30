@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -8,7 +9,7 @@ interface StatCardProps {
     icon: LucideIcon;
     label: string;
     /** Sin valor (el usuario no tiene permiso sobre el dato), la tarjeta no se muestra. */
-    value?: number;
+    value?: ReactNode;
     iconClassName?: string;
     /** Con enlace, la tarjeta entera abre la pantalla del dato (p. ej. el listado ya filtrado). */
     href?: string;

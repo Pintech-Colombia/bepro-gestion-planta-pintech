@@ -73,9 +73,9 @@ it('no muestra a Producción las alertas de precios ni las de desarrollo de pint
         ->assertInertia(fn (Assert $page) => $page
             ->where('unresolvedAlertsCount', 1)
             ->has('recentAlerts', 1)
-            ->where('alert_breakdown.stock_bajo', 1)
-            ->where('alert_breakdown.variacion_precio', 0)
-            ->where('alert_breakdown.paint_development_request', 0));
+            ->where('alerts.stock_bajo', 1)
+            ->where('alerts.variacion_precio', 0)
+            ->where('alerts.paint_development_request', 0));
 });
 
 it('muestra todas las alertas, con sus montos, a Admin', function () {

@@ -19,7 +19,7 @@ class DashboardController extends Controller
     ) {}
 
     /**
-     * Renderiza el dashboard global. La vista se elige por permisos (DashboardService).
+     * Renderiza el dashboard: cada bloque llega solo con su permiso (DashboardService).
      */
     public function index(Request $request): Response
     {

@@ -4,352 +4,240 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\AlertType;
-use App\Enums\DashboardProfile;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\QuotationStatus;
-use App\Models\Alert;
-use App\Models\Client;
-use App\Models\Product;
+use App\Enums\SalesOrderStatus;
 use App\Models\ProductionOrder;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
-use App\Models\Warehouse;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
+/**
+ * El dashboard por bloques: cada bloque llega solo si el usuario tiene su permiso, así un rol nuevo o con permisos de
+ * varias áreas ve todo lo suyo sin tocar código. La pantalla los pinta en orden de prioridad: primero lo que pide una
+ * acción (OP por revisar, pedidos por aprobar, alertas), después el estado y al final las cifras del mes.
+ */
 class DashboardService
 {
-    /**
-     * Cualquiera de estos permisos da acceso a la vista comercial.
-     */
-    private const COMMERCIAL_PERMISSIONS = [
-        Permission::QuotationsViewOwn->value,
-        Permission::QuotationsViewAll->value,
-        Permission::SalesOrdersViewOwn->value,
-        Permission::SalesOrdersViewAll->value,
-    ];
+    /** Filas de cada lista del dashboard: el resto está en el listado al que enlaza. */
+    private const LIST_LIMIT = 5;
+
+    /** Cotizaciones enviadas que vencen dentro de estos días. */
+    private const EXPIRING_QUOTE_DAYS = 7;
 
     public function __construct(
         private readonly AlertService $alertService,
         private readonly TimezoneService $timezone,
+        private readonly DecimalCalculator $calculator,
     ) {}
-
-    /**
-     * Construye los datos del dashboard. La vista y cada dato dependen de los permisos del usuario.
-     */
-    public function build(User $user): array
-    {
-        $profile = $this->resolveProfile($user);
-
-        return [
-            'profile' => $profile->value,
-            ...match ($profile) {
-                DashboardProfile::Admin => $this->buildForAdmin($user),
-                DashboardProfile::Production => $this->buildForProduction($user),
-                DashboardProfile::Plant => $this->buildForPlant(),
-                DashboardProfile::Commercial => $this->buildForCommercial($user),
-                DashboardProfile::None => ['stats' => []],
-            },
-        ];
-    }
-
-    /**
-     * Elige la vista del dashboard: la primera cuyo permiso tenga el usuario.
-     */
-    public function resolveProfile(User $user): DashboardProfile
-    {
-        return match (true) {
-            $user->can(Permission::UsersView->value) => DashboardProfile::Admin,
-            $user->can(Permission::ProductionOrdersCreate->value) => DashboardProfile::Production,
-            $user->can(Permission::ProductionOrdersView->value) => DashboardProfile::Plant,
-            $user->canAny(self::COMMERCIAL_PERMISSIONS) => DashboardProfile::Commercial,
-            default => DashboardProfile::None,
-        };
-    }
-
-    private function buildForAdmin(User $user): array
-    {
-        $today = $this->timezone->todayInPlant();
-        $canSeeOrders = $user->can(Permission::ProductionOrdersView->value);
-
-        $stats = [
-            ...($user->can(Permission::UsersView->value) ? ['total_users' => User::query()->count()] : []),
-            ...($user->can(Permission::ProductsView->value) ? ['total_products' => Product::query()->count()] : []),
-            ...($user->can(Permission::WarehousesView->value) ? ['total_warehouses' => Warehouse::query()->count()] : []),
-            ...($canSeeOrders ? [
-                'pending_orders' => $this->pendingOrdersCount(),
-                'active_orders' => $this->activeOrdersCount(),
-                'completed_today' => $this->completedTodayCount($today),
-            ] : []),
-            ...$this->stockStats($user),
-        ];
-
-        return [
-            'stats' => $stats,
-            ...($canSeeOrders ? ['recent_orders' => $this->recentProductionOrders(5)] : []),
-            ...$this->alertBlock($user),
-        ];
-    }
-
-    private function buildForProduction(User $user): array
-    {
-        $today = $this->timezone->todayInPlant();
-        $canSeeOrders = $user->can(Permission::ProductionOrdersView->value);
-
-        $stats = [
-            ...($canSeeOrders ? [
-                'pending_orders' => $this->pendingOrdersCount(),
-                'active_orders' => $this->activeOrdersCount(),
-                'pending_review_orders' => $this->pendingReviewOrdersCount(),
-                'completed_today' => $this->completedTodayCount($today),
-            ] : []),
-            ...$this->stockStats($user),
-        ];
-
-        return [
-            'stats' => $stats,
-            ...($canSeeOrders ? ['recent_orders' => $this->recentProductionOrders(5)] : []),
-            ...$this->alertBlock($user),
-        ];
-    }
-
-    /**
-     * Vista de planta: su permiso de entrada (production_orders.view) cubre todos sus datos.
-     */
-    private function buildForPlant(): array
-    {
-        $today = $this->timezone->todayInPlant();
-
-        $stats = [
-            'pending_orders' => $this->pendingOrdersCount(),
-            'active_orders' => $this->activeOrdersCount(),
-            'submitted_orders' => $this->pendingReviewOrdersCount(),
-            'completed_today' => $this->completedTodayCount($today),
-        ];
-
-        return [
-            'stats' => $stats,
-            'recent_orders' => $this->recentActiveProductionOrders(8),
-        ];
-    }
-
-    /**
-     * Vista comercial: cada dato se calcula solo con su permiso y respeta view_own / view_all (scopes visibleTo).
-     */
-    private function buildForCommercial(User $user): array
-    {
-        $canSeeQuotes = $user->canAny([Permission::QuotationsViewOwn->value, Permission::QuotationsViewAll->value]);
-        $canSeeSalesOrders = $user->canAny([Permission::SalesOrdersViewOwn->value, Permission::SalesOrdersViewAll->value]);
-
-        return [
-            'stats' => [
-                ...($user->can(Permission::ProductsView->value)
-                    ? ['available_products' => Product::query()->where('is_active', true)->count()]
-                    : []),
-                ...($canSeeQuotes ? $this->quotationStats($user) : []),
-                ...($canSeeSalesOrders
-                    ? ['pending_orders' => SalesOrder::query()->visibleTo($user)->pending()->count()]
-                    : []),
-                // Lo que espera su decisión: la tarjeta lleva al listado filtrado por «Por aprobar».
-                ...($user->can(Permission::SalesOrdersApprove->value)
-                    ? ['pending_approval_orders' => SalesOrder::query()->visibleTo($user)->awaitingApproval()->count()]
-                    : []),
-                ...($user->can(Permission::ClientsView->value) ? ['total_clients' => Client::query()->count()] : []),
-            ],
-            ...($canSeeQuotes ? ['recent_quotes' => $this->recentQuotes($user)] : []),
-            ...($canSeeSalesOrders ? ['recent_sales_orders' => $this->recentSalesOrders($user)] : []),
-        ];
-    }
-
-    /**
-     * @return array{active_quotes: int, accepted_quotes: int}
-     */
-    private function quotationStats(User $user): array
-    {
-        return [
-            'active_quotes' => Quotation::query()
-                ->visibleTo($user)
-                ->whereIn('status', [QuotationStatus::Draft->value, QuotationStatus::Sent->value])
-                ->count(),
-            'accepted_quotes' => Quotation::query()
-                ->visibleTo($user)
-                ->where('status', QuotationStatus::Accepted->value)
-                ->count(),
-        ];
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function recentQuotes(User $user): array
-    {
-        return Quotation::query()
-            ->with('client:id,business_name')
-            ->visibleTo($user)
-            ->latest('id')
-            ->limit(5)
-            ->get()
-            ->map(fn (Quotation $quotation): array => [
-                'id' => $quotation->id,
-                'reference_number' => $quotation->quotation_number,
-                'status' => $quotation->status->value,
-                'status_label' => $quotation->status->label(),
-                'client_name' => $quotation->client?->business_name ?? 'Sin cliente',
-                'total' => (float) $quotation->total,
-                'created_at' => $quotation->created_at?->toIso8601String(),
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function recentSalesOrders(User $user): array
-    {
-        return SalesOrder::query()
-            ->with('client:id,business_name')
-            ->visibleTo($user)
-            ->latest('id')
-            ->limit(5)
-            ->get()
-            ->map(fn (SalesOrder $order): array => [
-                'id' => $order->id,
-                'status' => $order->status->value,
-                'status_label' => $order->status->label(),
-                'client_name' => $order->client?->business_name ?? 'Sin cliente',
-                'required_date' => $order->required_date?->format('Y-m-d'),
-                'created_at' => $order->created_at?->toIso8601String(),
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    private function stockStats(User $user): array
-    {
-        if (! $user->can(Permission::RawMaterialsView->value)) {
-            return [];
-        }
-
-        return [
-            'low_stock_materials' => $this->lowStockCount(),
-            'expiring_batches' => $this->expiringBatchesCount(),
-        ];
-    }
 
     /**
      * @return array<string, mixed>
      */
-    private function alertBlock(User $user): array
+    public function build(User $user): array
     {
-        if (! $user->can(Permission::AlertsView->value)) {
-            return [];
-        }
+        $canViewQuotes = $user->canAny([Permission::QuotationsViewOwn->value, Permission::QuotationsViewAll->value]);
+        $canViewSalesOrders = $user->canAny([Permission::SalesOrdersViewOwn->value, Permission::SalesOrdersViewAll->value]);
+        $canViewProduction = $user->can(Permission::ProductionOrdersView->value);
 
-        // Las alertas recientes ya llegan como prop compartida (`recentAlerts`, HandleInertiaRequests): no se repite
-        // la consulta.
         return [
-            'alert_breakdown' => $this->alertService->unresolvedBreakdown($user),
+            ...($user->can(Permission::ProductionOrdersComplete->value) ? ['production_review' => $this->productionReview()] : []),
+            ...($user->can(Permission::SalesOrdersApprove->value) ? ['sales_approval' => $this->salesApproval($user)] : []),
+            ...($user->can(Permission::AlertsView->value) ? ['alerts' => $this->alertService->unresolvedBreakdown($user)] : []),
+            ...($canViewProduction ? ['production_open' => $this->productionOpen()] : []),
+            ...($canViewQuotes ? ['quotes' => $this->quotes($user)] : []),
+            ...($canViewSalesOrders ? ['sales_orders' => $this->salesOrders($user)] : []),
+            ...($canViewProduction ? ['production_month' => $this->productionMonth()] : []),
         ];
     }
 
-    private function pendingOrdersCount(): int
+    /**
+     * OP que esperan la revisión de producción para completarse.
+     *
+     * @return array{count: int, orders: list<array<string, mixed>>}
+     */
+    private function productionReview(): array
     {
-        return ProductionOrder::query()
-            ->where('status', ProductionOrderStatus::Pending)
-            ->count();
-    }
+        $query = ProductionOrder::query()->where('status', ProductionOrderStatus::PendingReview);
 
-    private function activeOrdersCount(): int
-    {
-        return ProductionOrder::query()
-            ->where('status', ProductionOrderStatus::InProgress)
-            ->count();
-    }
-
-    private function pendingReviewOrdersCount(): int
-    {
-        return ProductionOrder::query()
-            ->where('status', ProductionOrderStatus::PendingReview)
-            ->count();
-    }
-
-    private function completedTodayCount(string $today): int
-    {
-        return ProductionOrder::query()
-            ->where('status', ProductionOrderStatus::Completed)
-            ->whereDate('completion_date', $today)
-            ->count();
-    }
-
-    private function lowStockCount(): int
-    {
-        return Alert::query()
-            ->where('is_resolved', false)
-            ->where('type', AlertType::StockBajo)
-            ->distinct('raw_material_id')
-            ->count('raw_material_id');
-    }
-
-    private function expiringBatchesCount(): int
-    {
-        return Alert::query()
-            ->where('is_resolved', false)
-            ->where('type', AlertType::VencimientoProximo)
-            ->count();
+        return [
+            'count' => (clone $query)->count(),
+            'orders' => $this->productionOrderRows($query->oldest('submitted_at')->oldest('id')),
+        ];
     }
 
     /**
-     * @return list<array{id: int, order_number: string, status: string, status_label: string, product_name: string|null, planned_date: string|null, completion_date: string|null}>
+     * OP abiertas en planta: pendientes y en curso, con las devueltas por revisión marcadas con su motivo. Las OP no se
+     * asignan a un operador: son todas las abiertas.
+     *
+     * @return array{pending: int, in_progress: int, returned: int, orders: list<array<string, mixed>>}
      */
-    private function recentProductionOrders(int $limit): array
+    private function productionOpen(): array
     {
-        return ProductionOrder::query()
-            ->with(['product:id,name'])
-            ->where('status', '!=', ProductionOrderStatus::Cancelled)
-            ->latest('id')
-            ->limit($limit)
-            ->get(['id', 'order_number', 'status', 'product_id', 'color', 'planned_date', 'completion_date'])
-            ->map(fn (ProductionOrder $order): array => [
-                'id' => $order->id,
-                'order_number' => $order->order_number,
-                'status' => $order->status->value,
-                'status_label' => $order->status->label(),
-                'product_name' => $order->product !== null ? $order->productDisplayName() : null,
-                'planned_date' => $order->planned_date?->format('Y-m-d'),
-                'completion_date' => $order->completion_date?->format('Y-m-d'),
+        $open = ProductionOrder::query()->whereIn('status', [ProductionOrderStatus::Pending, ProductionOrderStatus::InProgress]);
+
+        return [
+            'pending' => (clone $open)->where('status', ProductionOrderStatus::Pending)->count(),
+            'in_progress' => (clone $open)->where('status', ProductionOrderStatus::InProgress)->count(),
+            'returned' => (clone $open)->where('status', ProductionOrderStatus::InProgress)->whereNotNull('rejection_reason')->count(),
+            // Primero las devueltas (piden corregir algo), luego por fecha planeada.
+            'orders' => $this->productionOrderRows($open
+                ->orderByRaw('CASE WHEN rejection_reason IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('planned_date')
+                ->oldest('id')),
+        ];
+    }
+
+    /**
+     * Lo producido en el mes de planta: OP completadas, las de hoy y el rendimiento promedio.
+     *
+     * @return array{completed: int, completed_today: int, average_yield: string|null}
+     */
+    private function productionMonth(): array
+    {
+        $today = $this->timezone->todayInPlant();
+        $monthStart = CarbonImmutable::parse($today)->startOfMonth()->toDateString();
+
+        $completed = ProductionOrder::query()
+            ->where('status', ProductionOrderStatus::Completed)
+            ->whereDate('completion_date', '>=', $monthStart)
+            ->whereDate('completion_date', '<=', $today)
+            ->get(['id', 'completion_date', 'yield_percentage']);
+
+        $yields = $completed->pluck('yield_percentage')->filter(fn ($value): bool => $value !== null)->map(fn ($value): string => (string) $value)->values()->all();
+
+        return [
+            'completed' => $completed->count(),
+            'completed_today' => $completed->filter(fn (ProductionOrder $order): bool => $order->completion_date?->toDateString() === $today)->count(),
+            'average_yield' => $yields === []
+                ? null
+                : $this->calculator->round($this->calculator->div($this->calculator->sum($yields), (string) count($yields)), 1),
+        ];
+    }
+
+    /**
+     * La cola de aprobación de pedidos: por aprobar y retenidos, los más viejos primero.
+     *
+     * @return array{awaiting: int, on_hold: int, orders: list<array<string, mixed>>}
+     */
+    private function salesApproval(User $user): array
+    {
+        $queue = SalesOrder::query()
+            ->visibleTo($user)
+            ->whereIn('status', [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold]);
+
+        return [
+            'awaiting' => (clone $queue)->where('status', SalesOrderStatus::PendingApproval)->count(),
+            'on_hold' => (clone $queue)->where('status', SalesOrderStatus::OnHold)->count(),
+            'orders' => $this->salesOrderRows($queue->oldest()->oldest('id')),
+        ];
+    }
+
+    /**
+     * Pedidos aprobados que la planta aún no termina, más los recientes. Respeta view_own / view_all.
+     *
+     * @return array{pending: int, recent: list<array<string, mixed>>}
+     */
+    private function salesOrders(User $user): array
+    {
+        return [
+            'pending' => SalesOrder::query()->visibleTo($user)->pending()->count(),
+            'recent' => $this->salesOrderRows(SalesOrder::query()->visibleTo($user)->latest()->latest('id')),
+        ];
+    }
+
+    /**
+     * Cotizaciones activas, aceptadas y las enviadas que vencen pronto. Respeta view_own / view_all.
+     *
+     * @return array{active: int, accepted: int, expiring: list<array<string, mixed>>}
+     */
+    private function quotes(User $user): array
+    {
+        return [
+            'active' => Quotation::query()
+                ->visibleTo($user)
+                ->whereIn('status', [QuotationStatus::Draft, QuotationStatus::Sent])
+                ->count(),
+            'accepted' => Quotation::query()->visibleTo($user)->where('status', QuotationStatus::Accepted)->count(),
+            'expiring' => $this->expiringQuotes($user),
+        ];
+    }
+
+    /**
+     * Enviadas cuya vigencia (fecha de la cotización + días de validez) vence entre hoy y los próximos días. La suma de
+     * días se hace aquí y no en SQL (difiere entre PostgreSQL y SQLite); solo se leen las de los últimos 60 días, la
+     * vigencia más larga.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function expiringQuotes(User $user): array
+    {
+        $today = CarbonImmutable::parse($this->timezone->todayInPlant());
+        $limit = $today->addDays(self::EXPIRING_QUOTE_DAYS);
+
+        return Quotation::query()
+            ->with('client:id,business_name')
+            ->visibleTo($user)
+            ->where('status', QuotationStatus::Sent)
+            ->whereNotNull('validity_days')
+            ->whereDate('quotation_date', '>=', $today->subDays(60)->toDateString())
+            ->get(['id', 'quotation_number', 'client_id', 'client_business_name', 'quotation_date', 'validity_days', 'status'])
+            ->map(fn (Quotation $quotation): array => [
+                'quotation' => $quotation,
+                'expires_on' => CarbonImmutable::parse($quotation->quotation_date)->addDays($quotation->validity_days->value),
+            ])
+            ->filter(fn (array $row): bool => $row['expires_on']->betweenIncluded($today, $limit))
+            ->sortBy(fn (array $row): string => $row['expires_on']->toDateString().'-'.str_pad((string) $row['quotation']->id, 10, '0', STR_PAD_LEFT))
+            ->take(self::LIST_LIMIT)
+            ->map(fn (array $row): array => [
+                'id' => $row['quotation']->id,
+                'quotation_number' => $row['quotation']->quotation_number,
+                'client_name' => $row['quotation']->client_business_name ?? $row['quotation']->client?->business_name,
+                'expires_on' => $row['expires_on']->toDateString(),
             ])
             ->values()
             ->all();
     }
 
     /**
-     * @return list<array{id: int, order_number: string, status: string, status_label: string, product_name: string|null, planned_date: string|null, completion_date: string|null}>
+     * @return list<array<string, mixed>>
      */
-    private function recentActiveProductionOrders(int $limit): array
+    private function productionOrderRows(Builder $query): array
     {
-        return ProductionOrder::query()
+        return $query
             ->with(['product:id,name'])
-            ->whereIn('status', [
-                ProductionOrderStatus::Pending,
-                ProductionOrderStatus::InProgress,
-                ProductionOrderStatus::PendingReview,
-            ])
-            ->latest('id')
-            ->limit($limit)
-            ->get(['id', 'order_number', 'status', 'product_id', 'color', 'planned_date', 'completion_date'])
+            ->limit(self::LIST_LIMIT)
+            ->get(['id', 'order_number', 'status', 'product_id', 'color', 'planned_date', 'rejection_reason'])
             ->map(fn (ProductionOrder $order): array => [
                 'id' => $order->id,
                 'order_number' => $order->order_number,
                 'status' => $order->status->value,
-                'status_label' => $order->status->label(),
                 'product_name' => $order->product !== null ? $order->productDisplayName() : null,
                 'planned_date' => $order->planned_date?->format('Y-m-d'),
-                'completion_date' => $order->completion_date?->format('Y-m-d'),
+                // Devuelta por revisión: sigue en curso con el motivo para corregir.
+                'rejection_reason' => $order->status === ProductionOrderStatus::InProgress ? $order->rejection_reason : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function salesOrderRows(Builder $query): array
+    {
+        return $query
+            ->with('client:id,business_name')
+            ->limit(self::LIST_LIMIT)
+            ->get()
+            ->map(fn (SalesOrder $order): array => [
+                'id' => $order->id,
+                'status' => $order->status->value,
+                'client_name' => $order->client_business_name ?? $order->client?->business_name,
+                'required_date' => $order->required_date?->format('Y-m-d'),
             ])
             ->values()
             ->all();
