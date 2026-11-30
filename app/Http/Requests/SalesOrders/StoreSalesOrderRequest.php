@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\SalesOrders;
 
-use App\Enums\NumberType;
 use App\Enums\SalesOrderPriority;
 use App\Http\Requests\Concerns\ClientContactRules;
-use App\Http\Requests\Concerns\ReadsIdInput;
+use App\Http\Requests\Concerns\SalesOrderItemRules;
 use App\Models\Client;
-use App\Models\ProductVariant;
 use App\Models\SalesOrder;
 use App\Rules\PlantDate;
 use Illuminate\Foundation\Http\FormRequest;
@@ -18,7 +16,7 @@ use Illuminate\Validation\Rule;
 class StoreSalesOrderRequest extends FormRequest
 {
     use ClientContactRules;
-    use ReadsIdInput;
+    use SalesOrderItemRules;
 
     public function authorize(): bool
     {
@@ -41,40 +39,7 @@ class StoreSalesOrderRequest extends FormRequest
             'client_nit' => $this->nitRules(),
             'client_contact_name' => ['nullable', 'string', 'max:255'],
             'client_phone' => $this->phoneRules(),
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['bail', 'required', 'integer', Rule::exists('products', 'id')->where('is_active', true)],
-            'items.*.product_variant_id' => [
-                'bail',
-                'nullable',
-                'integer',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if ($value === null) {
-                        return;
-                    }
-
-                    $index = explode('.', $attribute)[1] ?? null;
-
-                    if ($index === null) {
-                        $fail('Error interno al validar la variante.');
-
-                        return;
-                    }
-
-                    $productId = $this->idInput("items.{$index}.product_id");
-
-                    $exists = ProductVariant::query()
-                        ->whereKey((int) $value)
-                        ->where('is_active', true)
-                        ->where('product_id', $productId)
-                        ->exists();
-
-                    if (! $exists) {
-                        $fail('La presentación no pertenece al producto seleccionado.');
-                    }
-                },
-            ],
-            'items.*.quantity' => ['required', ...NumberType::Units->rules(), 'min:1'],
-            'items.*.color' => ['nullable', 'string', 'max:100'],
+            ...$this->itemRules(),
         ];
     }
 
@@ -83,13 +48,7 @@ class StoreSalesOrderRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
-            'items.required' => 'Debes agregar al menos un producto a la orden de venta.',
-            'items.min' => 'Debes agregar al menos un producto a la orden de venta.',
-            'items.*.product_id.required' => 'Debes seleccionar un producto.',
-            'items.*.quantity.required' => 'La cantidad es obligatoria.',
-            'items.*.quantity.min' => 'La cantidad debe ser mayor a cero.',
-        ];
+        return $this->itemMessages();
     }
 
     /**
@@ -107,11 +66,7 @@ class StoreSalesOrderRequest extends FormRequest
             'client_nit' => 'NIT o identificación',
             'client_contact_name' => 'contacto del cliente',
             'client_phone' => 'teléfono del cliente',
-            'items' => 'productos',
-            'items.*.product_id' => 'producto',
-            'items.*.product_variant_id' => 'presentación',
-            'items.*.quantity' => 'cantidad',
-            'items.*.color' => 'color',
+            ...$this->itemAttributes(),
         ];
     }
 }

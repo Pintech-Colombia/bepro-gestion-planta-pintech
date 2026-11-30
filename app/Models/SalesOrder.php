@@ -206,7 +206,49 @@ class SalesOrder extends Model
      */
     public function canBeSplit(): bool
     {
-        return $this->items->sum(fn (SalesOrderItem $item): int => (int) $item->quantity) >= 2;
+        // Un pedido aprobado parcial que se editó vuelve a aprobación, pero ya tiene su resto: solo se aprueba completo
+        // (índice único en `parent_sales_order_id`).
+        return $this->remainder === null
+            && $this->items->sum(fn (SalesOrderItem $item): int => (int) $item->quantity) >= 2;
+    }
+
+    /**
+     * Productos y presentaciones que el pedido ya tiene: al editar sus líneas se aceptan aunque estén inactivos.
+     *
+     * @return array{product_ids: list<int>, variant_ids: list<int>}
+     */
+    public function keptItemRecords(): array
+    {
+        $items = $this->items()->get(['product_id', 'product_variant_id']);
+
+        return [
+            'product_ids' => $items->pluck('product_id')->map(fn ($id): int => (int) $id)->unique()->values()->all(),
+            'variant_ids' => $items->pluck('product_variant_id')->filter()->map(fn ($id): int => (int) $id)->unique()->values()->all(),
+        ];
+    }
+
+    /**
+     * Si las líneas ya no son las de la cotización de origen (producto, presentación, cantidad y color), por ejemplo
+     * tras editarlas. Un pedido aprobado parcial no se compara: parte de lo cotizado pasó a su resto. Usa `items`,
+     * `quotation.items` y `remainder` cargados.
+     */
+    public function differsFromQuotation(): bool
+    {
+        if ($this->quotation === null || $this->remainder !== null) {
+            return false;
+        }
+
+        $signature = fn (SalesOrderItem|QuotationItem $item): string => implode('|', [
+            $item->product_id,
+            $item->product_variant_id ?? '',
+            (int) $item->quantity,
+            trim((string) $item->color),
+        ]);
+
+        $orderLines = $this->items->map($signature)->sort()->values()->all();
+        $quotedLines = $this->quotation->items->map($signature)->sort()->values()->all();
+
+        return $orderLines !== $quotedLines;
     }
 
     /**

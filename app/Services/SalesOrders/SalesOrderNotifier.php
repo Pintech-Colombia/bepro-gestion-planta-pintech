@@ -12,6 +12,7 @@ use App\Notifications\SalesOrders\SalesOrderAwaitingApproval;
 use App\Notifications\SalesOrders\SalesOrderNotification;
 use App\Notifications\SalesOrders\SalesOrderOnHold;
 use App\Notifications\SalesOrders\SalesOrderReleased;
+use App\Notifications\SalesOrders\SalesOrderReturnedToApproval;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,25 @@ class SalesOrderNotifier
                 $actor,
             );
         }
+    }
+
+    /**
+     * Pedido aprobado al que le cambiaron los productos: vuelve a aprobación. A quien aprueba, como un pedido nuevo, y a
+     * la planta, que recibió el aviso de aprobado y ya no debe trabajarlo hasta que lo aprueben de nuevo.
+     */
+    public function returnedToApproval(SalesOrder $order, User $actor): void
+    {
+        $this->awaitingApproval($order, $actor);
+
+        // Quien también recibe los «por aprobar» (SuperAdmin) ya tiene ese aviso: no le llegan dos del mismo cambio.
+        $this->sendAfterCommit(
+            $order,
+            fn (): Collection => $this->withPermission(Permission::ProductionOrdersCreate)
+                ->reject(fn (User $user): bool => $user->can(Permission::SalesOrdersReceiveApprovalRequests->value))
+                ->values(),
+            new SalesOrderReturnedToApproval($order),
+            $actor,
+        );
     }
 
     /**

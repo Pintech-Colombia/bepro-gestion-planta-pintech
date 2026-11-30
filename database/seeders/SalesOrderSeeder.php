@@ -95,12 +95,13 @@ class SalesOrderSeeder extends Seeder
                 foreach ($order['lines'] as [$variantIndex, $quantity]) {
                     $variant = $variants[($variantIndex + $clientIndex) % $variants->count()];
 
-                    SalesOrderItem::create([
+                    // Como el pedido real: crear sus líneas no se audita una por una.
+                    (new SalesOrderItem([
                         'sales_order_id' => $salesOrder->id,
                         'product_id' => $variant->product_id,
                         'product_variant_id' => $variant->id,
                         'quantity' => $quantity,
-                    ]);
+                    ]))->disableLogging()->save();
                 }
             }
         }
@@ -167,12 +168,13 @@ class SalesOrderSeeder extends Seeder
             [$variantIndex, $quantity] = $demo['line'];
             $variant = $variants[$variantIndex % $variants->count()];
 
-            SalesOrderItem::create([
+            // Como el pedido real: crear sus líneas no se audita una por una.
+            (new SalesOrderItem([
                 'sales_order_id' => $salesOrder->id,
                 'product_id' => $variant->product_id,
                 'product_variant_id' => $variant->id,
                 'quantity' => $quantity,
-            ]);
+            ]))->disableLogging()->save();
         }
     }
 }

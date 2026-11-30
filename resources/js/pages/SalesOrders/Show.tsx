@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { DetailItem, DetailList } from '@/components/detail-list';
@@ -19,8 +19,10 @@ import type {
     StatusTransition,
     TransitionCopy,
 } from '@/components/status-transitions';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { breadcrumbHref, returnToQuery } from '@/lib/navigation';
+import { breadcrumbHref, returnToQuery, withReturnTo } from '@/lib/navigation';
 import { quotationName } from '@/lib/quotation-name';
 import { show as quotationsShow } from '@/routes/quotations';
 import {
@@ -28,6 +30,7 @@ import {
     show as salesOrdersShow,
     updateStatus as salesOrdersUpdateStatus,
 } from '@/routes/sales-orders';
+import { edit as salesOrderItemsEdit } from '@/routes/sales-orders/items';
 
 type ProductItem = {
     id: number;
@@ -81,8 +84,11 @@ type Props = {
     order: SalesOrderDetail;
     statusTransitions: StatusTransition[];
     priorityOptions: { value: string; label: string }[];
+    /** Las líneas ya no son las de la cotización de origen (`SalesOrder::differsFromQuotation`). */
+    differsFromQuotation: boolean;
     returnTo?: string | null;
     can: {
+        /** Editar datos y productos: Por aprobar, Retenido o Pendiente, con `sales_orders.edit`. */
         update: boolean;
         updateStatus: boolean;
         /** Aprobar: en «Por aprobar» o «Retenido», con `sales_orders.approve`. */
@@ -131,6 +137,7 @@ export default function SalesOrdersShow({
     order,
     statusTransitions,
     priorityOptions,
+    differsFromQuotation,
     can,
     returnTo,
 }: Props) {
@@ -277,7 +284,41 @@ export default function SalesOrdersShow({
                 </Card>
 
                 <section className="space-y-4">
-                    <Heading title="Productos solicitados" />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Heading title="Productos solicitados" />
+                        {can.update && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link
+                                    href={withReturnTo(
+                                        salesOrderItemsEdit(order.id).url,
+                                        returnTo ?? '',
+                                    )}
+                                >
+                                    Editar productos
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
+
+                    {differsFromQuotation && order.quotation && (
+                        <Alert variant="info">
+                            <AlertDescription>
+                                <p>
+                                    Los productos de este pedido ya no son los
+                                    de la{' '}
+                                    <RecordLink
+                                        href={
+                                            quotationsShow(order.quotation.id)
+                                                .url
+                                        }
+                                    >
+                                        {quotationName(order.quotation)}
+                                    </RecordLink>
+                                    : sus precios pueden no corresponder.
+                                </p>
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
                     <DetailTable
                         rows={order.items}
@@ -320,7 +361,12 @@ export default function SalesOrdersShow({
                     />
                 </section>
 
-                {(order.approval.held_at || order.approval.approved_at) && (
+                {/* También sin decisión vigente: un pedido aprobado parcial que se editó vuelve a aprobación sin
+                    `approved_at`, pero sigue enlazado a su resto. */}
+                {(order.approval.held_at ||
+                    order.approval.approved_at ||
+                    order.approval.remainder_id !== null ||
+                    order.approval.parent_id !== null) && (
                     <Card>
                         <CardHeader>
                             <CardTitle>Aprobación</CardTitle>

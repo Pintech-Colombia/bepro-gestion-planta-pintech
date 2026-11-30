@@ -6,6 +6,9 @@ namespace App\Http\Controllers;
 
 use App\Actions\SalesOrders\ApproveSalesOrderAction;
 use App\Actions\SalesOrders\HoldSalesOrderAction;
+use App\Actions\SalesOrders\SalesOrderItemsUpdateResult;
+use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
+use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
 use App\Enums\Permission;
 use App\Enums\SalesOrderPriority;
 use App\Enums\SalesOrderStatus;
@@ -14,6 +17,7 @@ use App\Http\Requests\SalesOrders\ApproveSalesOrderRequest;
 use App\Http\Requests\SalesOrders\HoldSalesOrderRequest;
 use App\Http\Requests\SalesOrders\IndexSalesOrderRequest;
 use App\Http\Requests\SalesOrders\StoreSalesOrderRequest;
+use App\Http\Requests\SalesOrders\UpdateSalesOrderItemsRequest;
 use App\Http\Requests\SalesOrders\UpdateSalesOrderRequest;
 use App\Http\Requests\SalesOrders\UpdateSalesOrderStatusRequest;
 use App\Models\Client;
@@ -23,6 +27,7 @@ use App\Services\SalesOrders\SalesOrderNotifier;
 use App\Support\EnumOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,6 +37,8 @@ class SalesOrderController extends Controller
     public function __construct(
         private readonly ApproveSalesOrderAction $approveSalesOrder,
         private readonly HoldSalesOrderAction $holdSalesOrder,
+        private readonly UpdateSalesOrderItemsAction $updateSalesOrderItems,
+        private readonly UpdateSalesOrderStatusAction $updateSalesOrderStatus,
         private readonly SalesOrderNotifier $notifier,
     ) {}
 
@@ -90,26 +97,9 @@ class SalesOrderController extends Controller
             ->orderBy('business_name')
             ->get(['id', 'business_name', 'nit', 'contact_name', 'phone', 'shipping_address']);
 
-        $products = Product::query()
-            ->with([
-                'variants' => fn ($q) => $q->where('is_active', true)->orderedByPresentation(),
-            ])
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn ($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'variants' => $p->variants->map(fn ($v) => [
-                    'id' => $v->id,
-                    'presentation_label' => $v->presentation_label,
-                    'presentation_value' => $v->presentation_value,
-                ]),
-            ]);
-
         return Inertia::render('SalesOrders/Create', [
             'clients' => $clients,
-            'products' => $products,
+            'products' => $this->catalogProducts(),
             'priorityOptions' => EnumOptions::for(SalesOrderPriority::cases()),
         ]);
     }
@@ -138,12 +128,13 @@ class SalesOrderController extends Controller
             ]);
 
             foreach ($validated['items'] as $item) {
-                $order->items()->create([
+                // Sin auditoría por línea: el pedido ya registra su creación (`SalesOrderItem::$recordEvents`).
+                $order->items()->make([
                     'product_id' => $item['product_id'],
                     'product_variant_id' => $item['product_variant_id'] ?? null,
                     'quantity' => $item['quantity'],
                     'color' => $item['color'] ?? null,
-                ]);
+                ])->disableLogging()->save();
             }
 
             $this->notifier->awaitingApproval($order, $user);
@@ -167,7 +158,7 @@ class SalesOrderController extends Controller
             'holder',
             'items.product',
             'items.productVariant',
-            'quotation',
+            'quotation.items',
             'remainder:id,parent_sales_order_id',
         ]);
 
@@ -177,6 +168,8 @@ class SalesOrderController extends Controller
 
         return Inertia::render('SalesOrders/Show', [
             'order' => $this->buildOrderData($salesOrder, $canViewQuotation),
+            // Solo con la cotización a la vista: el aviso enlaza a ella.
+            'differsFromQuotation' => $canViewQuotation && $salesOrder->differsFromQuotation(),
             // Con `tone`: la pantalla confirma en rojo la que anula el pedido (Cancelado).
             'statusTransitions' => EnumOptions::for($statusTransitions),
             'priorityOptions' => EnumOptions::for(SalesOrderPriority::cases()),
@@ -201,9 +194,54 @@ class SalesOrderController extends Controller
         return $this->redirectToRecord($request, 'sales-orders.show', ['sales_order' => $salesOrder]);
     }
 
+    /**
+     * Editar las líneas del pedido (producto, presentación, cantidad y color), en una página propia con el mismo bloque
+     * de productos que crear.
+     */
+    public function editItems(Request $request, SalesOrder $salesOrder): Response
+    {
+        $this->authorize('update', $salesOrder);
+
+        $salesOrder->load('items');
+        $kept = $salesOrder->keptItemRecords();
+
+        return Inertia::render('SalesOrders/EditItems', [
+            'order' => [
+                'id' => $salesOrder->id,
+                'items' => $salesOrder->items->map(fn ($item) => [
+                    'product_id' => $item->product_id,
+                    'product_variant_id' => $item->product_variant_id,
+                    'quantity' => $item->quantity,
+                    'color' => $item->color,
+                ]),
+            ],
+            'products' => $this->catalogProducts($kept['product_ids'], $kept['variant_ids']),
+            // Pendiente: al guardar cambios vuelve a aprobación, y la pantalla lo avisa antes.
+            'returnsToApproval' => $salesOrder->status === SalesOrderStatus::Pending,
+            'returnTo' => $this->resolveReturnTo($request),
+        ]);
+    }
+
+    public function updateItems(UpdateSalesOrderItemsRequest $request, SalesOrder $salesOrder): RedirectResponse
+    {
+        $result = $this->updateSalesOrderItems->execute($salesOrder, $request->user(), $request->items());
+
+        Inertia::flash('success', match ($result) {
+            SalesOrderItemsUpdateResult::Unchanged => 'No hubo cambios en los productos del pedido.',
+            SalesOrderItemsUpdateResult::Saved => 'Productos del pedido actualizados.',
+            SalesOrderItemsUpdateResult::ReturnedToApproval => 'Productos del pedido actualizados. El pedido volvió a aprobación.',
+        });
+
+        return $this->redirectToRecord($request, 'sales-orders.show', ['sales_order' => $salesOrder]);
+    }
+
     public function updateStatus(UpdateSalesOrderStatusRequest $request, SalesOrder $salesOrder): RedirectResponse
     {
-        $salesOrder->update(['status' => $request->validated('status')]);
+        $this->updateSalesOrderStatus->execute(
+            $salesOrder,
+            $request->user(),
+            SalesOrderStatus::from($request->validated('status')),
+        );
 
         Inertia::flash('success', 'Estado del pedido actualizado con éxito.');
 
@@ -234,6 +272,36 @@ class SalesOrderController extends Controller
         Inertia::flash('success', 'Pedido retenido.');
 
         return $this->redirectToRecord($request, 'sales-orders.show', ['sales_order' => $salesOrder]);
+    }
+
+    /**
+     * Catálogo del bloque de productos: productos y presentaciones activos, más los que el pedido ya usa al editarlo
+     * (aunque estén inactivos, para que la línea se vea y se pueda conservar).
+     *
+     * @param  list<int>  $keptProductIds
+     * @param  list<int>  $keptVariantIds
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function catalogProducts(array $keptProductIds = [], array $keptVariantIds = []): Collection
+    {
+        return Product::query()
+            ->with([
+                'variants' => fn ($query) => $query
+                    ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keptVariantIds))
+                    ->orderedByPresentation(),
+            ])
+            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $keptProductIds))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Product $product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'variants' => $product->variants->map(fn ($variant) => [
+                    'id' => $variant->id,
+                    'presentation_label' => $variant->presentation_label,
+                    'presentation_value' => $variant->presentation_value,
+                ]),
+            ]);
     }
 
     private function buildOrderData(SalesOrder $salesOrder, bool $canViewQuotation): array

@@ -28,6 +28,8 @@ class SplitSalesOrderRemainder
 
     public const string LINES_MISMATCH = 'Indica cuánto se aprueba de cada producto del pedido.';
 
+    public const string ALREADY_SPLIT = 'Este pedido ya tiene un resto de una aprobación parcial: apruébalo completo.';
+
     /**
      * @param  array<int, int>  $approvedQuantities  Unidades que salen ahora, por id de línea; una entrada por línea.
      */
@@ -35,6 +37,12 @@ class SplitSalesOrderRemainder
     {
         if (DB::transactionLevel() === 0) {
             throw new \LogicException('SplitSalesOrderRemainder::split debe llamarse dentro de una transacción.');
+        }
+
+        // Un pedido aprobado parcial que se editó vuelve a aprobación con su resto ya creado: un segundo resto chocaría
+        // con el índice único de `parent_sales_order_id` (`SalesOrder::canBeSplit` ya oculta la opción).
+        if ($lockedOrder->remainder()->exists()) {
+            throw ValidationException::withMessages(['items' => self::ALREADY_SPLIT]);
         }
 
         // Las líneas también se bloquean antes de leerlas: sus cantidades deciden qué pasa al resto.
@@ -79,12 +87,13 @@ class SplitSalesOrderRemainder
                 continue;
             }
 
-            $remainder->items()->create([
+            // Sin auditoría al crearla: la reducción de la línea original ya dice cuánto pasó al resto.
+            $remainder->items()->make([
                 'product_id' => $item->product_id,
                 'product_variant_id' => $item->product_variant_id,
                 'quantity' => $item->quantity - $approved,
                 'color' => $item->color,
-            ]);
+            ])->disableLogging()->save();
             $item->update(['quantity' => $approved]);
         }
 
