@@ -78,6 +78,7 @@ class ProductVariant extends Model
             ->logOnly([
                 'product_id',
                 'code',
+                'unit_of_measure_id',
                 'presentation_value',
                 'presentation_label',
                 'current_cost',

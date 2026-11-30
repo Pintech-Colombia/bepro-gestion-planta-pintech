@@ -77,7 +77,19 @@ class RawMaterial extends Model
         return LogOptions::defaults()
             ->useLogName('materias_primas')
             ->setDescriptionForEvent(fn (string $eventName) => $this->getAuditDescription($eventName))
-            ->logOnly(['code', 'unit_of_measure_id', 'current_price', 'minimum_stock', 'tracks_inventory', 'is_controlled_substance', 'is_active'])
+            // Lo que se edita en pantalla. Fuera `previous_price`: lo mueve el sistema al cambiar el precio.
+            ->logOnly([
+                'code',
+                'category_id',
+                'unit_of_measure_id',
+                'current_price',
+                'minimum_stock',
+                'alert_days_before_expiry',
+                'price_variation_threshold',
+                'tracks_inventory',
+                'is_controlled_substance',
+                'is_active',
+            ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

@@ -153,7 +153,34 @@ class ProductionOrder extends Model
         return LogOptions::defaults()
             ->useLogName('ordenes_produccion')
             ->setDescriptionForEvent(fn (string $eventName) => $this->getAuditDescription($eventName))
-            ->logOnly(['order_number', 'lot_number', 'color', 'actual_quantity', 'yield_percentage', 'status', 'completion_date', 'rejection_reason'])
+            // Lo que se registra en pantalla, incluidos los datos de planta y calidad. Fuera lo que calcula el sistema
+            // (rendimientos derivados, galones del sobrante, CIF, tolerancia) y quién la creó, envió o revisó (ya está en la fila).
+            ->logOnly([
+                'order_number',
+                'lot_number',
+                'color',
+                'quantity',
+                'planned_date',
+                'notes',
+                'actual_quantity',
+                'yield_percentage',
+                'status',
+                'completion_date',
+                'rejection_reason',
+                'agitation_start_time',
+                'agitation_end_time',
+                'viscosity_ku',
+                'grinding_hg',
+                'quality_solids',
+                'quality_responsible_user_id',
+                'responsible_name',
+                'packaging_start_time',
+                'packaging_end_time',
+                'spillage_quantity',
+                'remnant_quantity_kg',
+                'remnant_notes',
+                'density_kg_per_gallon',
+            ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
