@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\AlertSeverity;
-use App\Enums\AlertType;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Models\PaintDevelopmentRequest;
 use App\Models\User;
@@ -95,7 +94,7 @@ class PaintDevelopmentRequestService
             $paintRequest->update(['status' => PaintDevelopmentRequestStatus::Submitted]);
 
             $this->alertService->createPaintDevelopmentAlert(
-                type: AlertType::PaintDevelopmentRequest,
+                requestId: $paintRequest->id,
                 severity: AlertSeverity::Media,
                 message: sprintf(
                     'Nueva solicitud de desarrollo %s — %s',
@@ -135,7 +134,8 @@ class PaintDevelopmentRequestService
                     'status' => __(
                         'No se puede transicionar de :from a :to.',
                         [
-                            'from' => $paintRequest->status->label(),
+                            // El estado bloqueado, el mismo que decidió la transición.
+                            'from' => $currentStatus->label(),
                             'to' => $newStatus->label(),
                         ]
                     ),
@@ -154,6 +154,11 @@ class PaintDevelopmentRequestService
             }
 
             $paintRequest->update($updateData);
+
+            // La alerta «Nueva solicitud» avisaba que había algo por atender: al salir de «Enviada» ya se atendió.
+            if ($currentStatus === PaintDevelopmentRequestStatus::Submitted) {
+                $this->alertService->resolvePaintDevelopmentAlerts($paintRequest->id, auth()->id());
+            }
 
             return $paintRequest->fresh();
         });
