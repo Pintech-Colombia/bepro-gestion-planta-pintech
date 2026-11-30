@@ -10,6 +10,11 @@ import { FormattedDate } from '@/components/formatted-date';
 import { FormattedNumber } from '@/components/formatted-number';
 import { PageHeader } from '@/components/page-header';
 import Pagination from '@/components/pagination';
+import {
+    RawMaterialConsumptionPanel,
+    RawMaterialPricesPanel,
+} from '@/components/raw-materials/raw-material-analysis';
+import type { RawMaterialAnalysisData } from '@/components/raw-materials/raw-material-analysis';
 import { SectionTabsList, SectionTabsTrigger } from '@/components/section-tabs';
 import { ToneBadge } from '@/components/tone-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -23,7 +28,8 @@ import { breadcrumbHref } from '@/lib/navigation';
 import { DeleteRawMaterialDialog } from '@/pages/Inventory/RawMaterials/DeleteRawMaterialDialog';
 import type { Paginated } from '@/types/ui';
 
-const BATCHES_TABS = ['active', 'exhausted'] as const;
+// Los lotes, sus precios y el consumo de la MP en una sola barra de pestañas; la elegida queda en la URL.
+const BATCHES_TABS = ['active', 'exhausted', 'prices', 'consumption'] as const;
 const BATCHES_CLEAR_PARAMS = ['batches_page'] as const;
 const BATCHES_RELOAD_ONLY = [
     'batchesTab',
@@ -84,9 +90,11 @@ type Props = {
         reactivate: boolean;
         deletePermanently: boolean;
         viewCosts: boolean;
+        viewProductionOrders: boolean;
     };
     hasAvailableStock: boolean;
     hasActivity: boolean;
+    analysis: RawMaterialAnalysisData;
 };
 
 /**
@@ -103,6 +111,7 @@ export default function RawMaterialsShow({
     can,
     hasAvailableStock,
     hasActivity,
+    analysis,
 }: Props) {
     // El servidor decide si «eliminar» borra o desactiva (permiso de borrado y sin historial).
     const deactivates = !can.deletePermanently;
@@ -239,6 +248,17 @@ export default function RawMaterialsShow({
 
     const hasAnyBatch = activeBatchCount > 0 || exhaustedBatchCount > 0;
     const showBatchesTabs = rawMaterial.tracks_inventory || hasAnyBatch;
+    const unitSymbol = rawMaterial.unit_of_measure?.symbol ?? '';
+    // Una pestaña que este usuario o esta MP no tienen (precios sin costos, lotes de una MP sin inventario ni lotes)
+    // cae en la primera que sí tiene.
+    const currentTab =
+        (activeTab === 'prices' && !analysis.prices) ||
+        (!showBatchesTabs &&
+            (activeTab === 'active' || activeTab === 'exhausted'))
+            ? showBatchesTabs
+                ? 'active'
+                : 'consumption'
+            : activeTab;
     const loadingExhausted =
         batchesLoading && activeTab === 'exhausted' && !exhaustedBatches;
 
@@ -407,9 +427,9 @@ export default function RawMaterialsShow({
                     </CardContent>
                 </Card>
 
-                {/* Lotes: el total disponible ya está en la ficha de arriba. */}
+                {/* Lotes, sus precios y el consumo: el total disponible ya está en la ficha de arriba. */}
                 <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Lotes asociados</h2>
+                    <h2 className="text-lg font-semibold">Lotes y consumo</h2>
 
                     {!rawMaterial.tracks_inventory && (
                         <Alert>
@@ -421,70 +441,102 @@ export default function RawMaterialsShow({
                         </Alert>
                     )}
 
-                    {showBatchesTabs && (
-                        <Tabs
-                            value={activeTab}
-                            onValueChange={setActiveTab}
-                            className="space-y-4"
-                        >
-                            <SectionTabsList>
-                                <SectionTabsTrigger value="active">
-                                    Con existencia (
-                                    {formatKind(activeBatchCount, 'units')})
+                    <Tabs
+                        value={currentTab}
+                        onValueChange={setActiveTab}
+                        className="space-y-4"
+                    >
+                        <SectionTabsList>
+                            {showBatchesTabs && (
+                                <>
+                                    <SectionTabsTrigger value="active">
+                                        Con existencia (
+                                        {formatKind(activeBatchCount, 'units')})
+                                    </SectionTabsTrigger>
+                                    <SectionTabsTrigger value="exhausted">
+                                        Historial (
+                                        {formatKind(
+                                            exhaustedBatchCount,
+                                            'units',
+                                        )}
+                                        )
+                                    </SectionTabsTrigger>
+                                </>
+                            )}
+                            {analysis.prices && (
+                                <SectionTabsTrigger value="prices">
+                                    Precios
                                 </SectionTabsTrigger>
-                                <SectionTabsTrigger value="exhausted">
-                                    Historial (
-                                    {formatKind(exhaustedBatchCount, 'units')})
-                                </SectionTabsTrigger>
-                            </SectionTabsList>
+                            )}
+                            <SectionTabsTrigger value="consumption">
+                                Consumo
+                            </SectionTabsTrigger>
+                        </SectionTabsList>
 
-                            <TabsContent value="active">
-                                <DetailTable
-                                    rows={activeBatches}
-                                    rowKey={(batch) => batch.id}
-                                    caption="Lotes con existencia"
-                                    columns={activeBatchColumns}
-                                    empty="No hay lotes con existencia."
+                        <TabsContent value="active">
+                            <DetailTable
+                                rows={activeBatches}
+                                rowKey={(batch) => batch.id}
+                                caption="Lotes con existencia"
+                                columns={activeBatchColumns}
+                                empty="No hay lotes con existencia."
+                            />
+                        </TabsContent>
+
+                        <TabsContent value="exhausted" className="space-y-4">
+                            {loadingExhausted ? (
+                                <div
+                                    aria-busy="true"
+                                    className="space-y-2 rounded-lg border border-border p-4"
+                                >
+                                    <Skeleton className="h-4 w-1/3" />
+                                    <Skeleton className="h-4 w-full" />
+                                    <Skeleton className="h-4 w-5/6" />
+                                </div>
+                            ) : (
+                                <>
+                                    <DetailTable
+                                        rows={exhaustedBatches?.data ?? []}
+                                        rowKey={(batch) => batch.id}
+                                        caption="Historial de lotes agotados"
+                                        columns={exhaustedBatchColumns}
+                                        empty="No hay lotes agotados."
+                                    />
+
+                                    {exhaustedBatches && (
+                                        <Pagination
+                                            paginator={exhaustedBatches}
+                                            noun={{
+                                                one: 'lote',
+                                                other: 'lotes',
+                                            }}
+                                        />
+                                    )}
+                                </>
+                            )}
+                        </TabsContent>
+
+                        {analysis.prices && (
+                            <TabsContent value="prices">
+                                <RawMaterialPricesPanel
+                                    prices={analysis.prices}
+                                    unitSymbol={unitSymbol}
+                                    currentPrice={rawMaterial.current_price}
                                 />
                             </TabsContent>
+                        )}
 
-                            <TabsContent
-                                value="exhausted"
-                                className="space-y-4"
-                            >
-                                {loadingExhausted ? (
-                                    <div
-                                        aria-busy="true"
-                                        className="space-y-2 rounded-lg border border-border p-4"
-                                    >
-                                        <Skeleton className="h-4 w-1/3" />
-                                        <Skeleton className="h-4 w-full" />
-                                        <Skeleton className="h-4 w-5/6" />
-                                    </div>
-                                ) : (
-                                    <>
-                                        <DetailTable
-                                            rows={exhaustedBatches?.data ?? []}
-                                            rowKey={(batch) => batch.id}
-                                            caption="Historial de lotes agotados"
-                                            columns={exhaustedBatchColumns}
-                                            empty="No hay lotes agotados."
-                                        />
-
-                                        {exhaustedBatches && (
-                                            <Pagination
-                                                paginator={exhaustedBatches}
-                                                noun={{
-                                                    one: 'lote',
-                                                    other: 'lotes',
-                                                }}
-                                            />
-                                        )}
-                                    </>
-                                )}
-                            </TabsContent>
-                        </Tabs>
-                    )}
+                        <TabsContent value="consumption">
+                            <RawMaterialConsumptionPanel
+                                consumption={analysis.consumption}
+                                unitSymbol={unitSymbol}
+                                tracksInventory={rawMaterial.tracks_inventory}
+                                canViewProductionOrders={
+                                    can.viewProductionOrders
+                                }
+                            />
+                        </TabsContent>
+                    </Tabs>
                 </section>
             </div>
 

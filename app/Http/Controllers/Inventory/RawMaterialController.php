@@ -20,6 +20,7 @@ use App\Models\RawMaterialFamily;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Services\DecimalCalculator;
+use App\Services\Inventory\RawMaterialAnalysisService;
 use App\Services\RawMaterialUsageService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,7 @@ class RawMaterialController extends Controller
         private readonly UpdateRawMaterialAction $updateRawMaterial,
         private readonly RawMaterialUsageService $usage,
         private readonly DecimalCalculator $calculator,
+        private readonly RawMaterialAnalysisService $analysis,
     ) {}
 
     /**
@@ -273,6 +275,13 @@ class RawMaterialController extends Controller
             'totalAvailableQuantity' => $totalAvailableQuantity,
             'hasAvailableStock' => $hasAvailableStock,
             'hasActivity' => $hasActivity,
+            // Sección «Análisis»: el precio de los lotes es costo (solo con `costs.view`); el consumo son cantidades.
+            // En una función: Inertia la evalúa al abrir la ficha y no en las recargas parciales de las pestañas de lotes
+            // o de la paginación del historial, que no la piden.
+            'analysis' => fn (): array => [
+                ...($canViewCosts ? ['prices' => $this->analysis->prices($rawMaterial)] : []),
+                'consumption' => $this->analysis->consumption($rawMaterial, $totalAvailableQuantity),
+            ],
             'can' => [
                 'update' => Gate::allows('update', $rawMaterial),
                 'delete' => $rawMaterial->is_active
@@ -281,6 +290,7 @@ class RawMaterialController extends Controller
                 'reactivate' => Gate::allows('reactivate', $rawMaterial) && ! $rawMaterial->is_active,
                 'deletePermanently' => $this->deletesPermanently($request->user(), $rawMaterial, $hasActivity),
                 'viewCosts' => $canViewCosts,
+                'viewProductionOrders' => $request->user()?->can(Permission::ProductionOrdersView->value) ?? false,
             ],
         ]);
     }

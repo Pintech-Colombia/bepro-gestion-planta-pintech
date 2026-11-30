@@ -19,12 +19,16 @@ type Props = {
     note?: string;
     /** `percent`: el cambio es un % del mes anterior. `points`: la cifra ya es un %, el cambio va en puntos. */
     changeUnit?: 'percent' | 'points';
-    /** Si subir es bueno (kilos, ventas) o malo (sobreconsumo): decide el tono del cambio. */
+    /** Si subir es bueno (kilos, ventas) o malo (sobreconsumo, precio): decide el tono del cambio. */
     higherIsBetter?: boolean;
+    /** Contra qué se compara: «vs el mes anterior» (dashboard), «vs el lote anterior» (precio de una MP). */
+    comparisonLabel?: string;
+    /** Texto cuando no hay con qué comparar; por defecto, los del mes (dashboard). */
+    noComparisonText?: string;
 };
 
 /**
- * Una cifra del dashboard con su cambio contra el mes anterior (DESIGN.md §5: cifra KPI). El tono del cambio no va solo
+ * Una cifra con su cambio contra el periodo anterior (el mes en el dashboard, el lote anterior en la ficha de MP) (DESIGN.md §5: cifra KPI). El tono del cambio no va solo
  * en el color: lleva flecha y signo.
  */
 export function KpiCard({
@@ -35,6 +39,8 @@ export function KpiCard({
     note,
     changeUnit = 'percent',
     higherIsBetter = true,
+    comparisonLabel = 'vs el mes anterior',
+    noComparisonText,
 }: Props) {
     const change = comparison?.change ?? null;
     const numericChange = change === null ? 0 : Number(change);
@@ -55,16 +61,18 @@ export function KpiCard({
     // Sin cambio, se dice por qué: no es lo mismo que falte este mes, el anterior o que el anterior haya sido 0.
     const changeText =
         change === null
-            ? comparison?.value === null
-                ? 'Sin datos este mes'
-                : comparison?.previous === null
-                  ? 'Sin datos del mes anterior'
-                  : 'El mes anterior fue 0: sin % de cambio'
+            ? noComparisonText !== undefined
+                ? noComparisonText
+                : comparison?.value === null
+                  ? 'Sin datos este mes'
+                  : comparison?.previous === null
+                    ? 'Sin datos del mes anterior'
+                    : 'El mes anterior fue 0: sin % de cambio'
             : `${numericChange > 0 ? '+' : ''}${
                   changeUnit === 'points'
                       ? `${formatKind(change, 'quantity')} pts`
                       : formatKind(change, 'percent')
-              } vs el mes anterior`;
+              } ${comparisonLabel}`;
 
     return (
         <Card>

@@ -16,8 +16,8 @@ use App\Models\ProductionOrderConsumptionReason;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
+use App\Support\PeriodSeries;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -38,6 +38,7 @@ class DashboardService
         private readonly AlertService $alertService,
         private readonly TimezoneService $timezone,
         private readonly DecimalCalculator $calculator,
+        private readonly PeriodSeries $periodSeries,
     ) {}
 
     /**
@@ -148,44 +149,18 @@ class DashboardService
     private function productionTrend(): array
     {
         $today = CarbonImmutable::parse($this->timezone->todayInPlant());
-        // Del día 1 hacia atrás: restar meses a un 31 desborda al mes siguiente (31 de enero − 11 meses = 3 de marzo) y la
-        // barra más vieja quedaría sin OP. Es el mismo inicio de la serie mensual.
-        $firstMonth = $today->startOfMonth()->subMonths(11);
-        $orders = $this->completedOrdersBetween($firstMonth->toDateString(), $today->toDateString());
-
-        $series = function (int $count, string $unit, string $format) use ($today, $orders, $firstMonth): array {
-            $start = match ($unit) {
-                'day' => $today->subDays($count - 1),
-                'week' => $today->startOfWeek(CarbonInterface::MONDAY)->subWeeks($count - 1),
-                default => $firstMonth,
-            };
-            $buckets = [];
-
-            for ($i = 0; $i < $count; $i++) {
-                $buckets[$start->add($unit, $i)->format($format)] = '0';
-            }
-
-            foreach ($orders as $order) {
-                $date = CarbonImmutable::parse($order->completion_date);
-                $key = ($unit === 'week' ? $date->startOfWeek(CarbonInterface::MONDAY) : $date)->format($format);
-
-                if (isset($buckets[$key])) {
-                    $buckets[$key] = $this->calculator->add($buckets[$key], (string) ($order->yield_real_quantity ?? '0'));
-                }
-            }
-
-            // Como las tarjetas: se suma con 4 decimales y se redondea solo el total de cada barra.
-            return array_map(
-                fn (string $period, string $kilograms): array => ['period' => $period, 'kilograms' => $this->calculator->round($kilograms, 1)],
-                array_keys($buckets),
-                array_values($buckets),
-            );
-        };
+        $rows = $this->completedOrdersBetween(PeriodSeries::start($today, PeriodSeries::MONTH, 12)->toDateString(), $today->toDateString())
+            ->map(fn (ProductionOrder $order): array => [
+                'date' => $order->completion_date->toDateString(),
+                'key' => 'kilograms',
+                'value' => (string) ($order->yield_real_quantity ?? '0'),
+            ])
+            ->all();
 
         return [
-            'days' => $series(30, 'day', 'Y-m-d'),
-            'weeks' => $series(12, 'week', 'Y-m-d'),
-            'months' => $series(12, 'month', 'Y-m'),
+            'days' => $this->periodSeries->build($today, PeriodSeries::DAY, 30, ['kilograms'], $rows, 1),
+            'weeks' => $this->periodSeries->build($today, PeriodSeries::WEEK, 12, ['kilograms'], $rows, 1),
+            'months' => $this->periodSeries->build($today, PeriodSeries::MONTH, 12, ['kilograms'], $rows, 1),
         ];
     }
 
@@ -198,43 +173,25 @@ class DashboardService
     private function quotesTrend(User $user): array
     {
         $today = CarbonImmutable::parse($this->timezone->todayInPlant());
-        $start = $today->startOfMonth()->subMonths(5);
-        $months = [];
-
-        for ($i = 0; $i < 6; $i++) {
-            $months[$start->addMonths($i)->format('Y-m')] = ['quoted' => '0', 'accepted' => '0'];
-        }
+        $rows = [];
 
         $quotes = Quotation::query()
             ->visibleTo($user)
             ->where('status', '!=', QuotationStatus::Draft)
-            ->whereDate('quotation_date', '>=', $start->toDateString())
+            ->whereDate('quotation_date', '>=', PeriodSeries::start($today, PeriodSeries::MONTH, 6)->toDateString())
             ->whereDate('quotation_date', '<=', $today->toDateString())
             ->get(['id', 'status', 'quotation_date', 'total']);
 
         foreach ($quotes as $quote) {
-            $key = CarbonImmutable::parse($quote->quotation_date)->format('Y-m');
-
-            if (! isset($months[$key])) {
-                continue;
-            }
-
-            $months[$key]['quoted'] = $this->calculator->add($months[$key]['quoted'], (string) $quote->total);
+            $date = CarbonImmutable::parse($quote->quotation_date)->toDateString();
+            $rows[] = ['date' => $date, 'key' => 'quoted', 'value' => (string) $quote->total];
 
             if ($quote->status === QuotationStatus::Accepted) {
-                $months[$key]['accepted'] = $this->calculator->add($months[$key]['accepted'], (string) $quote->total);
+                $rows[] = ['date' => $date, 'key' => 'accepted', 'value' => (string) $quote->total];
             }
         }
 
-        return array_map(
-            fn (string $period, array $values): array => [
-                'period' => $period,
-                'quoted' => $this->calculator->round($values['quoted'], 0),
-                'accepted' => $this->calculator->round($values['accepted'], 0),
-            ],
-            array_keys($months),
-            array_values($months),
-        );
+        return $this->periodSeries->build($today, PeriodSeries::MONTH, 6, ['quoted', 'accepted'], $rows, 0);
     }
 
     /**
