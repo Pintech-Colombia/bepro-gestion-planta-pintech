@@ -361,7 +361,12 @@ export default function SalesOrdersShow({
                     />
                 </section>
 
-                {(order.approval.held_at || order.approval.approved_at) && (
+                {/* También sin decisión vigente: un pedido aprobado parcial que se editó vuelve a aprobación sin
+                    `approved_at`, pero sigue enlazado a su resto. */}
+                {(order.approval.held_at ||
+                    order.approval.approved_at ||
+                    order.approval.remainder_id !== null ||
+                    order.approval.parent_id !== null) && (
                     <Card>
                         <CardHeader>
                             <CardTitle>Aprobación</CardTitle>

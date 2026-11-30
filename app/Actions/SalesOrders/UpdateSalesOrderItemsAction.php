@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  * Las líneas se emparejan con las que había (`LinePairing`: por producto y presentación, desempatando por color y luego
  * por la línea idéntica) y se actualizan, crean o borran una por una por el modelo, para que cada cambio quede en la
  * auditoría. Un pedido «Pendiente» que cambia vuelve a «Por aprobar» sin los datos de la aprobación (quedan en la
- * auditoría) y se avisa a quien aprueba: así no se salta la aprobación (aprobado por 10, editado a 100).
+ * auditoría) y se avisa a quien aprueba y a la planta: así no se salta la aprobación (aprobado por 10, editado a 100).
  */
 class UpdateSalesOrderItemsAction
 {
@@ -53,7 +53,7 @@ class UpdateSalesOrderItemsAction
                 'is_partial_approval' => false,
             ]);
 
-            $this->notifier->awaitingApproval($lockedOrder, $user);
+            $this->notifier->returnedToApproval($lockedOrder, $user);
 
             return SalesOrderItemsUpdateResult::ReturnedToApproval;
         }, attempts: 3);

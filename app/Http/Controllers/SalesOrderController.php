@@ -8,6 +8,7 @@ use App\Actions\SalesOrders\ApproveSalesOrderAction;
 use App\Actions\SalesOrders\HoldSalesOrderAction;
 use App\Actions\SalesOrders\SalesOrderItemsUpdateResult;
 use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
+use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
 use App\Enums\Permission;
 use App\Enums\SalesOrderPriority;
 use App\Enums\SalesOrderStatus;
@@ -37,6 +38,7 @@ class SalesOrderController extends Controller
         private readonly ApproveSalesOrderAction $approveSalesOrder,
         private readonly HoldSalesOrderAction $holdSalesOrder,
         private readonly UpdateSalesOrderItemsAction $updateSalesOrderItems,
+        private readonly UpdateSalesOrderStatusAction $updateSalesOrderStatus,
         private readonly SalesOrderNotifier $notifier,
     ) {}
 
@@ -235,7 +237,11 @@ class SalesOrderController extends Controller
 
     public function updateStatus(UpdateSalesOrderStatusRequest $request, SalesOrder $salesOrder): RedirectResponse
     {
-        $salesOrder->update(['status' => $request->validated('status')]);
+        $this->updateSalesOrderStatus->execute(
+            $salesOrder,
+            $request->user(),
+            SalesOrderStatus::from($request->validated('status')),
+        );
 
         Inertia::flash('success', 'Estado del pedido actualizado con éxito.');
 

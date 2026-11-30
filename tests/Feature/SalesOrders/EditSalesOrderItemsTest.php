@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
+use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
 use App\Enums\Permission;
 use App\Enums\SalesOrderStatus;
 use App\Enums\SystemRole;
@@ -16,6 +17,7 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\User;
 use App\Notifications\SalesOrders\SalesOrderAwaitingApproval;
+use App\Notifications\SalesOrders\SalesOrderReturnedToApproval;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,8 @@ beforeEach(function (): void {
     $this->coordinator = userWithRole(SystemRole::CommercialCoordination);
     $this->admin = userWithRole(SystemRole::Admin);
     $this->commercial = userWithRole(SystemRole::Commercial);
+    $this->production = userWithRole(SystemRole::Production);
+    $this->superAdmin = userWithRole(SystemRole::SuperAdmin);
 
     $this->paint = Product::factory()->create(['name' => 'Esmalte blanco', 'is_active' => true]);
     $this->gallon = ProductVariant::factory()->create(['product_id' => $this->paint->id, 'presentation_label' => 'Galón', 'is_active' => true]);
@@ -183,7 +187,13 @@ it('devuelve a aprobación un pedido pendiente que cambia, sin los datos de la a
         ->and($order->approved_at)->toBeNull()
         ->and($order->approval_note)->toBeNull()
         ->and(DatabaseNotification::query()->where('type', SalesOrderAwaitingApproval::class)->pluck('notifiable_id')->map(fn ($id): int => (int) $id)->all())
-        ->toContain($this->coordinator->id);
+        ->toEqualCanonicalizing([$this->coordinator->id, $this->superAdmin->id])
+        // La planta, que recibió «aprobado», sabe que ya no debe trabajarlo. SuperAdmin no recibe dos avisos; Admin editó.
+        ->and(DatabaseNotification::query()->where('type', SalesOrderReturnedToApproval::class)->pluck('notifiable_id')->map(fn ($id): int => (int) $id)->all())
+        ->toBe([$this->production->id]);
+
+    expect($this->production->notifications()->sole()->data['message'])
+        ->toBe("Pedido #{$order->id} de Pinturas Andinas volvió a aprobación: cambiaron sus productos");
 
     // Lo que tenía la aprobación queda en la auditoría del pedido.
     $orderChange = Activity::query()
@@ -384,9 +394,15 @@ it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a a
     $this->actingAs($this->coordinator)->put(route('sales-orders.items.update', $order), ['items' => $payload]);
     expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval);
 
+    // Sin aprobación vigente, el detalle sigue enlazando el resto (la tarjeta «Aprobación» se muestra por él).
+    $remainderId = SalesOrder::query()->where('parent_sales_order_id', $order->id)->value('id');
     $this->actingAs($this->coordinator)
         ->get(route('sales-orders.show', $order))
-        ->assertInertia(fn (Assert $page) => $page->where('can.approve', true)->where('can.approvePartially', false));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('can.approve', true)
+            ->where('can.approvePartially', false)
+            ->where('order.approval.approved_at', null)
+            ->where('order.approval.remainder_id', $remainderId));
 
     $lines = $order->items()->get();
     $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
@@ -396,4 +412,28 @@ it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a a
     ])->assertSessionHasErrors(['items' => SplitSalesOrderRemainder::ALREADY_SPLIT]);
 
     expect(SalesOrder::query()->where('parent_sales_order_id', $order->id)->count())->toBe(1);
+});
+
+it('no deja arrancar un pedido que volvió a aprobación mientras se cambiaba su estado', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::Pending);
+    // El request de la planta lo vio «Pendiente»; antes del bloqueo, editar sus productos lo devolvió a «Por aprobar».
+    $stale = SalesOrder::query()->findOrFail($order->id);
+    DB::table('sales_orders')->where('id', $order->id)->update(['status' => SalesOrderStatus::PendingApproval->value]);
+
+    expect(fn () => app(UpdateSalesOrderStatusAction::class)->execute($stale, $this->production, SalesOrderStatus::InProgress))
+        ->toThrow(ValidationException::class, 'El pedido ya cambió de estado.');
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval);
+});
+
+it('rechaza una transición que dejó de valer con el pedido bloqueado', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::Pending);
+    // Lo vio «Pendiente» y pide «En progreso»; antes del bloqueo, otra petición ya lo llevó a «Lista».
+    $stale = SalesOrder::query()->findOrFail($order->id);
+    DB::table('sales_orders')->where('id', $order->id)->update(['status' => SalesOrderStatus::Ready->value]);
+
+    expect(fn () => app(UpdateSalesOrderStatusAction::class)->execute($stale, $this->production, SalesOrderStatus::InProgress))
+        ->toThrow(ValidationException::class, 'El pedido ya cambió de estado.');
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::Ready);
 });

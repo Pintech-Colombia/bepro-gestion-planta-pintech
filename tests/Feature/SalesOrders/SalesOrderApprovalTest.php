@@ -13,6 +13,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Notifications\SalesOrders\SalesOrderApproved;
@@ -25,6 +26,7 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Aprobación de pedidos: todo pedido nace «Por aprobar»; la coordinación comercial (o Admin) lo aprueba, total o parcial,
@@ -118,7 +120,10 @@ it('crea por aprobar un pedido directo y avisa a la coordinación y a SuperAdmin
     $order = SalesOrder::query()->latest('id')->firstOrFail();
 
     expect($order->status)->toBe(SalesOrderStatus::PendingApproval)
-        ->and(notifiedUserIds(SalesOrderAwaitingApproval::class))->toEqualCanonicalizing([$this->coordinator->id, $this->superAdmin->id]);
+        ->and(notifiedUserIds(SalesOrderAwaitingApproval::class))->toEqualCanonicalizing([$this->coordinator->id, $this->superAdmin->id])
+        // Crear el pedido no deja una entrada por línea: el pedido ya registra la suya.
+        ->and($order->items()->count())->toBe(1)
+        ->and(Activity::query()->where('subject_type', SalesOrderItem::class)->count())->toBe(0);
 
     $notification = $this->coordinator->notifications()->sole();
     expect($notification->data)->toBe([
@@ -171,6 +176,10 @@ it('crea por aprobar el pedido que viene de una cotización y avisa a la coordin
     expect($order->status)->toBe(SalesOrderStatus::PendingApproval)
         ->and(notifiedUserIds(SalesOrderAwaitingApproval::class))->toContain($this->coordinator->id)
         ->not->toContain($this->admin->id);
+
+    // Convertir tampoco deja una entrada por línea del pedido.
+    expect($order->items()->count())->toBe(1)
+        ->and(Activity::query()->where('subject_type', SalesOrderItem::class)->count())->toBe(0);
 });
 
 it('nace por aprobar también si se inserta sin estado (default de la columna)', function () {
