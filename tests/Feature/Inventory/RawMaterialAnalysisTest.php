@@ -104,7 +104,8 @@ it('counts OP and shrink wrap exits as consumption, not manual adjustments, agai
     analysisMovement('op', '2026-11-17', '30');          // lunes 16 a domingo 22
     analysisMovement('shrink', '2026-11-18', '5');
     analysisMovement('adjustment', '2026-11-19', '999');  // ajuste manual: no es consumo
-    analysisMovement('entry', '2026-11-19', '200');
+    analysisLot('2026-11-19', '2000', '200');            // lote recibido: entrada
+    analysisMovement('entry', '2026-11-19', '50');        // corrección manual: no es una compra
 
     $this->get(route('raw-materials.show', $this->rawMaterial))
         ->assertInertia(fn (Assert $page) => $page
@@ -117,7 +118,7 @@ it('counts OP and shrink wrap exits as consumption, not manual adjustments, agai
 
 it('averages the consumption of the last 3 complete months and computes the coverage days', function (): void {
     actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
-    // Agosto, septiembre y octubre: 90 + 60 + 30 = 180 → 60 al mes. Noviembre (en curso) no entra al promedio.
+    // Noviembre (en curso) no entra al promedio.
     analysisMovement('op', '2026-08-20', '90');
     analysisMovement('op', '2026-09-20', '60');
     analysisMovement('op', '2026-10-20', '30');
@@ -127,7 +128,8 @@ it('averages the consumption of the last 3 complete months and computes the cove
 
     $this->get(route('raw-materials.show', $this->rawMaterial))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('analysis.consumption.monthly_average', '60.00')
+            // El historial empieza el 20 de agosto: agosto no está completo. Septiembre y octubre: (60 + 30) ÷ 2 = 45.
+            ->where('analysis.consumption.monthly_average', '45.00')
             // Últimos 90 días (23 de agosto a hoy): 60 + 30 + 10 = 100 → 1,11 al día; 120 ÷ 1,11 ≈ 108 días.
             ->where('analysis.consumption.coverage_days', 108)
             ->where('analysis.consumption.last.production_order.order_number', 'OP-2026-0077'));

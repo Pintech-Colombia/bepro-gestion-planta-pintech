@@ -1,5 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { CalendarClock, Gauge, Receipt, Scale, TrendingUp } from 'lucide-react';
+import {
+    CalendarClock,
+    Gauge,
+    Receipt,
+    Scale,
+    TrendingDown,
+    TrendingUp,
+} from 'lucide-react';
 import { useState } from 'react';
 import {
     CartesianGrid,
@@ -57,7 +64,8 @@ export type RawMaterialAnalysisData = {
     consumption: {
         weeks: SeriesRow[];
         months: SeriesRow[];
-        monthly_average: string;
+        /** Null sin un mes completo de historial. */
+        monthly_average: string | null;
         coverage_days: number | null;
         last: {
             date: string;
@@ -129,7 +137,11 @@ export function RawMaterialPricesPanel({
                         change: prices.last?.change ?? null,
                     }}
                     comparisonLabel="vs el lote anterior"
-                    noComparisonText="Es el único lote del año"
+                    noComparisonText={
+                        prices.lots.length === 1
+                            ? 'Es el único lote del año'
+                            : undefined
+                    }
                     higherIsBetter={false}
                 />
                 <KpiCard
@@ -139,7 +151,7 @@ export function RawMaterialPricesPanel({
                     note="Ponderado por la cantidad de cada lote."
                 />
                 <KpiCard
-                    icon={TrendingUp}
+                    icon={TrendingDown}
                     label="Más barato del año"
                     value={perUnit(prices.cheapest?.unit_price)}
                     note={extreme(prices.cheapest)}
@@ -170,7 +182,12 @@ export function RawMaterialPricesPanel({
                         axisLine={false}
                         width={96}
                         tickCount={4}
-                        domain={['auto', 'auto']}
+                        // Margen del 10 % arriba y abajo: con un solo lote, «auto» dejaba marcas de un peso.
+                        domain={[
+                            (dataMin: number) => Math.floor(dataMin * 0.9),
+                            (dataMax: number) => Math.ceil(dataMax * 1.1),
+                        ]}
+                        allowDecimals={false}
                         tickFormatter={(value: number) =>
                             formatKind(value, 'unitCost')
                         }
@@ -180,6 +197,8 @@ export function RawMaterialPricesPanel({
                             y={Number(currentPrice)}
                             stroke="var(--muted-foreground)"
                             strokeDasharray="4 4"
+                            // Si el precio actual cae fuera del rango de los lotes, el eje se estira para mostrarlo.
+                            ifOverflow="extendDomain"
                             label={{
                                 value: 'Precio actual',
                                 position: 'insideTopRight',
@@ -279,8 +298,16 @@ export function RawMaterialConsumptionPanel({
                 <KpiCard
                     icon={Gauge}
                     label="Consumo promedio mensual"
-                    value={quantity(consumption.monthly_average)}
-                    note="Promedio de los últimos 3 meses completos."
+                    value={
+                        consumption.monthly_average === null
+                            ? 'Sin datos'
+                            : quantity(consumption.monthly_average)
+                    }
+                    note={
+                        consumption.monthly_average === null
+                            ? 'Todavía no tiene un mes completo de historial.'
+                            : 'Promedio de hasta 3 meses completos.'
+                    }
                 />
                 <KpiCard
                     icon={CalendarClock}
@@ -294,7 +321,7 @@ export function RawMaterialConsumptionPanel({
                         !tracksInventory
                             ? 'No controla inventario: no hay existencia que medir.'
                             : consumption.coverage_days === null
-                              ? 'Sin consumo en los últimos 90 días.'
+                              ? 'Sin consumo reciente o con menos de 14 días de historial.'
                               : 'Existencia de hoy al ritmo de los últimos 90 días.'
                     }
                 />
@@ -318,8 +345,8 @@ export function RawMaterialConsumptionPanel({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
-                    Consumo (OP y termoencogido) contra entradas de lotes. Los
-                    ajustes manuales no cuentan como consumo.
+                    Consumo (OP y termoencogido) contra lotes recibidos. Los
+                    ajustes y correcciones manuales no cuentan.
                 </p>
                 <ToggleGroup
                     type="single"

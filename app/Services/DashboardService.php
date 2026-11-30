@@ -173,43 +173,25 @@ class DashboardService
     private function quotesTrend(User $user): array
     {
         $today = CarbonImmutable::parse($this->timezone->todayInPlant());
-        $start = $today->startOfMonth()->subMonths(5);
-        $months = [];
-
-        for ($i = 0; $i < 6; $i++) {
-            $months[$start->addMonths($i)->format('Y-m')] = ['quoted' => '0', 'accepted' => '0'];
-        }
+        $rows = [];
 
         $quotes = Quotation::query()
             ->visibleTo($user)
             ->where('status', '!=', QuotationStatus::Draft)
-            ->whereDate('quotation_date', '>=', $start->toDateString())
+            ->whereDate('quotation_date', '>=', PeriodSeries::start($today, PeriodSeries::MONTH, 6)->toDateString())
             ->whereDate('quotation_date', '<=', $today->toDateString())
             ->get(['id', 'status', 'quotation_date', 'total']);
 
         foreach ($quotes as $quote) {
-            $key = CarbonImmutable::parse($quote->quotation_date)->format('Y-m');
-
-            if (! isset($months[$key])) {
-                continue;
-            }
-
-            $months[$key]['quoted'] = $this->calculator->add($months[$key]['quoted'], (string) $quote->total);
+            $date = CarbonImmutable::parse($quote->quotation_date)->toDateString();
+            $rows[] = ['date' => $date, 'key' => 'quoted', 'value' => (string) $quote->total];
 
             if ($quote->status === QuotationStatus::Accepted) {
-                $months[$key]['accepted'] = $this->calculator->add($months[$key]['accepted'], (string) $quote->total);
+                $rows[] = ['date' => $date, 'key' => 'accepted', 'value' => (string) $quote->total];
             }
         }
 
-        return array_map(
-            fn (string $period, array $values): array => [
-                'period' => $period,
-                'quoted' => $this->calculator->round($values['quoted'], 0),
-                'accepted' => $this->calculator->round($values['accepted'], 0),
-            ],
-            array_keys($months),
-            array_values($months),
-        );
+        return $this->periodSeries->build($today, PeriodSeries::MONTH, 6, ['quoted', 'accepted'], $rows, 0);
     }
 
     /**

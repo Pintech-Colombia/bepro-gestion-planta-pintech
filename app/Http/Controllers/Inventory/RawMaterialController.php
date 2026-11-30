@@ -276,7 +276,9 @@ class RawMaterialController extends Controller
             'hasAvailableStock' => $hasAvailableStock,
             'hasActivity' => $hasActivity,
             // Sección «Análisis»: el precio de los lotes es costo (solo con `costs.view`); el consumo son cantidades.
-            'analysis' => [
+            // En una función: Inertia la evalúa al abrir la ficha y no en las recargas parciales de las pestañas de lotes
+            // o de la paginación del historial, que no la piden.
+            'analysis' => fn (): array => [
                 ...($canViewCosts ? ['prices' => $this->analysis->prices($rawMaterial)] : []),
                 'consumption' => $this->analysis->consumption($rawMaterial, $totalAvailableQuantity),
             ],
