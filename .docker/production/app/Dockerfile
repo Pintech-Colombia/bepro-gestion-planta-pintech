@@ -12,7 +12,7 @@ FROM node:22.23.4-trixie-slim@sha256:be1e2a3dc2c4fd68cdfadad2a696a280e0d2749098b
 # semanal de serversideup (el 2026-11-23 Trivy frenó por Kerberos y `linux-libc-dev`, ya corregidos en Debian y todavía
 # no en la base). PHP no viene de apt (lo compila la imagen oficial), así que esto no lo toca; nginx sí, en su parche.
 # La imagen se construye una vez y se despliega por digest: staging y producción corren los mismos paquetes.
-FROM serversideup/php:8.3.36-fpm-nginx-trixie@sha256:5e3477965b0e732d8830d0230a3892f58ebf846c31669aed3fed67d2c222e850 AS base
+FROM serversideup/php:8.3.36-fpm-nginx-trixie@sha256:4316d28d9bc89cddcab97af5a8cd8c82f0f175da0bc23defdb496a6c4ed47b08 AS base
 USER root
 RUN install-php-extensions intl bcmath gd pgsql \
     && apt-get update \
