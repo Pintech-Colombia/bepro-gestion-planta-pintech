@@ -7,7 +7,16 @@ import { cn } from '@/lib/utils';
 
 export interface FormattedDateProps {
     value: string | null | undefined;
-    format?: 'short' | 'long' | 'datetime' | 'date';
+    format?:
+        | 'short'
+        | 'long'
+        | 'datetime'
+        | 'date'
+        | 'dayMonth'
+        | 'dayMonthLong'
+        | 'weekday'
+        | 'month'
+        | 'monthYear';
     /** Texto sin fecha, atenuado (por defecto pinta <EmptyCell />). Ej.: «Sin estimar» */
     emptyValue?: string;
     className?: string;
@@ -19,6 +28,12 @@ const dayPatterns = {
     long: 'dd MMMM yyyy', // 15 enero 2024
     datetime: 'dd MMM yyyy', // 15 ene 2024, 10:30
     date: 'dd/MM/yyyy', // 15/01/2024
+    // Ejes y detalles de los gráficos del dashboard (días de planta).
+    dayMonth: 'd MMM', // 15 ene
+    dayMonthLong: "d 'de' MMMM", // 15 de enero
+    weekday: "EEEE d 'de' MMMM", // lunes 15 de enero
+    month: 'MMM', // ene
+    monthYear: "MMMM 'de' yyyy", // enero de 2024
 };
 
 /**

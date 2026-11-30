@@ -31,6 +31,16 @@ export type DashboardExpiringQuote = {
     expires_on: string;
 };
 
+/**
+ * Una cifra del mes con la del mes anterior y el cambio, ya calculados en el servidor (bcmath): en % del anterior, o en
+ * puntos si la cifra ya es un porcentaje. `change` es null si no hay con qué comparar.
+ */
+export type Kpi = {
+    value: string | null;
+    previous: string | null;
+    change: string | null;
+};
+
 /** Cada bloque llega solo si el usuario tiene su permiso (`DashboardService`). */
 export type DashboardBlocks = {
     production_review?: { count: number; orders: DashboardProductionOrder[] };
@@ -49,12 +59,22 @@ export type DashboardBlocks = {
     quotes?: {
         active: number;
         accepted: number;
+        quoted_value: Kpi;
+        acceptance_rate: Kpi;
         expiring: DashboardExpiringQuote[];
     };
     sales_orders?: { open: number; orders: DashboardSalesOrder[] };
     production_month?: {
-        completed: number;
-        completed_today: number;
-        average_yield: string | null;
+        kilograms: Kpi;
+        completed: Kpi;
+        average_yield: Kpi;
+        overconsumption: Kpi;
     };
+    production_trend?: {
+        days: { period: string; kilograms: string }[];
+        weeks: { period: string; kilograms: string }[];
+        months: { period: string; kilograms: string }[];
+    };
+    quotes_trend?: { period: string; quoted: string; accepted: string }[];
+    costs?: { inventory_value: string; price_variations: number };
 };

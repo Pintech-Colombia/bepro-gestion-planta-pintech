@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\AlertType;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\QuotationStatus;
 use App\Enums\SalesOrderStatus;
+use App\Models\Alert;
+use App\Models\InventoryBatch;
 use App\Models\ProductionOrder;
+use App\Models\ProductionOrderConsumptionReason;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * El dashboard por bloques: cada bloque llega solo si el usuario tiene su permiso, así un rol nuevo o con permisos de
@@ -51,6 +57,9 @@ class DashboardService
             ...($canViewQuotes ? ['quotes' => $this->quotes($user)] : []),
             ...($canViewSalesOrders ? ['sales_orders' => $this->salesOrders($user)] : []),
             ...($canViewProduction ? ['production_month' => $this->productionMonth()] : []),
+            ...($canViewProduction ? ['production_trend' => $this->productionTrend()] : []),
+            ...($canViewQuotes ? ['quotes_trend' => $this->quotesTrend($user)] : []),
+            ...($user->can(Permission::CostsView->value) ? ['costs' => $this->costs($user)] : []),
         ];
     }
 
@@ -92,30 +101,218 @@ class DashboardService
     }
 
     /**
-     * Lo producido en el mes de planta: OP completadas, las de hoy y el rendimiento promedio.
+     * Las cifras de producción del mes de planta contra el mes anterior: kilos producidos (lo envasado más el sobrante,
+     * `yield_real_quantity`), OP completadas, rendimiento promedio y OP con sobreconsumo (con motivo registrado).
      *
-     * @return array{completed: int, completed_today: int, average_yield: string|null}
+     * @return array<string, array{value: string|null, previous: string|null, change: string|null}>
      */
     private function productionMonth(): array
     {
-        $today = $this->timezone->todayInPlant();
-        $monthStart = CarbonImmutable::parse($today)->startOfMonth()->toDateString();
+        [$monthStart, $today, $previousStart, $previousEnd] = $this->monthRanges();
+        $current = $this->completedOrdersBetween($monthStart, $today);
+        $previous = $this->completedOrdersBetween($previousStart, $previousEnd);
 
-        $completed = ProductionOrder::query()
-            ->where('status', ProductionOrderStatus::Completed)
-            ->whereDate('completion_date', '>=', $monthStart)
-            ->whereDate('completion_date', '<=', $today)
-            ->get(['id', 'completion_date', 'yield_percentage']);
-
-        $yields = $completed->pluck('yield_percentage')->filter(fn ($value): bool => $value !== null)->map(fn ($value): string => (string) $value)->values()->all();
+        $overconsumption = fn (string $from, string $to): string => (string) ProductionOrderConsumptionReason::query()
+            ->whereHas('productionOrder', fn (Builder $query) => $query
+                ->where('status', ProductionOrderStatus::Completed)
+                ->whereDate('completion_date', '>=', $from)
+                ->whereDate('completion_date', '<=', $to))
+            ->distinct('production_order_id')
+            ->count('production_order_id');
 
         return [
-            'completed' => $completed->count(),
-            'completed_today' => $completed->filter(fn (ProductionOrder $order): bool => $order->completion_date?->toDateString() === $today)->count(),
-            'average_yield' => $yields === []
-                ? null
-                : $this->calculator->round($this->calculator->div($this->calculator->sum($yields), (string) count($yields)), 1),
+            'kilograms' => $this->kpi($this->sumOf($current, 'yield_real_quantity'), $this->sumOf($previous, 'yield_real_quantity')),
+            'completed' => $this->kpi((string) $current->count(), (string) $previous->count()),
+            'average_yield' => $this->kpi($this->averageOf($current, 'yield_percentage'), $this->averageOf($previous, 'yield_percentage'), points: true),
+            'overconsumption' => $this->kpi($overconsumption($monthStart, $today), $overconsumption($previousStart, $previousEnd)),
         ];
+    }
+
+    /**
+     * Kilos producidos por día (últimos 30), por semana (últimas 12, de lunes a domingo) y por mes (últimos 12).
+     *
+     * @return array<string, list<array{period: string, kilograms: string}>>
+     */
+    private function productionTrend(): array
+    {
+        $today = CarbonImmutable::parse($this->timezone->todayInPlant());
+        $orders = $this->completedOrdersBetween($today->subMonths(11)->startOfMonth()->toDateString(), $today->toDateString());
+
+        $series = function (int $count, string $unit, string $format) use ($today, $orders): array {
+            $start = match ($unit) {
+                'day' => $today->subDays($count - 1),
+                'week' => $today->startOfWeek(CarbonInterface::MONDAY)->subWeeks($count - 1),
+                default => $today->startOfMonth()->subMonths($count - 1),
+            };
+            $buckets = [];
+
+            for ($i = 0; $i < $count; $i++) {
+                $buckets[$start->add($unit, $i)->format($format)] = '0';
+            }
+
+            foreach ($orders as $order) {
+                $date = CarbonImmutable::parse($order->completion_date);
+                $key = ($unit === 'week' ? $date->startOfWeek(CarbonInterface::MONDAY) : $date)->format($format);
+
+                if (isset($buckets[$key])) {
+                    $buckets[$key] = $this->calculator->add($buckets[$key], (string) ($order->yield_real_quantity ?? '0'), 1);
+                }
+            }
+
+            return array_map(
+                fn (string $period, string $kilograms): array => ['period' => $period, 'kilograms' => $kilograms],
+                array_keys($buckets),
+                array_values($buckets),
+            );
+        };
+
+        return [
+            'days' => $series(30, 'day', 'Y-m-d'),
+            'weeks' => $series(12, 'week', 'Y-m-d'),
+            'months' => $series(12, 'month', 'Y-m'),
+        ];
+    }
+
+    /**
+     * Valor cotizado contra aceptado de los últimos 6 meses, por la fecha de la cotización (la fecha en que se aceptó
+     * no se guarda). Cotizado: todas menos los borradores. Respeta view_own / view_all.
+     *
+     * @return list<array{period: string, quoted: string, accepted: string}>
+     */
+    private function quotesTrend(User $user): array
+    {
+        $today = CarbonImmutable::parse($this->timezone->todayInPlant());
+        $start = $today->startOfMonth()->subMonths(5);
+        $months = [];
+
+        for ($i = 0; $i < 6; $i++) {
+            $months[$start->addMonths($i)->format('Y-m')] = ['quoted' => '0', 'accepted' => '0'];
+        }
+
+        $quotes = Quotation::query()
+            ->visibleTo($user)
+            ->where('status', '!=', QuotationStatus::Draft)
+            ->whereDate('quotation_date', '>=', $start->toDateString())
+            ->whereDate('quotation_date', '<=', $today->toDateString())
+            ->get(['id', 'status', 'quotation_date', 'total']);
+
+        foreach ($quotes as $quote) {
+            $key = CarbonImmutable::parse($quote->quotation_date)->format('Y-m');
+
+            if (! isset($months[$key])) {
+                continue;
+            }
+
+            $months[$key]['quoted'] = $this->calculator->add($months[$key]['quoted'], (string) $quote->total, 0);
+
+            if ($quote->status === QuotationStatus::Accepted) {
+                $months[$key]['accepted'] = $this->calculator->add($months[$key]['accepted'], (string) $quote->total, 0);
+            }
+        }
+
+        return array_map(
+            fn (string $period, array $values): array => ['period' => $period, ...$values],
+            array_keys($months),
+            array_values($months),
+        );
+    }
+
+    /**
+     * Valor del inventario de materia prima hoy (lo que queda de cada lote por su precio) y MP con variación de precio
+     * abierta. Solo con `costs.view`.
+     *
+     * @return array{inventory_value: string, price_variations: int}
+     */
+    private function costs(User $user): array
+    {
+        $batches = InventoryBatch::query()
+            ->where('remaining_quantity', '>', 0)
+            ->get(['id', 'remaining_quantity', 'unit_price']);
+
+        return [
+            'inventory_value' => $this->calculator->round($this->calculator->sum(
+                $batches->map(fn (InventoryBatch $batch): string => $this->calculator->mul((string) $batch->remaining_quantity, (string) $batch->unit_price))->all(),
+            ), 0),
+            'price_variations' => Alert::query()
+                ->visibleTo($user)
+                ->where('is_resolved', false)
+                ->where('type', AlertType::VariacionPrecio)
+                ->count(),
+        ];
+    }
+
+    /**
+     * @return Collection<int, ProductionOrder>
+     */
+    private function completedOrdersBetween(string $from, string $to): Collection
+    {
+        return ProductionOrder::query()
+            ->where('status', ProductionOrderStatus::Completed)
+            ->whereDate('completion_date', '>=', $from)
+            ->whereDate('completion_date', '<=', $to)
+            ->get(['id', 'completion_date', 'yield_real_quantity', 'yield_percentage'])
+            ->toBase();
+    }
+
+    /**
+     * Del primer día del mes de planta a hoy, y el mes anterior completo.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function monthRanges(): array
+    {
+        $today = CarbonImmutable::parse($this->timezone->todayInPlant());
+        $previous = $today->startOfMonth()->subMonth();
+
+        return [
+            $today->startOfMonth()->toDateString(),
+            $today->toDateString(),
+            $previous->toDateString(),
+            $previous->endOfMonth()->toDateString(),
+        ];
+    }
+
+    /**
+     * Una cifra con su valor del mes anterior y el cambio: en % del anterior, o en puntos si la cifra ya es un % (`points`).
+     * Sin anterior (o en 0), el cambio no se calcula.
+     *
+     * @return array{value: string|null, previous: string|null, change: string|null}
+     */
+    private function kpi(?string $value, ?string $previous, bool $points = false): array
+    {
+        $change = null;
+
+        if ($value !== null && $previous !== null) {
+            if ($points) {
+                $change = $this->calculator->round($this->calculator->sub($value, $previous), 1);
+            } elseif (! $this->calculator->isZero($previous)) {
+                $change = $this->calculator->round($this->calculator->mul($this->calculator->div($this->calculator->sub($value, $previous), $previous, 6), '100'), 1);
+            }
+        }
+
+        return ['value' => $value, 'previous' => $previous, 'change' => $change];
+    }
+
+    /**
+     * @param  Collection<int, ProductionOrder>  $orders
+     */
+    private function sumOf(Collection $orders, string $column): string
+    {
+        return $this->calculator->round($this->calculator->sum(
+            $orders->map(fn (ProductionOrder $order): string => (string) ($order->{$column} ?? '0'))->all(),
+        ), 1);
+    }
+
+    /**
+     * @param  Collection<int, ProductionOrder>  $orders
+     */
+    private function averageOf(Collection $orders, string $column): ?string
+    {
+        $values = $orders->pluck($column)->filter(fn ($value): bool => $value !== null)->map(fn ($value): string => (string) $value)->values()->all();
+
+        return $values === []
+            ? null
+            : $this->calculator->round($this->calculator->div($this->calculator->sum($values), (string) count($values)), 1);
     }
 
     /**
@@ -161,16 +358,39 @@ class DashboardService
     /**
      * Cotizaciones activas, aceptadas y las enviadas que vencen pronto. Respeta view_own / view_all.
      *
-     * @return array{active: int, accepted: int, expiring: list<array<string, mixed>>}
+     * @return array<string, mixed>
      */
     private function quotes(User $user): array
     {
+        [$monthStart, $today, $previousStart, $previousEnd] = $this->monthRanges();
+
+        // Cotizado: todo lo que salió (no borradores), por la fecha de la cotización. Aceptadas: de esas, las aceptadas.
+        $month = function (string $from, string $to) use ($user): array {
+            $quotes = Quotation::query()
+                ->visibleTo($user)
+                ->where('status', '!=', QuotationStatus::Draft)
+                ->whereDate('quotation_date', '>=', $from)
+                ->whereDate('quotation_date', '<=', $to)
+                ->get(['id', 'status', 'total']);
+            $accepted = $quotes->filter(fn (Quotation $quote): bool => $quote->status === QuotationStatus::Accepted)->count();
+
+            return [
+                'value' => $this->calculator->round($this->calculator->sum($quotes->map(fn (Quotation $quote): string => (string) $quote->total)->all()), 0),
+                'rate' => $quotes->isEmpty() ? null : $this->calculator->round($this->calculator->mul($this->calculator->div((string) $accepted, (string) $quotes->count(), 6), '100'), 1),
+            ];
+        };
+
+        $current = $month($monthStart, $today);
+        $previous = $month($previousStart, $previousEnd);
+
         return [
             'active' => Quotation::query()
                 ->visibleTo($user)
                 ->whereIn('status', [QuotationStatus::Draft, QuotationStatus::Sent])
                 ->count(),
             'accepted' => Quotation::query()->visibleTo($user)->where('status', QuotationStatus::Accepted)->count(),
+            'quoted_value' => $this->kpi($current['value'], $previous['value']),
+            'acceptance_rate' => $this->kpi($current['rate'], $previous['rate'], points: true),
             'expiring' => $this->expiringQuotes($user),
         ];
     }

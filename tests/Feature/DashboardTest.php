@@ -13,9 +13,11 @@ use App\Enums\SystemRole;
 use App\Models\Alert;
 use App\Models\Client;
 use App\Models\Formula;
+use App\Models\InventoryBatch;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionOrder;
+use App\Models\ProductionOrderConsumptionReason;
 use App\Models\Quotation;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
@@ -380,58 +382,144 @@ test('expiring quotations are the sent ones whose validity ends within a week', 
             ->where('quotes.expiring.1.client_name', 'Cliente Vigencia'));
 });
 
-test('the month block averages the yield of the orders completed this plant month', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
-    $formula = Formula::query()->firstOrFail();
-    $creator = User::query()->firstOrFail();
+/**
+ * OP completada con su rendimiento real (kilos) y su %.
+ */
+function dashboardCompletedOrder(string $number, string $date, string $kilograms, ?string $yield = null): ProductionOrder
+{
+    $test = test();
 
-    foreach ([['OP-2026-0010', '2026-11-03', '98.50'], ['OP-2026-0011', '2026-11-20', '101.00'], ['OP-2026-0012', '2026-10-31', '50.00']] as [$number, $date, $yield]) {
-        ProductionOrder::create([
-            'order_number' => $number,
-            'lot_number' => fake()->unique()->numberBetween(100000, 999999),
-            'product_id' => $this->product->id,
-            'formula_id' => $formula->id,
-            'warehouse_id' => $this->warehouse->id,
-            'quantity' => 10,
-            'status' => ProductionOrderStatus::Completed,
-            'planned_date' => $date,
-            'completion_date' => $date,
-            'yield_percentage' => $yield,
-            'created_by' => $creator->id,
-        ]);
-    }
+    return ProductionOrder::create([
+        'order_number' => $number,
+        'lot_number' => fake()->unique()->numberBetween(100000, 999999),
+        'product_id' => $test->product->id,
+        'formula_id' => Formula::query()->firstOrFail()->id,
+        'warehouse_id' => $test->warehouse->id,
+        'quantity' => 10,
+        'status' => ProductionOrderStatus::Completed,
+        'planned_date' => $date,
+        'completion_date' => $date,
+        'yield_real_quantity' => $kilograms,
+        'yield_percentage' => $yield,
+        'created_by' => User::query()->firstOrFail()->id,
+    ]);
+}
+
+test('the month figures compare kilograms, completed orders, yield and overconsumption with the previous month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+
+    $withReason = dashboardCompletedOrder('OP-2026-0010', '2026-11-03', '120.5', '98.50');
+    dashboardCompletedOrder('OP-2026-0011', '2026-11-20', '79.5', '101.00');
+    dashboardCompletedOrder('OP-2026-0012', '2026-10-31', '160', '95.00');
+    ProductionOrderConsumptionReason::create([
+        'production_order_id' => $withReason->id,
+        'raw_material_id' => RawMaterial::query()->firstOrFail()->id,
+        'reason' => 'Derrame en el tanque',
+        'created_by' => User::query()->firstOrFail()->id,
+    ]);
 
     actingAsRole(SystemRole::Production, ['email_verified_at' => now()]);
 
     $this->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('production_month.completed', 2)
-            ->where('production_month.completed_today', 1)
-            ->where('production_month.average_yield', '99.8'));
+            // 200 kg contra 160: +25 %.
+            ->where('production_month.kilograms.value', '200.0')
+            ->where('production_month.kilograms.previous', '160.0')
+            ->where('production_month.kilograms.change', '25.0')
+            ->where('production_month.completed.value', '2')
+            ->where('production_month.completed.change', '100.0')
+            // 99,8 % contra 95 %: +4,8 puntos.
+            ->where('production_month.average_yield.value', '99.8')
+            ->where('production_month.average_yield.change', '4.8')
+            ->where('production_month.overconsumption.value', '1')
+            // Sin sobreconsumo el mes anterior: no hay % que calcular.
+            ->where('production_month.overconsumption.change', null));
 });
 
-// «Hoy» es el día de planta: a las 8 p. m. del 14 en Bogotá ya es el 15 en UTC. La prueba lo protege si alguien vuelve
-// a un `today()` en UTC.
-test('completed today counts the plant day, not the UTC day', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-11-15 01:00:00', 'UTC'));
-
-    ProductionOrder::create([
-        'order_number' => 'OP-2026-0004',
-        'lot_number' => fake()->unique()->numberBetween(100000, 999999),
-        'product_id' => $this->product->id,
-        'formula_id' => Formula::query()->firstOrFail()->id,
-        'warehouse_id' => $this->warehouse->id,
-        'quantity' => 10,
-        'status' => ProductionOrderStatus::Completed,
-        'planned_date' => '2026-11-14',
-        'completion_date' => '2026-11-14',
-        'created_by' => User::query()->firstOrFail()->id,
-    ]);
+// El mes es el de planta: el 1 de diciembre a las 3 a. m. UTC todavía es 30 de noviembre en Bogotá.
+test('the month figures use the plant month, not the UTC month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 03:00:00', 'UTC'));
+    dashboardCompletedOrder('OP-2026-0013', '2026-11-30', '50');
 
     actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
 
     $this->get(route('dashboard'))
-        ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('production_month.completed_today', 1));
+            ->where('production_month.completed.value', '1')
+            ->where('production_month.kilograms.value', '50.0'));
+});
+
+test('the production trend groups kilograms by day, week and month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    dashboardCompletedOrder('OP-2026-0020', '2026-11-17', '40');   // martes
+    dashboardCompletedOrder('OP-2026-0021', '2026-11-19', '60');   // jueves, misma semana
+    dashboardCompletedOrder('OP-2026-0022', '2026-09-02', '10');
+
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('production_trend.days', 30)
+            ->where('production_trend.days.29', ['period' => '2026-11-20', 'kilograms' => '0'])
+            ->where('production_trend.days.27', ['period' => '2026-11-18', 'kilograms' => '0'])
+            ->where('production_trend.days.26', ['period' => '2026-11-17', 'kilograms' => '40.0'])
+            ->has('production_trend.weeks', 12)
+            // La semana del lunes 16 suma las dos.
+            ->where('production_trend.weeks.11', ['period' => '2026-11-16', 'kilograms' => '100.0'])
+            ->has('production_trend.months', 12)
+            ->where('production_trend.months.11', ['period' => '2026-11', 'kilograms' => '100.0'])
+            ->where('production_trend.months.9', ['period' => '2026-09', 'kilograms' => '10.0']));
+});
+
+test('the commercial figures compare quoted value and acceptance with the previous month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $client = Client::create(['business_name' => 'Cliente Cifras', 'nit' => '500555', 'is_active' => true]);
+    $quote = fn (int $number, QuotationStatus $status, string $date, int $total) => Quotation::create([
+        'client_id' => $client->id,
+        'quotation_number' => $number,
+        'status' => $status,
+        'quotation_date' => $date,
+        'subtotal' => $total,
+        'iva_percentage' => 0,
+        'iva_amount' => 0,
+        'total' => $total,
+        'created_by' => $comercial->id,
+    ]);
+
+    $quote(30, QuotationStatus::Accepted, '2026-11-05', 1000000);
+    $quote(31, QuotationStatus::Sent, '2026-11-10', 500000);
+    $quote(32, QuotationStatus::Rejected, '2026-11-12', 500000);
+    $quote(33, QuotationStatus::Draft, '2026-11-15', 9000000);      // borrador: no cuenta
+    $quote(34, QuotationStatus::Accepted, '2026-10-10', 1000000);
+
+    $this->actingAs($comercial)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('quotes.quoted_value.value', '2000000')
+            ->where('quotes.quoted_value.change', '100.0')
+            // 1 de 3 aceptada (33,3 %) contra 1 de 1 (100 %): -66,7 puntos.
+            ->where('quotes.acceptance_rate.value', '33.3')
+            ->where('quotes.acceptance_rate.change', '-66.7')
+            ->has('quotes_trend', 6)
+            ->where('quotes_trend.5', ['period' => '2026-11', 'quoted' => '2000000', 'accepted' => '1000000'])
+            ->where('quotes_trend.4', ['period' => '2026-10', 'quoted' => '1000000', 'accepted' => '1000000'])
+            ->missing('production_trend')
+            ->missing('costs'));
+});
+
+test('the cost figures value the raw material stock and need costs.view', function () {
+    $rawMaterial = RawMaterial::query()->firstOrFail();
+    InventoryBatch::factory()->create(['raw_material_id' => $rawMaterial->id, 'warehouse_id' => $this->warehouse->id, 'initial_quantity' => 10, 'remaining_quantity' => 4, 'unit_price' => '2500.5']);
+    InventoryBatch::factory()->create(['raw_material_id' => $rawMaterial->id, 'warehouse_id' => $this->warehouse->id, 'initial_quantity' => 5, 'remaining_quantity' => 0, 'unit_price' => '9999']);
+
+    actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('costs.inventory_value', '10002')
+            ->where('costs.price_variations', 0));
+
+    actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->missing('costs'));
 });

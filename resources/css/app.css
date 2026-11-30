@@ -171,8 +171,10 @@
     --border: hsl(222 16% 30%);
     --input: hsl(222 16% 30%);
     --ring: hsl(217 91% 67%);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
+    /* Mismos tonos que en claro (la serie conserva su color al cambiar de tema), más claros para la tarjeta oscura:
+       validados con contraste >= 3:1 y separación para daltonismo (dashboard, 2026-11-30). */
+    --chart-1: oklch(0.68 0.19 45);
+    --chart-2: oklch(0.66 0.12 185);
     --chart-3: oklch(0.769 0.188 70.08);
     --chart-4: oklch(0.627 0.265 303.9);
     --chart-5: oklch(0.645 0.246 16.439);

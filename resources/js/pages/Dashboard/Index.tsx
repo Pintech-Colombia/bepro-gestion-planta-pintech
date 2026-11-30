@@ -1,10 +1,19 @@
 import { Head } from '@inertiajs/react';
-import { CalendarCheck, CheckCircle2, TrendingUp } from 'lucide-react';
+import {
+    CheckCircle2,
+    Factory,
+    FileText,
+    Handshake,
+    TrendingUp,
+    TriangleAlert,
+    Warehouse,
+} from 'lucide-react';
 
 import { AlertsSummaryCard } from '@/components/dashboard/AlertsSummaryCard';
 import { DashboardListCard } from '@/components/dashboard/DashboardListCard';
 import type { DashboardListItem } from '@/components/dashboard/DashboardListCard';
-import { StatCard } from '@/components/dashboard/StatCard';
+import { KpiCard } from '@/components/dashboard/KpiCard';
+import { TrendChartCard } from '@/components/dashboard/TrendChartCard';
 import type {
     DashboardBlocks,
     DashboardProductionOrder,
@@ -12,8 +21,6 @@ import type {
 } from '@/components/dashboard/types';
 import { EmptyState } from '@/components/empty-state';
 import { FormattedDate } from '@/components/formatted-date';
-import { FormattedNumber } from '@/components/formatted-number';
-import Heading from '@/components/heading';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { formatKind } from '@/lib/formatters';
@@ -96,7 +103,7 @@ function salesOrderItem(order: DashboardSalesOrder): DashboardListItem {
 
 /**
  * El dashboard por bloques: cada uno llega del servidor solo con su permiso. Van en orden de prioridad: primero lo que
- * pide una acción, después el estado de la planta y lo comercial, al final las cifras del mes.
+ * pide una acción, después el estado de la planta y lo comercial. Arriba, las cifras del mes y el gráfico.
  */
 export default function Dashboard({
     roleLabel,
@@ -108,6 +115,9 @@ export default function Dashboard({
     quotes,
     sales_orders,
     production_month,
+    production_trend,
+    quotes_trend,
+    costs,
 }: DashboardProps) {
     const hasBlocksInGrid = [
         production_review,
@@ -125,6 +135,9 @@ export default function Dashboard({
         quotes,
         sales_orders,
         production_month,
+        production_trend,
+        quotes_trend,
+        costs,
     ].some((block) => block !== undefined);
 
     return (
@@ -140,6 +153,108 @@ export default function Dashboard({
                     Tu rol todavía no tiene bloques en el inicio. Usa el menú
                     para entrar a tus pantallas.
                 </EmptyState>
+            )}
+
+            {/* Las cifras del mes contra el mes anterior: producción, comercial y costos, cada una con su permiso. */}
+            {(production_month || quotes || costs) && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {production_month && (
+                        <>
+                            <KpiCard
+                                icon={Factory}
+                                label="Kilos producidos en el mes"
+                                value={`${formatKind(production_month.kilograms.value, 'quantity', '0')} kg`}
+                                change={production_month.kilograms.change}
+                            />
+                            <KpiCard
+                                icon={TrendingUp}
+                                label="Rendimiento promedio"
+                                value={formatKind(
+                                    production_month.average_yield.value,
+                                    'percent',
+                                    'Sin datos',
+                                )}
+                                change={production_month.average_yield.change}
+                                changeUnit="points"
+                            />
+                            <KpiCard
+                                icon={CheckCircle2}
+                                label="OP completadas en el mes"
+                                value={formatKind(
+                                    production_month.completed.value,
+                                    'units',
+                                    '0',
+                                )}
+                                change={production_month.completed.change}
+                            />
+                            <KpiCard
+                                icon={TriangleAlert}
+                                label="OP con sobreconsumo en el mes"
+                                value={formatKind(
+                                    production_month.overconsumption.value,
+                                    'units',
+                                    '0',
+                                )}
+                                change={production_month.overconsumption.change}
+                                higherIsBetter={false}
+                            />
+                        </>
+                    )}
+                    {quotes && (
+                        <>
+                            <KpiCard
+                                icon={FileText}
+                                label="Valor cotizado en el mes"
+                                value={formatKind(
+                                    quotes.quoted_value.value,
+                                    'clientPrice',
+                                    '$0',
+                                )}
+                                change={quotes.quoted_value.change}
+                            />
+                            <KpiCard
+                                icon={Handshake}
+                                label="Cotizaciones aceptadas"
+                                value={formatKind(
+                                    quotes.acceptance_rate.value,
+                                    'percent',
+                                    'Sin cotizaciones',
+                                )}
+                                change={quotes.acceptance_rate.change}
+                                changeUnit="points"
+                            />
+                        </>
+                    )}
+                    {costs && (
+                        <>
+                            <KpiCard
+                                icon={Warehouse}
+                                label="Valor del inventario de MP"
+                                value={formatKind(
+                                    costs.inventory_value,
+                                    'clientPrice',
+                                )}
+                                note="A hoy, por el precio de cada lote."
+                            />
+                            <KpiCard
+                                icon={TrendingUp}
+                                label="MP con variación de precio"
+                                value={formatKind(
+                                    costs.price_variations,
+                                    'units',
+                                )}
+                                note="Alertas abiertas de variación de precio."
+                            />
+                        </>
+                    )}
+                </div>
+            )}
+
+            {(production_trend || quotes_trend) && (
+                <TrendChartCard
+                    productionTrend={production_trend}
+                    quotesTrend={quotes_trend}
+                />
             )}
 
             {/* Una sola rejilla: primero lo que pide una acción, después el estado. `items-start`: cada tarjeta con
@@ -240,39 +355,6 @@ export default function Dashboard({
                         />
                     )}
                 </div>
-            )}
-
-            {/* Las cifras del mes. */}
-            {production_month && (
-                <section className="space-y-3">
-                    <Heading title="Producción del mes" />
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <StatCard
-                            icon={CheckCircle2}
-                            label="OP completadas"
-                            value={production_month.completed}
-                            iconClassName="bg-success/10 text-success-text"
-                        />
-                        <StatCard
-                            icon={CalendarCheck}
-                            label="Completadas hoy"
-                            value={production_month.completed_today}
-                            iconClassName="bg-info/10 text-info-text"
-                        />
-                        <StatCard
-                            icon={TrendingUp}
-                            label="Rendimiento promedio"
-                            value={
-                                <FormattedNumber
-                                    value={production_month.average_yield}
-                                    kind="percent"
-                                    emptyValue="Sin datos"
-                                />
-                            }
-                            iconClassName="bg-muted text-muted-foreground"
-                        />
-                    </div>
-                </section>
             )}
         </div>
     );
