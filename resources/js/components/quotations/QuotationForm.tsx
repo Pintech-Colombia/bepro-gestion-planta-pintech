@@ -464,6 +464,70 @@ export default function QuotationForm({
                     </CardContent>
                 </Card>
 
+                {/* Antes que los productos: en la empresa la cotización se empieza por los datos técnicos. */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Datos técnicos</CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-4 md:grid-cols-3">
+                        <FormField
+                            id="technology"
+                            label="Tecnología"
+                            error={errors.technology}
+                        >
+                            <Input
+                                value={data.technology}
+                                onChange={(e) =>
+                                    setData('technology', e.target.value)
+                                }
+                            />
+                        </FormField>
+                        <FormField id="line" label="Línea" error={errors.line}>
+                            <Input
+                                value={data.line}
+                                onChange={(e) =>
+                                    setData('line', e.target.value)
+                                }
+                            />
+                        </FormField>
+                        <FormField id="area" label="Área" error={errors.area}>
+                            <Input
+                                value={data.area}
+                                onChange={(e) =>
+                                    setData('area', e.target.value)
+                                }
+                            />
+                        </FormField>
+                        <FormField
+                            id="thickness_mils"
+                            label="Espesor (mils)"
+                            error={errors.thickness_mils}
+                        >
+                            <Input
+                                value={data.thickness_mils}
+                                onChange={(e) =>
+                                    setData('thickness_mils', e.target.value)
+                                }
+                            />
+                        </FormField>
+                        <FormField
+                            id="application_method"
+                            label="Método de aplicación"
+                            error={errors.application_method}
+                        >
+                            <Input
+                                value={data.application_method}
+                                onChange={(e) =>
+                                    setData(
+                                        'application_method',
+                                        e.target.value,
+                                    )
+                                }
+                            />
+                        </FormField>
+                    </CardContent>
+                </Card>
+
                 <Card>
                     <CardHeader className="flex-row items-center justify-between gap-3">
                         <CardTitle>Productos</CardTitle>
@@ -913,69 +977,6 @@ export default function QuotationForm({
                                 value={data.delivery_time}
                                 onChange={(e) =>
                                     setData('delivery_time', e.target.value)
-                                }
-                            />
-                        </FormField>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Datos técnicos</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-4 md:grid-cols-3">
-                        <FormField
-                            id="technology"
-                            label="Tecnología"
-                            error={errors.technology}
-                        >
-                            <Input
-                                value={data.technology}
-                                onChange={(e) =>
-                                    setData('technology', e.target.value)
-                                }
-                            />
-                        </FormField>
-                        <FormField id="line" label="Línea" error={errors.line}>
-                            <Input
-                                value={data.line}
-                                onChange={(e) =>
-                                    setData('line', e.target.value)
-                                }
-                            />
-                        </FormField>
-                        <FormField id="area" label="Área" error={errors.area}>
-                            <Input
-                                value={data.area}
-                                onChange={(e) =>
-                                    setData('area', e.target.value)
-                                }
-                            />
-                        </FormField>
-                        <FormField
-                            id="thickness_mils"
-                            label="Espesor (mils)"
-                            error={errors.thickness_mils}
-                        >
-                            <Input
-                                value={data.thickness_mils}
-                                onChange={(e) =>
-                                    setData('thickness_mils', e.target.value)
-                                }
-                            />
-                        </FormField>
-                        <FormField
-                            id="application_method"
-                            label="Método de aplicación"
-                            error={errors.application_method}
-                        >
-                            <Input
-                                value={data.application_method}
-                                onChange={(e) =>
-                                    setData(
-                                        'application_method',
-                                        e.target.value,
-                                    )
                                 }
                             />
                         </FormField>
