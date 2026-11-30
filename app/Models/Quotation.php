@@ -104,6 +104,18 @@ class Quotation extends Model
                 'line',
                 'payment_method',
                 'delivery_time',
+                // Lo demás que se edita en el formulario. Fuera `iva_amount`: sale del IVA y del subtotal.
+                'client_business_name',
+                'client_nit',
+                'client_contact_name',
+                'client_phone',
+                'thickness_mils',
+                'application_method',
+                'quotation_date',
+                'validity_days',
+                'area',
+                'notes',
+                'iva_percentage',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();

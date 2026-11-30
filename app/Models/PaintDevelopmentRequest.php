@@ -308,6 +308,13 @@ class PaintDevelopmentRequest extends Model
                 'responsible',
                 'city',
                 'sample_due_date',
+                // El contenido de la solicitud (pasos del formulario) y la revisión.
+                'current_product',
+                'context_payload',
+                'performance_payload',
+                'application_payload',
+                'specifications_payload',
+                'review_notes',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();

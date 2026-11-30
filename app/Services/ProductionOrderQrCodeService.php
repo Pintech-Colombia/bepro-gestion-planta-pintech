@@ -80,7 +80,14 @@ class ProductionOrderQrCodeService
      */
     public function deactivateFor(ProductionOrder $order): void
     {
-        QrCode::query()->where('production_order_id', $order->id)->update(['is_active' => false]);
+        // Por el modelo, para que la desactivación quede en la auditoría. Hay a lo sumo uno (`production_order_id` es
+        // único); con la OP que ya está en memoria, el nombre de la auditoría no la vuelve a consultar.
+        $qrCode = QrCode::query()
+            ->where('production_order_id', $order->id)
+            ->where('is_active', true)
+            ->first();
+
+        $qrCode?->setRelation('productionOrder', $order)->update(['is_active' => false]);
     }
 
     private function findOrCreate(ProductionOrder $order, int $userId): QrCode
