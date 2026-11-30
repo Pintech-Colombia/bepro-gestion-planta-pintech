@@ -311,15 +311,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('sales-orders/{sales_order}', [SalesOrderController::class, 'show'])
         ->middleware('can:view,sales_order')
         ->name('sales-orders.show');
+    // Datos y líneas del pedido: la policy decide (`sales_orders.edit`, o `edit_own` en los propios antes de aprobar).
     Route::patch('sales-orders/{sales_order}', [SalesOrderController::class, 'update'])
-        ->middleware(['can:'.Permission::SalesOrdersEdit->value, 'can:update,sales_order'])
+        ->middleware('can:update,sales_order')
         ->name('sales-orders.update');
     // Líneas del pedido (producto, presentación, cantidad, color): mismos estados y permiso que editar sus datos.
     Route::get('sales-orders/{sales_order}/items/edit', [SalesOrderController::class, 'editItems'])
-        ->middleware(['can:'.Permission::SalesOrdersEdit->value, 'can:update,sales_order'])
+        ->middleware('can:update,sales_order')
         ->name('sales-orders.items.edit');
     Route::put('sales-orders/{sales_order}/items', [SalesOrderController::class, 'updateItems'])
-        ->middleware(['can:'.Permission::SalesOrdersEdit->value, 'can:update,sales_order'])
+        ->middleware('can:update,sales_order')
         ->name('sales-orders.items.update');
     Route::patch('sales-orders/{sales_order}/status', [SalesOrderController::class, 'updateStatus'])
         ->middleware(['can:'.Permission::SalesOrdersUpdateStatus->value, 'can:updateStatus,sales_order'])

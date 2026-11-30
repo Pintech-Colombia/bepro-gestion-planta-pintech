@@ -239,12 +239,23 @@ it('no deja editar las líneas de un pedido que ya arrancó', function (SalesOrd
     expect(editItemsLines($order))->toBe($before);
 })->with([SalesOrderStatus::InProgress, SalesOrderStatus::Ready, SalesOrderStatus::Delivered, SalesOrderStatus::Cancelled]);
 
-it('no deja editar las líneas sin el permiso', function () {
-    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
-
-    // Comercial ve sus pedidos pero no tiene `sales_orders.edit`.
+it('deja al comercial editar solo sus pedidos y antes de la aprobación', function () {
+    // Con `sales_orders.edit_own`: el suyo «Por aprobar», sí.
+    $own = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
     $this->actingAs($this->commercial)
-        ->put(route('sales-orders.items.update', $order), ['items' => editItemsPayload($order)])
+        ->put(route('sales-orders.items.update', $own), ['items' => editItemsPayload($own)])
+        ->assertRedirect();
+
+    // El suyo ya aprobado («Pendiente»), no: lo aprobado no cambia sin coordinación.
+    $approved = editItemsOrder($this->commercial, SalesOrderStatus::Pending);
+    $this->actingAs($this->commercial)
+        ->put(route('sales-orders.items.update', $approved), ['items' => editItemsPayload($approved)])
+        ->assertForbidden();
+
+    // El de otro comercial, no.
+    $other = editItemsOrder(userWithRole(SystemRole::Commercial), SalesOrderStatus::PendingApproval);
+    $this->actingAs($this->commercial)
+        ->put(route('sales-orders.items.update', $other), ['items' => editItemsPayload($other)])
         ->assertForbidden();
 });
 

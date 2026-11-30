@@ -30,14 +30,33 @@ class SalesOrderPolicy
     }
 
     /**
-     * Datos del pedido (contacto, dirección, prioridad, fechas, notas): mientras no ha arrancado («Por aprobar»,
-     * «Retenido» o «Pendiente»). Así quien aprueba corrige la dirección o la prioridad antes de aprobar.
+     * Datos y productos del pedido. Con `sales_orders.edit` (coordinación, Admin): cualquiera que vea, mientras no ha
+     * arrancado («Por aprobar», «Retenido» o «Pendiente»); así quien aprueba corrige antes de aprobar. Con
+     * `sales_orders.edit_own` (Comercial): solo los que creó y antes de la aprobación («Por aprobar» o «Retenido»), para
+     * que no cambie lo ya aprobado. La fecha estimada de entrega aparte: `updateDeliveryEstimate`.
      */
     public function update(User $user, SalesOrder $salesOrder): bool
     {
-        return in_array($salesOrder->status, [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold, SalesOrderStatus::Pending], true)
-            && $user->can(Permission::SalesOrdersEdit->value)
-            && $this->canAccess($user, $salesOrder);
+        if (! $this->canAccess($user, $salesOrder)) {
+            return false;
+        }
+
+        if ($user->can(Permission::SalesOrdersEdit->value)) {
+            return in_array($salesOrder->status, [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold, SalesOrderStatus::Pending], true);
+        }
+
+        return $user->can(Permission::SalesOrdersEditOwn->value)
+            && (int) $salesOrder->created_by === $user->id
+            && in_array($salesOrder->status, [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold], true);
+    }
+
+    /**
+     * La fecha estimada de entrega es la respuesta de la planta y de coordinación al cliente: solo con
+     * `sales_orders.edit`, no con `edit_own`.
+     */
+    public function updateDeliveryEstimate(User $user, SalesOrder $salesOrder): bool
+    {
+        return $user->can(Permission::SalesOrdersEdit->value) && $this->update($user, $salesOrder);
     }
 
     /**

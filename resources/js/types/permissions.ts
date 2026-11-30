@@ -88,6 +88,7 @@ export type Permission =
     | 'sales_orders.view_all'
     | 'sales_orders.create'
     | 'sales_orders.edit'
+    | 'sales_orders.edit_own'
     | 'sales_orders.update_status'
     | 'sales_orders.approve'
     | 'sales_orders.receive_approval_requests'
