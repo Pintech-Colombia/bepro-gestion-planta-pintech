@@ -363,17 +363,49 @@ class AlertService
         ]);
     }
 
+    /**
+     * Qué solicitud generó una alerta de desarrollo de pintura (`alerts.source_key`): sin esto, la alerta no se podía
+     * cerrar cuando la solicitud se atendía y quedaba abierta para siempre (#126).
+     */
+    public static function paintDevelopmentSourceKey(int $requestId): string
+    {
+        return "paint_development_request:{$requestId}";
+    }
+
+    /**
+     * El tipo va fijo y la solicitud es obligatoria: una alerta sin su solicitud no se podría cerrar nunca.
+     */
     public function createPaintDevelopmentAlert(
-        AlertType $type,
+        int $requestId,
         AlertSeverity $severity,
         string $message,
     ): void {
         $this->announce(Alert::create([
-            'type' => $type,
+            'type' => AlertType::PaintDevelopmentRequest,
             'severity' => $severity,
             'message' => $message,
+            'source_key' => self::paintDevelopmentSourceKey($requestId),
             'is_resolved' => false,
         ]));
+    }
+
+    /**
+     * Cierra las alertas abiertas de una solicitud de desarrollo: ya alguien la atendió (pasó a revisión o se decidió).
+     */
+    public function resolvePaintDevelopmentAlerts(int $requestId, ?int $userId): int
+    {
+        return Alert::query()
+            ->where('type', AlertType::PaintDevelopmentRequest)
+            ->where('source_key', self::paintDevelopmentSourceKey($requestId))
+            ->where('is_resolved', false)
+            ->get()
+            ->each(fn (Alert $alert) => $alert->update([
+                'is_resolved' => true,
+                'resolved_by' => $userId,
+                'resolved_at' => now(),
+                'updated_by' => $userId,
+            ]))
+            ->count();
     }
 
     private function createOrRefresh(
