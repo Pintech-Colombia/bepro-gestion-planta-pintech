@@ -466,7 +466,7 @@
                         @endforeach
                     </td>
                     <td class="text-center">
-                        {{ isset($row['actual_quantity']) ? NumberFormat::quantity($row['actual_quantity']) : '' }}
+                        {{ $row['actual_display'] ?? '' }}
                     </td>
                 </tr>
             @endforeach
@@ -474,7 +474,7 @@
                 <td class="text-center label">TOTAL</td>
                 <td class="text-center">{{ NumberFormat::quantity($pdfTotals['kg'] ?? 0) }}</td>
                 <td class="text-center">{{ (float) ($pdfTotals['grams'] ?? 0) > 0 ? NumberFormat::units($pdfTotals['grams']) : '' }}</td>
-                <td></td>
+                <td class="small-text">{{ $pdfTotals['outside_kg'] ?? '' }}</td>
                 <td class="text-center">
                     {{ (float) ($pdfTotals['actual_quantity'] ?? 0) > 0 ? NumberFormat::quantity($pdfTotals['actual_quantity']) : '' }}
                 </td>
@@ -512,7 +512,7 @@
                         @endforeach
                     </td>
                     <td class="text-center">
-                        {{ isset($row['actual_quantity']) ? NumberFormat::quantity($row['actual_quantity']) : '' }}
+                        {{ $row['actual_display'] ?? '' }}
                     </td>
                 </tr>
             @endforeach
@@ -520,7 +520,7 @@
                 <td class="text-center label" colspan="2">TOTAL</td>
                 <td class="text-center">{{ NumberFormat::quantity($pdfTotals['kg'] ?? 0) }}</td>
                 <td class="text-center">{{ (float) ($pdfTotals['grams'] ?? 0) > 0 ? NumberFormat::units($pdfTotals['grams']) : '' }}</td>
-                <td></td>
+                <td class="small-text">{{ $pdfTotals['outside_kg'] ?? '' }}</td>
                 <td class="text-center">
                     {{ (float) ($pdfTotals['actual_quantity'] ?? 0) > 0 ? NumberFormat::quantity($pdfTotals['actual_quantity']) : '' }}
                 </td>
