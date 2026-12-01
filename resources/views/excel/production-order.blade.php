@@ -191,7 +191,7 @@
         <td colspan="3" style="{{ $label }} text-align: center;">TOTAL</td>
         <td style="{{ $value }} font-weight: bold; text-align: center;">{{ NumberFormat::quantity($pdfTotals['kg'] ?? 0) }}</td>
         <td style="{{ $value }} font-weight: bold; text-align: center;">{{ (float) ($pdfTotals['grams'] ?? 0) > 0 ? NumberFormat::units($pdfTotals['grams']) : '' }}</td>
-        <td colspan="5" style="{{ $value }}"></td>
+        <td colspan="5" style="{{ $value }}{{ $small }}">{{ $pdfTotals['outside_kg'] ?? '' }}</td>
         <td colspan="2" style="{{ $value }} font-weight: bold; text-align: center;">{{ (float) ($pdfTotals['actual_quantity'] ?? 0) > 0 ? NumberFormat::quantity($pdfTotals['actual_quantity']) : '' }}</td>
     </tr>
 

@@ -253,22 +253,30 @@ test('pdf materials convert each raw material to kilograms or print it with its 
     $line($material('RM-EXP-GR', $gram), 2, '500', '480');
     $line($material('RM-EXP-GR2', $gram), 3, '2500', null);
     $line($material('RM-EXP-L', $liter), 4, '2', '2.5');
+    $line($material('RM-EXP-GR3', $gram), 5, '0.04', null);
 
     $this->actingAs($user);
     $payload = app(BuildProductionOrderPdfMaterialsAction::class)->execute($order->refresh());
     $rows = collect($payload['rows'])->keyBy('raw_material_code');
 
-    expect($rows['RM-EXP-GR'])->toMatchArray(['display_kg' => '0', 'display_grams' => '500.0000', 'actual_display' => '0,48'])
+    expect($rows['RM-EXP-GR'])->toMatchArray(['display_kg' => '0', 'display_grams' => '500.0000', 'actual_display' => '480 g'])
         ->and($rows['RM-EXP-GR2'])->toMatchArray(['display_kg' => '2.5000', 'display_grams' => '0'])
+        // Redondear a kilos primero la borraba (0,00004 kg → 0,0000).
+        ->and($rows['RM-EXP-GR3']['display_grams'])->toBe('0.0400')
         ->and($rows['RM-EXP-L'])->toMatchArray(['display_kg' => '0', 'display_grams' => '0', 'in_kg' => false, 'actual_display' => '2,5 L'])
         ->and($rows['RM-EXP-L']['observations'])->toBe(['Cantidad: 2 L'])
-        ->and($payload['totals'])->toMatchArray(['kg' => '102.5000', 'grams' => '500.0000', 'actual_quantity' => '0.4800']);
+        ->and($payload['totals'])->toMatchArray([
+            'kg' => '102.5000',
+            'grams' => '500.0400',
+            'actual_quantity' => '0.4800',
+            'outside_kg' => '+ 2 L fuera del total en kg',
+        ]);
 
     $exportPayload = app(BuildProductionOrderExportDataAction::class)->execute($order);
     $pdfHtml = view('pdf.production-order', ['order' => $exportPayload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $exportPayload])->render();
-    expect($pdfHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')
-        ->and($excelHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L');
+    expect($pdfHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg')
+        ->and($excelHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg');
 });
 
 // El PDF y el Excel son la hoja de planta: sin costos para ningún rol, ni siquiera para quien puede verlos (2026-11-23).
