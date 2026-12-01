@@ -38,8 +38,8 @@ const NO_KEYBOARD_INPUT_TYPES = new Set([
 /**
  * En una pantalla táctil, un campo de texto o número enfocado al abrir saca el teclado, que tapa media ventana y el
  * texto que explica lo que se va a hacer (cancelar una OP, retener un pedido) o el resto del formulario (cliente
- * rápido). Ahí el foco se queda en la ventana y el teclado sale cuando la persona toca el campo. Las listas, fechas y
- * casillas sí reciben el foco: no abren nada. Con ratón (también un portátil táctil, cuyo puntero principal es fino)
+ * rápido), y un `<select>` nativo despliega su lista. Ahí el foco se queda en la ventana. Los `Select` y `Combobox` de
+ * la app, las fechas y las casillas sí reciben el foco: no abren nada. Con ratón (también un portátil táctil, cuyo puntero principal es fino)
  * el foco va al campo, como siempre.
  */
 function opensKeyboardOnTouch(field: HTMLElement): boolean {
@@ -47,7 +47,11 @@ function opensKeyboardOnTouch(field: HTMLElement): boolean {
         return false;
     }
 
-    if (field instanceof HTMLTextAreaElement) {
+    // Un `<select>` nativo enfocado despliega su lista en el iPhone.
+    if (
+        field instanceof HTMLTextAreaElement ||
+        field instanceof HTMLSelectElement
+    ) {
         return true;
     }
 
@@ -57,7 +61,7 @@ function opensKeyboardOnTouch(field: HTMLElement): boolean {
     );
 }
 
-/** Enfoca el campo, salvo que en una pantalla táctil sacara el teclado: entonces el foco queda en la ventana. */
+/** Enfoca el campo, salvo que en una pantalla táctil abriera el teclado o una lista: entonces el foco queda en la ventana. */
 function focusField(field: HTMLElement, content: HTMLElement): void {
     if (opensKeyboardOnTouch(field)) {
         content.focus();

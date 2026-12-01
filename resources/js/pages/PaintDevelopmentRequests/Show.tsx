@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
@@ -143,20 +143,16 @@ export default function PaintDevelopmentRequestShow({
     nextStatusOptions,
 }: Props) {
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
-    const [selectedStatus, setSelectedStatus] = useState('');
-    const [reviewNotes, setReviewNotes] = useState('');
+    // Con `useForm`, un 422 del servidor (transición que ya no aplica, notas muy largas) se muestra bajo su campo.
+    const statusForm = useForm({ status: '', review_notes: '' });
     const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
     // El servidor puede rechazar el envío (por ejemplo, la fecha de muestra ya pasó: D-PDR2).
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const handleStatusSubmit = () => {
-        router.patch(
-            requestsUpdateStatus(request.id).url,
-            { status: selectedStatus, review_notes: reviewNotes },
-            {
-                onSuccess: () => setStatusDialogOpen(false),
-            },
-        );
+        statusForm.patch(requestsUpdateStatus(request.id).url, {
+            onSuccess: () => setStatusDialogOpen(false),
+        });
     };
 
     const statusIcon =
@@ -218,10 +214,12 @@ export default function PaintDevelopmentRequestShow({
                                     <Button
                                         variant="secondary"
                                         onClick={() => {
-                                            setSelectedStatus('');
-                                            setReviewNotes(
-                                                request.review_notes ?? '',
-                                            );
+                                            statusForm.clearErrors();
+                                            statusForm.setData({
+                                                status: '',
+                                                review_notes:
+                                                    request.review_notes ?? '',
+                                            });
                                             setStatusDialogOpen(true);
                                         }}
                                     >
@@ -356,11 +354,18 @@ export default function PaintDevelopmentRequestShow({
                     {/* `Select` de la app, no el nativo: al abrir, el foco va al primer campo y en el iPhone un
                         `<select>` nativo enfocado despliega su lista antes de leer la ventana. */}
                     <DialogBody className="space-y-4">
-                        <FormField id="status" label="Nuevo estado" required>
+                        <FormField
+                            id="status"
+                            label="Nuevo estado"
+                            required
+                            error={statusForm.errors.status}
+                        >
                             {(control) => (
                                 <Select
-                                    value={selectedStatus}
-                                    onValueChange={setSelectedStatus}
+                                    value={statusForm.data.status}
+                                    onValueChange={(value) =>
+                                        statusForm.setData('status', value)
+                                    }
                                 >
                                     <SelectTrigger {...control}>
                                         <SelectValue placeholder="Selecciona un estado" />
@@ -378,10 +383,19 @@ export default function PaintDevelopmentRequestShow({
                                 </Select>
                             )}
                         </FormField>
-                        <FormField id="review_notes" label="Notas de revisión">
+                        <FormField
+                            id="review_notes"
+                            label="Notas de revisión"
+                            error={statusForm.errors.review_notes}
+                        >
                             <Textarea
-                                value={reviewNotes}
-                                onChange={(e) => setReviewNotes(e.target.value)}
+                                value={statusForm.data.review_notes}
+                                onChange={(e) =>
+                                    statusForm.setData(
+                                        'review_notes',
+                                        e.target.value,
+                                    )
+                                }
                                 placeholder="Observaciones sobre la decisión..."
                             />
                         </FormField>
@@ -395,7 +409,9 @@ export default function PaintDevelopmentRequestShow({
                         </Button>
                         <Button
                             onClick={handleStatusSubmit}
-                            disabled={!selectedStatus}
+                            disabled={
+                                !statusForm.data.status || statusForm.processing
+                            }
                         >
                             Guardar
                         </Button>

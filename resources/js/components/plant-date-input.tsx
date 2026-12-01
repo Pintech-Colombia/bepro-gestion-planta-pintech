@@ -163,7 +163,8 @@ export function PlantDateInput({
                     const day = content.querySelector<HTMLElement>(
                         '[data-day] button[tabindex="0"]',
                     );
-                    (day ?? content).focus();
+                    // Sin desplazar: Radix deja la caja fuera de pantalla hasta ubicarla y enfoca igual.
+                    (day ?? content).focus({ preventScroll: true });
                 }}
             >
                 <Calendar
