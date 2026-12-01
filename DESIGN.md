@@ -274,7 +274,8 @@ Same in all three:
   `SheetFooter`/`DialogFooter`, fixed at the bottom.
 - `Sheet` and `Dialog` never grow taller than the screen. The form `Sheet` floats like the content (margin, rounded
   corners, shadow) from `sm` and fills the screen on the phone. When one opens, focus goes to the first field, not to
-  the close button.
+  the close button. On a touch screen (`pointer: coarse`), a text, number or native `<select>` field is skipped and focus stays on the
+  window: the keyboard would cover half of it before the person reads it (`hooks/use-focus-first-field.ts`).
 - **Line editors** (the lines of a formula, the packaging plan of a production order, a quotation, an order): each
   line is a `<FormLineItem>` (`components/form-line-item.tsx`). On the phone it is a block with a «Línea N» header,
   the remove button and the fields one under the other; from `md`, the fields go in one row (`md:grid-cols-12`, each

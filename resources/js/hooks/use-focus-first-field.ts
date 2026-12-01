@@ -22,8 +22,59 @@ function firstField(container: HTMLElement): HTMLElement | null {
     return container.querySelector<HTMLElement>(FIELD_SELECTOR);
 }
 
+/** Campos que no sacan el teclado al enfocarlos: casillas, opciones, archivo y botones de `<input>`. */
+const NO_KEYBOARD_INPUT_TYPES = new Set([
+    'checkbox',
+    'radio',
+    'file',
+    'button',
+    'submit',
+    'reset',
+    'range',
+    'color',
+    'image',
+]);
+
 /**
- * Al abrir un cajón o una ventana con formulario, el foco va al primer campo y no a la X de cerrar (DESIGN.md §8).
+ * En una pantalla táctil, un campo de texto o número enfocado al abrir saca el teclado, que tapa media ventana y el
+ * texto que explica lo que se va a hacer (cancelar una OP, retener un pedido) o el resto del formulario (cliente
+ * rápido), y un `<select>` nativo despliega su lista. Ahí el foco se queda en la ventana. Los `Select` y `Combobox` de
+ * la app, las fechas y las casillas sí reciben el foco: no abren nada. Con ratón (también un portátil táctil, cuyo puntero principal es fino)
+ * el foco va al campo, como siempre.
+ */
+function opensKeyboardOnTouch(field: HTMLElement): boolean {
+    if (!window.matchMedia('(pointer: coarse)').matches) {
+        return false;
+    }
+
+    // Un `<select>` nativo enfocado despliega su lista en el iPhone.
+    if (
+        field instanceof HTMLTextAreaElement ||
+        field instanceof HTMLSelectElement
+    ) {
+        return true;
+    }
+
+    return (
+        field instanceof HTMLInputElement &&
+        !NO_KEYBOARD_INPUT_TYPES.has(field.type)
+    );
+}
+
+/** Enfoca el campo, salvo que en una pantalla táctil abriera el teclado o una lista: entonces el foco queda en la ventana. */
+function focusField(field: HTMLElement, content: HTMLElement): void {
+    if (opensKeyboardOnTouch(field)) {
+        content.focus();
+
+        return;
+    }
+
+    field.focus();
+}
+
+/**
+ * Al abrir un cajón o una ventana con formulario, el foco va al primer campo y no a la X de cerrar (DESIGN.md §8), salvo
+ * un campo de texto o número en una pantalla táctil (`opensKeyboardOnTouch`).
  * Devuelve el manejador para `onOpenAutoFocus` de Radix.
  *
  * Solo actúa cuando el contenido tiene un cuerpo de formulario (`bodySelector`, el `SheetBody`/`DialogBody`); sin él
@@ -70,7 +121,7 @@ export function useFocusFirstField(
             const field = firstField(content);
 
             if (field) {
-                field.focus();
+                focusField(field, content);
 
                 return;
             }
@@ -91,7 +142,7 @@ export function useFocusFirstField(
                     document.activeElement === content ||
                     document.activeElement === document.body
                 ) {
-                    next.focus();
+                    focusField(next, content);
                 }
             });
             observerRef.current.observe(content, {

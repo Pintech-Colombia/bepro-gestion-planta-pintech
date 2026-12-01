@@ -151,12 +151,26 @@ export function PlantDateInput({
                 align="start"
                 collisionPadding={8}
                 className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto p-0"
+                // El foco inicial va al día y lo pone Radix, no el `autoFocus` del calendario. Dentro de un `Dialog`, ese
+                // `autoFocus` corre antes de que la ventana sepa que el calendario es suyo (otra capa): la ventana devuelve
+                // el foco al botón y Radix enfoca lo primero tabulable, el `<select>` transparente del mes (con «Mes
+                // anterior» deshabilitado por `notPast`), y Safari de iOS abre la lista de meses. Aquí la trampa de la
+                // ventana ya está en pausa. El día tabulable es el que DayPicker elige: el marcado, hoy o el primero
+                // habilitado; si no hay, la caja del calendario. Nunca fuera de ella.
+                onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    const content = event.currentTarget as HTMLElement;
+                    const day = content.querySelector<HTMLElement>(
+                        '[data-day] button[tabindex="0"]',
+                    );
+                    // Sin desplazar: Radix deja la caja fuera de pantalla hasta ubicarla y enfoca igual.
+                    (day ?? content).focus({ preventScroll: true });
+                }}
             >
                 <Calendar
                     mode="single"
                     // Tocar el día ya elegido no lo quita: el campo se vacía con «Quitar fecha».
                     required
-                    autoFocus
                     today={parsePlantDate(plantToday)}
                     selected={selected}
                     onSelect={(date) => date && pick(toPlantDate(date))}

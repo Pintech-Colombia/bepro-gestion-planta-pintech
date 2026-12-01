@@ -1,8 +1,9 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 import { DetailItem, DetailList } from '@/components/detail-list';
+import { FormField } from '@/components/form-field';
 import { FormattedDate } from '@/components/formatted-date';
 import { FormattedNumber } from '@/components/formatted-number';
 import { PageHeader } from '@/components/page-header';
@@ -14,13 +15,20 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Dialog,
+    DialogBody,
     DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
     edit as requestsEdit,
@@ -135,20 +143,16 @@ export default function PaintDevelopmentRequestShow({
     nextStatusOptions,
 }: Props) {
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
-    const [selectedStatus, setSelectedStatus] = useState('');
-    const [reviewNotes, setReviewNotes] = useState('');
+    // Con `useForm`, un 422 del servidor (transición que ya no aplica, notas muy largas) se muestra bajo su campo.
+    const statusForm = useForm({ status: '', review_notes: '' });
     const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
     // El servidor puede rechazar el envío (por ejemplo, la fecha de muestra ya pasó: D-PDR2).
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const handleStatusSubmit = () => {
-        router.patch(
-            requestsUpdateStatus(request.id).url,
-            { status: selectedStatus, review_notes: reviewNotes },
-            {
-                onSuccess: () => setStatusDialogOpen(false),
-            },
-        );
+        statusForm.patch(requestsUpdateStatus(request.id).url, {
+            onSuccess: () => setStatusDialogOpen(false),
+        });
     };
 
     const statusIcon =
@@ -210,10 +214,12 @@ export default function PaintDevelopmentRequestShow({
                                     <Button
                                         variant="secondary"
                                         onClick={() => {
-                                            setSelectedStatus('');
-                                            setReviewNotes(
-                                                request.review_notes ?? '',
-                                            );
+                                            statusForm.clearErrors();
+                                            statusForm.setData({
+                                                status: '',
+                                                review_notes:
+                                                    request.review_notes ?? '',
+                                            });
                                             setStatusDialogOpen(true);
                                         }}
                                     >
@@ -345,31 +351,55 @@ export default function PaintDevelopmentRequestShow({
                             Selecciona el nuevo estado para esta solicitud.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-3 py-2">
-                        <select
-                            value={selectedStatus}
-                            onChange={(e) => setSelectedStatus(e.target.value)}
-                            className="h-10 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm"
+                    {/* `Select` de la app, no el nativo: al abrir, el foco va al primer campo y en el iPhone un
+                        `<select>` nativo enfocado despliega su lista antes de leer la ventana. */}
+                    <DialogBody className="space-y-4">
+                        <FormField
+                            id="status"
+                            label="Nuevo estado"
+                            required
+                            error={statusForm.errors.status}
                         >
-                            <option value="">Selecciona un estado</option>
-                            {nextStatusOptions.map((opt) => (
-                                <option key={opt.id} value={opt.id}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
-                        <div className="space-y-1">
-                            <Label htmlFor="review_notes">
-                                Notas de revisión
-                            </Label>
+                            {(control) => (
+                                <Select
+                                    value={statusForm.data.status}
+                                    onValueChange={(value) =>
+                                        statusForm.setData('status', value)
+                                    }
+                                >
+                                    <SelectTrigger {...control}>
+                                        <SelectValue placeholder="Selecciona un estado" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {nextStatusOptions.map((opt) => (
+                                            <SelectItem
+                                                key={opt.id}
+                                                value={opt.id}
+                                            >
+                                                {opt.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </FormField>
+                        <FormField
+                            id="review_notes"
+                            label="Notas de revisión"
+                            error={statusForm.errors.review_notes}
+                        >
                             <Textarea
-                                id="review_notes"
-                                value={reviewNotes}
-                                onChange={(e) => setReviewNotes(e.target.value)}
+                                value={statusForm.data.review_notes}
+                                onChange={(e) =>
+                                    statusForm.setData(
+                                        'review_notes',
+                                        e.target.value,
+                                    )
+                                }
                                 placeholder="Observaciones sobre la decisión..."
                             />
-                        </div>
-                    </div>
+                        </FormField>
+                    </DialogBody>
                     <DialogFooter>
                         <Button
                             variant="outline"
@@ -379,7 +409,9 @@ export default function PaintDevelopmentRequestShow({
                         </Button>
                         <Button
                             onClick={handleStatusSubmit}
-                            disabled={!selectedStatus}
+                            disabled={
+                                !statusForm.data.status || statusForm.processing
+                            }
                         >
                             Guardar
                         </Button>
