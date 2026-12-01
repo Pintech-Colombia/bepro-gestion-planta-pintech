@@ -187,12 +187,22 @@ S3 y las dos claves de cifrado. **Sin las claves de cifrado, las copias de R2 no
 fuera del VPS. El token de R2 solo puede leer y escribir en `pintech-backups` y solo desde las IP del VPS (IPv4 e IPv6):
 si cambian, se edita el filtro del token en Cloudflare.
 
-**Servidor**, como root (`sudo -i`). Hace falta rclone 1.59 o más nuevo (soporte de R2); Ubuntu 24.04 trae 1.60. Los
-secretos se leen con `read -s` y se escriben con `printf` y un heredoc, que son del propio bash: no quedan en el
+**Servidor**, como root (`sudo -i`). rclone se instala desde su sitio oficial, **no con `apt`**: la 1.60 de Ubuntu 24.04
+cumple el mínimo que pide Cloudflare (1.59), pero en la práctica cada subida nueva a R2 respondía `501 NotImplemented`
+(probado el 2026-12-01); con la 1.76 sube al primer intento con la misma configuración. Como el instalado es más nuevo
+que el de Ubuntu, las actualizaciones automáticas ya no lo tocan: se actualiza a mano, de vez en cuando, con el mismo
+comando y `RCLONE_VERSION` cambiada a la de <https://downloads.rclone.org/version.txt>. La versión va fija (no
+`current`) para saber qué se instala, y el paquete se compara con el `SHA256SUMS` de esa versión antes de `dpkg -i`: si
+la descarga llegó dañada o no es ese archivo, no se instala. La arquitectura sale de `dpkg` (amd64 o arm64, por si el
+VPS nuevo de una restauración es ARM). Los secretos se leen con `read -s` y se escriben con `printf` y un heredoc, que son del propio bash: no quedan en el
 historial, ni en pantalla, ni en la lista de procesos (`ps`), como pasaría pasándolos como argumentos a `rclone`.
 
 ```bash
-apt-get install -y rclone && rclone version | head -1
+RCLONE_VERSION=v1.76.0
+RCLONE_DEB="rclone-$RCLONE_VERSION-linux-$(dpkg --print-architecture).deb"
+cd /tmp && curl -fsSLO "https://downloads.rclone.org/$RCLONE_VERSION/$RCLONE_DEB" \
+  && curl -fsSL "https://downloads.rclone.org/$RCLONE_VERSION/SHA256SUMS" | grep " $RCLONE_DEB\$" | sha256sum -c - \
+  && dpkg -i "$RCLONE_DEB" && rm -f "$RCLONE_DEB" && cd ~ && rclone version | head -1
 install -d -m 700 /etc/pintech
 
 read -rp 'Endpoint S3: ' R2_ENDPOINT
@@ -236,7 +246,8 @@ que las reglas de borrado por carpeta funcionen.
 ### Restaurar desde R2
 
 Igual que «Restaurar», pero la copia se **baja primero a un archivo y se comprueba** (`pg_restore --list`) antes de
-tocar la base: si la descarga o el descifrado fallan, la base sigue intacta.
+tocar la base: si la descarga o el descifrado fallan, la base sigue intacta. Probado el 2026-12-01 en staging: la app
+estuvo detenida unos 30 s, la base restaurada tenía sus usuarios y los PDF existentes se descargaban.
 
 En un VPS nuevo, antes: editar en Cloudflare el filtro de IP del token (`pintech-backup-vps`) con las IP nuevas,
 preparar `/srv/pintech/<entorno>` como en la instalación (con el mismo `.env`, que lleva `APP_KEY`), entrar a GHCR,

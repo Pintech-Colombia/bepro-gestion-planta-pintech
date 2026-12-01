@@ -14,6 +14,8 @@
 #   túnel, que es una conexión de salida.
 # - Límites de CPU y memoria por servicio, desde el `.env` de cada entorno: staging no puede comerse la memoria de
 #   producción.
+# - Un servicio nuevo se nombra también en pintech-deploy (APP_SERVICES si usa la imagen de la app, o en el `up` final
+#   junto a `tunnel`): el script levanta solo los servicios que nombra.
 
 x-app: &app
   image: ${APP_IMAGE:?APP_IMAGE es obligatorio (lo escribe pintech-deploy)}
