@@ -14,6 +14,7 @@ enum AlertType: string implements HasTone
     case PaintDevelopmentRequest = 'paint_development_request';
     case Sobreconsumo = 'sobreconsumo';
     case FalloRecalculo = 'fallo_recalculo';
+    case Sicoq = 'sicoq';
 
     public function label(): string
     {
@@ -24,6 +25,7 @@ enum AlertType: string implements HasTone
             self::PaintDevelopmentRequest => __('Solicitud de desarrollo de pintura'),
             self::Sobreconsumo => __('Sobreconsumo'),
             self::FalloRecalculo => __('Fallo de recálculo'),
+            self::Sicoq => __('Registrar en SICOQ'),
         };
     }
 
@@ -38,7 +40,8 @@ enum AlertType: string implements HasTone
             self::VariacionPrecio,
             self::PaintDevelopmentRequest,
             self::Sobreconsumo,
-            self::FalloRecalculo => Tone::Neutral,
+            self::FalloRecalculo,
+            self::Sicoq => Tone::Neutral,
         };
     }
 
@@ -59,6 +62,8 @@ enum AlertType: string implements HasTone
             self::Sobreconsumo => Permission::CostsView,
             // Lo que quedó sin recalcular es un precio o un costo.
             self::FalloRecalculo => Permission::CostsView,
+            // Solo a quien registra los movimientos de las sustancias controladas en SICOQ.
+            self::Sicoq => Permission::RawMaterialsReceiveSicoqAlerts,
         };
     }
 }

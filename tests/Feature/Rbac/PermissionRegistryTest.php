@@ -6,11 +6,11 @@ use App\Enums\Permission;
 use App\Enums\PermissionModule;
 use App\Enums\SystemRole;
 
-it('declara los 95 permisos de la matriz con keys únicas en formato modulo.accion', function () {
+it('declara los 96 permisos de la matriz con keys únicas en formato modulo.accion', function () {
     $values = array_map(fn (Permission $permission) => $permission->value, Permission::cases());
 
-    expect($values)->toHaveCount(95)
-        ->and(array_unique($values))->toHaveCount(95);
+    expect($values)->toHaveCount(96)
+        ->and(array_unique($values))->toHaveCount(96);
 
     foreach ($values as $value) {
         expect($value)->toMatch('/^[a-z_]+\.[a-z_]+$/');
@@ -58,8 +58,8 @@ it('asigna a SuperAdmin todos los permisos', function () {
 it('asigna a cada rol el número de permisos de la matriz', function (SystemRole $role, int $expected) {
     expect($role->defaultPermissions())->toHaveCount($expected);
 })->with([
-    'admin' => [SystemRole::Admin, 81],
-    'producción' => [SystemRole::Production, 28],
+    'admin' => [SystemRole::Admin, 82],
+    'producción' => [SystemRole::Production, 30],
     'operador' => [SystemRole::Operator, 11],
     'comercial' => [SystemRole::Commercial, 23],
     'coordinación comercial' => [SystemRole::CommercialCoordination, 35],

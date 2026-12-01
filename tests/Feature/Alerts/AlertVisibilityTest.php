@@ -63,7 +63,7 @@ it('no muestra a Producción las alertas de precios ni las de desarrollo de pint
             ->where('alerts.data.0.id', $this->stockAlert->id)
             ->where('stats.unresolved_count', 1)
             ->where('typeOptions', fn ($options) => collect($options)->pluck('value')->sort()->values()->all()
-                === [AlertType::StockBajo->value, AlertType::VencimientoProximo->value])
+                === [AlertType::Sicoq->value, AlertType::StockBajo->value, AlertType::VencimientoProximo->value])
             ->where('unresolvedAlertsCount', 1)
             ->has('recentAlerts', 1)
             ->where('recentAlerts.0.id', $this->stockAlert->id));

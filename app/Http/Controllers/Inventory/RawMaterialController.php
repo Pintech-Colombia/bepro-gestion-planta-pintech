@@ -13,6 +13,7 @@ use App\Http\Requests\RawMaterials\IndexRawMaterialRequest;
 use App\Http\Requests\RawMaterials\ShowRawMaterialRequest;
 use App\Http\Requests\RawMaterials\StoreRawMaterialRequest;
 use App\Http\Requests\RawMaterials\UpdateRawMaterialRequest;
+use App\Models\Alert;
 use App\Models\InventoryBatch;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
@@ -48,6 +49,7 @@ class RawMaterialController extends Controller
     {
         $user = $request->user();
         $canViewCosts = $user?->can(Permission::CostsView->value) ?? false;
+        $visibleAlertTypes = Alert::visibleTypesFor($user);
 
         $query = (new RawMaterialFilter($request))
             ->apply(RawMaterial::query())
@@ -59,9 +61,13 @@ class RawMaterialController extends Controller
 
         // Si tiene actividad decide si se puede eliminar; la lista de usos vive en RawMaterialUsageService.
         $rawMaterials = $this->usage->withActivityFlags($query)
-            ->withCount(['alerts as active_alerts_count' => fn ($query) => $query->where('is_resolved', false)])
+            // Solo los tipos de alerta que el usuario puede ver: los avisos de SICOQ son tareas de quien reporta.
+            ->withCount(['alerts as active_alerts_count' => fn ($query) => $query
+                ->where('is_resolved', false)
+                ->whereIn('type', $visibleAlertTypes)])
             ->withExists(['alerts as has_critical_alert' => fn ($query) => $query
                 ->where('is_resolved', false)
+                ->whereIn('type', $visibleAlertTypes)
                 ->where('severity', 'alta')])
             ->latest('id')
             ->paginate(15)

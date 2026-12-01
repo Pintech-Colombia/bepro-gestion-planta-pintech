@@ -102,6 +102,7 @@ combinación, se crea un rol nuevo.
 | | `raw_materials.deactivate` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | 🆕 Se separa de `delete`. Se niega si hay lotes con stock. |
 | | `raw_materials.reactivate` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | |
 | | `raw_materials.delete` | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | Borrado físico solo si no tiene lotes, movimientos, fórmulas ni órdenes. |
+| | `raw_materials.receive_sicoq_alerts` | [x] | [x] | [x] | [ ] | [ ] | [ ] | 🆕 Recibe el aviso «Registrar en SICOQ» de cada movimiento de una sustancia controlada (entrada, salida, consumo de OP o termoencogido), con la cantidad y el saldo que queda. Exige `alerts.resolve`: quien lo recibe lo marca como registrado. A diferencia de §8.10, **sí cuenta** en la regla contra la escalada: da acceso a un tipo de alerta. |
 | **Órdenes de producción** | `production_orders.view` | [x] | [x] | [x] | [x] | [ ] | [ ] | 🔁 Comercial `[ ]` (§7.3). Sin costos salvo `costs.view`. |
 | | `production_orders.create` | [x] | [x] | [x] | [ ] | [ ] | [ ] | También corrige el **color** de la orden mientras está abierta (pendiente, en curso o en revisión): quien lo escribe al crear puede corregirlo. Al completar se congela (3.4). |
 | | `production_orders.operate` | [x] | [x] | [x] | [x] | [ ] | [ ] | Iniciar, ajustes de línea, plan de empaque y saldos de PT a usar. Los saldos se agregan y se quitan con la orden pendiente o en curso; en revisión, solo quien puede revisarla, como los ajustes de línea (D-OPX1, §8.9). |
@@ -150,7 +151,7 @@ combinación, se crea un rol nuevo.
 | | `paint_development_requests.update_status` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | En revisión → aprobada/rechazada. ⚠️ hoy lo hace Producción; pasa a solo Admin. |
 | | `paint_development_requests.export_pdf` | [x] | [x] | [ ] | [ ] | [x] | [x] | |
 | **Alertas** | `alerts.view` | [x] | [x] | [x] | [ ] | [ ] | [x] | Incluye la campana de notificaciones de la cabecera. |
-| | `alerts.resolve` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ hoy Producción puede resolver. |
+| | `alerts.resolve` | [x] | [x] | [x] | [ ] | [ ] | [ ] | Producción lo tiene desde el 2026-12-01: marca como registrados los avisos de SICOQ (y resuelve las demás alertas que ve). |
 | **Códigos QR** | `qr_codes.view` | [x] | [x] | [x] | [ ] | [x] | [x] | ⚠️ hoy Comercial no los ve. La landing pública (`{QR_HOST}/{token}`, dominio propio) no requiere sesión. La imagen del QR de la OP pide `production_orders.view`. |
 | | `qr_codes.update` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ hoy Producción puede editar. |
 | | `qr_codes.manage_documents` | [x] | [x] | [x] | [ ] | [ ] | [ ] | 🆕 Subir el certificado de calidad de una orden completada y eliminar sus versiones. |
@@ -161,8 +162,8 @@ combinación, se crea un rol nuevo.
 | | `warehouses.assign_users` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | |
 | | `warehouses.delete` | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | Solo si está intacta. ⚠️ hoy Admin puede. |
 
-**Total: 94 permisos en 22 módulos.** Por rol: SuperAdmin 94 · Admin 80 · Producción 28 · Operador 11 · Comercial 22 ·
-Coordinación comercial 34.
+**Total: 96 permisos en 22 módulos.** Por rol: SuperAdmin 96 · Admin 82 · Producción 30 · Operador 11 · Comercial 23 ·
+Coordinación comercial 35.
 (La v1 tenía 83. Entran 6: los 4 de catálogos, `products.download_documents` y `raw_materials.deactivate`.
 Salen 5: ver §6. `products.desactive` solo se renombra, igual que los `view` de módulos con dueño → `view_own`.)
 (3.8, termoencogido: entran `shrink_wrap_types.manage`, `shrink_wraps.view` y `shrink_wraps.create`, módulo Termoencogido.)

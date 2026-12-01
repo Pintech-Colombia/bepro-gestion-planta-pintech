@@ -303,7 +303,8 @@ test('admin can view alerts index and resolve an alert', function (): void {
         ->and($alert->resolved_by)->toBe($this->admin->id);
 });
 
-test('produccion can view alerts but cannot resolve them', function (): void {
+// Producción resuelve desde el 2026-12-01: marca como registrados los avisos de SICOQ.
+test('produccion can view and resolve the alerts it sees', function (): void {
     $rawMaterial = createRawMaterialForAlerts();
 
     $alert = Alert::factory()->create([
@@ -319,9 +320,9 @@ test('produccion can view alerts but cannot resolve them', function (): void {
 
     $this->actingAs($this->productionUser)
         ->patch(route('alerts.resolve', $alert))
-        ->assertForbidden();
+        ->assertRedirect();
 
-    expect($alert->fresh()->is_resolved)->toBeFalse();
+    expect($alert->fresh()->is_resolved)->toBeTrue();
 });
 
 test('comercial user cannot access alerts module', function (): void {

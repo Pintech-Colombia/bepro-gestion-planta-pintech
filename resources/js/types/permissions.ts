@@ -51,6 +51,7 @@ export type Permission =
     | 'raw_materials.deactivate'
     | 'raw_materials.reactivate'
     | 'raw_materials.delete'
+    | 'raw_materials.receive_sicoq_alerts'
     // Órdenes de producción
     | 'production_orders.view'
     | 'production_orders.create'
