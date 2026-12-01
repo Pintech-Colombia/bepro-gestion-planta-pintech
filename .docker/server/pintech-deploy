@@ -225,8 +225,13 @@ fi
 # fallara, el `.env` seguiría con la anterior y un `up` posterior (o volver atrás) usaría la imagen equivocada.
 save_current_image
 
-# El resto del proyecto (el túnel) se levanta si no corría; lo que ya está al día no se toca.
-if ! compose_with "$NEW_IMAGE" up -d --remove-orphans; then
+# El resto del proyecto (el túnel) se levanta si no corría; lo que ya está al día no se toca. Solo el túnel, nombrado: el
+# `.env` también es el env_file de la app y acaba de cambiar (APP_IMAGE), así que un `up` de todo el proyecto recrearía
+# web, queue y scheduler otra vez y sin esperar su salud. PostgreSQL ya se levantó antes de migrar. Consecuencias:
+# - Un servicio nuevo en compose.prod.yaml que no sea de la app se agrega aquí (o a APP_SERVICES), o nunca arranca.
+# - La app queda creada con el APP_IMAGE anterior en su entorno (Laravel no lo lee). Un `docker compose up -d` a mano
+#   la recrea una vez con la misma imagen: unos segundos sin servicio, nada más.
+if ! compose_with "$NEW_IMAGE" up -d --remove-orphans tunnel; then
     record "fallo-resto"
     die "la app quedó con la imagen nueva, pero no se pudo levantar el resto del proyecto (el túnel): revisar last-deploy.log"
 fi
