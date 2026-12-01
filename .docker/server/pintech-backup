@@ -8,8 +8,12 @@
 #              Retención: staging 3 copias; producción 14 diarias y 8 semanales (la del domingo, en UTC).
 #   predeploy  solo la base. Se guardan las últimas 5.
 #
-# Cada copia de la base se comprueba con `pg_restore --list` antes de darla por buena. La copia fuera del VPS (cifrada)
-# va antes de producción: no la hace este script.
+# Cada copia de la base se comprueba con `pg_restore --list` antes de darla por buena.
+#
+# Fuera del VPS: la copia diaria (y la semanal) se sube cifrada a Cloudflare R2 con rclone, al remoto `r2crypt` de
+# /etc/pintech/rclone.conf, en `<entorno>/daily/` y `<entorno>/weekly/` (las reglas de borrado viven en el bucket). La
+# predeploy se queda solo local: una falla de R2 nunca bloquea un despliegue. Sin rclone.conf solo avisa; si la subida
+# falla, las copias locales quedan bien y el script termina con error. Configuración: .docker/server/README.md.
 set -Eeuo pipefail
 umask 077
 
@@ -32,6 +36,8 @@ case "$KIND" in
     *) usage ;;
 esac
 readonly KEEP_PREDEPLOY=5
+readonly RCLONE_CONFIG="${PINTECH_RCLONE_CONFIG:-/etc/pintech/rclone.conf}"
+readonly OFFSITE_REMOTE=r2crypt
 
 readonly DIR="$ROOT/$ENVIRONMENT"
 readonly BACKUPS="$DIR/backups"
@@ -79,6 +85,13 @@ archive_storage() {
     log "storage: $target ($(du -h "$target" | cut -f1))"
 }
 
+# Sube una copia ya verificada a `<entorno>/<carpeta>/` en R2 (rclone la cifra en el camino).
+offsite_copy() {
+    local file="$1" folder="$2"
+    rclone --config "$RCLONE_CONFIG" copyto --retries 3 --low-level-retries 10 --stats 0 \
+        "$file" "$OFFSITE_REMOTE:$ENVIRONMENT/$folder/$(basename "$file")"
+}
+
 if [[ "$KIND" == predeploy ]]; then
     mkdir -p "$BACKUPS/predeploy"
     dump_database "$BACKUPS/predeploy/db-$STAMP.dump"
@@ -100,3 +113,31 @@ if [[ "$KEEP_WEEKLY" -gt 0 && "$(date -u +%u)" -eq 7 ]]; then
     prune "$BACKUPS/weekly" storage "$KEEP_WEEKLY"
     log "copia semanal guardada"
 fi
+
+if [[ ! -f "$RCLONE_CONFIG" ]]; then
+    log "AVISO: sin copia fuera del VPS (falta $RCLONE_CONFIG)"
+    exit 0
+fi
+command -v rclone >/dev/null || die "falta rclone: la copia de hoy quedó solo en el VPS"
+
+failed=0
+for file in "$BACKUPS/daily/db-$STAMP.dump" "$BACKUPS/daily/storage-$STAMP.tar.gz"; do
+    name="$(basename "$file")"
+    if ! offsite_copy "$file" daily; then
+        log "ERROR: no se pudo subir $name a R2" >&2
+        failed=1
+        continue
+    fi
+    log "R2: $ENVIRONMENT/daily/$name"
+    # La semanal es la misma copia: se duplica dentro de R2, sin volver a subirla desde el VPS.
+    if [[ -f "$BACKUPS/weekly/$name" ]]; then
+        if rclone --config "$RCLONE_CONFIG" copyto --retries 3 --stats 0 \
+            "$OFFSITE_REMOTE:$ENVIRONMENT/daily/$name" "$OFFSITE_REMOTE:$ENVIRONMENT/weekly/$name"; then
+            log "R2: $ENVIRONMENT/weekly/$name"
+        else
+            log "ERROR: no se pudo copiar $name a weekly en R2" >&2
+            failed=1
+        fi
+    fi
+done
+[[ "$failed" -eq 0 ]] || die "la copia fuera del VPS falló (las copias locales quedaron bien)"

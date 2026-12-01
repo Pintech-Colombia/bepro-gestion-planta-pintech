@@ -168,38 +168,105 @@ En producción, lo mismo con `/srv/pintech/prod`.
 
 A mano: `sudo pintech-backup staging`. El registro queda en `/var/log/pintech-backup.log`.
 
-Estas copias viven en el mismo VPS: si se pierde el servidor, se pierden con él. Antes de producción se agrega una
-copia cifrada fuera del VPS.
+Además, la copia diaria (y la del domingo) se sube **cifrada a Cloudflare R2**, en el bucket `pintech-backups`:
 
-### Restaurar
+| En R2 | Se borra sola a los (regla del bucket) |
+|---|---|
+| `staging/` | 7 días |
+| `prod/daily/` | 30 días |
+| `prod/weekly/` | 90 días |
 
-Un backup sin restaurar no es un backup: se prueba una vez al mes. Con la app detenida para que nadie escriba durante
-la restauración (el ejemplo es staging; en producción, igual con `prod`).
+La copia `predeploy` se queda solo en el VPS: sirve para deshacer una migración en el mismo servidor, y una falla de R2
+nunca debe bloquear un despliegue. Si la subida falla, las copias locales quedan bien y el log dice `ERROR`. Sin
+`/etc/pintech/rclone.conf`, el script solo avisa (`AVISO: sin copia fuera del VPS`).
 
-Las copias también son solo de root: se leen con `sudo cat` y se pasan por una tubería, porque un `< archivo` lo abriría
-`andres`, que no tiene permiso.
+### Copia fuera del VPS (una sola vez)
+
+Lo que hace falta está en Bitwarden («Cloudflare R2 – pintech-backup-vps»): Access Key ID, Secret Access Key, endpoint
+S3 y las dos claves de cifrado. **Sin las claves de cifrado, las copias de R2 no se pueden leer**: deben estar también
+fuera del VPS. El token de R2 solo puede leer y escribir en `pintech-backups` y solo desde las IP del VPS (IPv4 e IPv6):
+si cambian, se edita el filtro del token en Cloudflare.
+
+**Servidor**, como root (`sudo -i`). Hace falta rclone 1.59 o más nuevo (soporte de R2); Ubuntu 24.04 trae 1.60. Los
+secretos se leen con `read -s` y se escriben con `printf` y un heredoc, que son del propio bash: no quedan en el
+historial, ni en pantalla, ni en la lista de procesos (`ps`), como pasaría pasándolos como argumentos a `rclone`.
+
+```bash
+apt-get install -y rclone && rclone version | head -1
+install -d -m 700 /etc/pintech
+
+read -rp 'Endpoint S3: ' R2_ENDPOINT
+read -rp 'Access Key ID: ' R2_KEY
+read -rsp 'Secret Access Key: ' R2_SECRET; echo
+read -rsp 'Clave de cifrado: ' R2_CRYPT_PASS; echo
+read -rsp 'Sal de cifrado: ' R2_CRYPT_SALT; echo
+R2_CRYPT_PASS="$(printf '%s' "$R2_CRYPT_PASS" | rclone obscure -)"
+R2_CRYPT_SALT="$(printf '%s' "$R2_CRYPT_SALT" | rclone obscure -)"
+
+(umask 077 && cat >/etc/pintech/rclone.conf <<CONF
+[r2]
+type = s3
+provider = Cloudflare
+endpoint = $R2_ENDPOINT
+access_key_id = $R2_KEY
+secret_access_key = $R2_SECRET
+acl = private
+no_check_bucket = true
+
+[r2crypt]
+type = crypt
+remote = r2:pintech-backups
+filename_encryption = off
+directory_name_encryption = false
+password = $R2_CRYPT_PASS
+password2 = $R2_CRYPT_SALT
+CONF
+)
+unset R2_ENDPOINT R2_KEY R2_SECRET R2_CRYPT_PASS R2_CRYPT_SALT
+
+R2="rclone --config /etc/pintech/rclone.conf"
+$R2 lsd r2crypt:                        # sin error: llega a R2 con el token
+pintech-backup staging                  # debe terminar con «R2: staging/daily/...»
+$R2 ls r2crypt:staging/daily/           # la copia, ya descifrada al listar
+```
+
+`no_check_bucket = true`: el token no puede crear buckets, así que rclone no intenta comprobarlo ni crearlo. `filename_encryption=off`: el contenido va cifrado y los nombres quedan legibles (terminan en `.bin` en el bucket), para
+que las reglas de borrado por carpeta funcionen.
+
+### Restaurar desde R2
+
+Igual que «Restaurar», pero la copia se **baja primero a un archivo y se comprueba** (`pg_restore --list`) antes de
+tocar la base: si la descarga o el descifrado fallan, la base sigue intacta.
+
+En un VPS nuevo, antes: editar en Cloudflare el filtro de IP del token (`pintech-backup-vps`) con las IP nuevas,
+preparar `/srv/pintech/<entorno>` como en la instalación (con el mismo `.env`, que lleva `APP_KEY`), entrar a GHCR,
+levantar `postgres` e instalar rclone y `rclone.conf` como arriba, con los datos de Bitwarden.
 
 ```bash
 PROJECT=/srv/pintech/staging
-sudo ls "$PROJECT/backups/daily/"
+R2="sudo rclone --config /etc/pintech/rclone.conf"
+$R2 ls r2crypt:staging/daily/
+FECHA=<fecha>                            # p. ej. 20261201T070001Z
+sudo install -d -m 700 /root/restore
+
+# 1. Bajar y comprobar. Si algo falla aquí, no se ha tocado nada.
+$R2 copyto "r2crypt:staging/daily/db-$FECHA.dump" "/root/restore/db-$FECHA.dump"
+$R2 copyto "r2crypt:staging/daily/storage-$FECHA.tar.gz" "/root/restore/storage-$FECHA.tar.gz"
+sudo cat "/root/restore/db-$FECHA.dump" \
+  | sudo docker compose --project-directory "$PROJECT" exec -T postgres pg_restore --list >/dev/null && echo "base OK"
+sudo tar -tzf "/root/restore/storage-$FECHA.tar.gz" >/dev/null && echo "storage OK"
+
+# 2. Solo con «base OK» y «storage OK»: restaurar como en «Restaurar», desde los archivos bajados.
 sudo docker compose --project-directory "$PROJECT" stop web queue scheduler
-
-# 1. Base: se borra y se crea vacía, y se carga la copia. Queda exactamente como estaba en la fecha de la copia.
 sudo docker compose --project-directory "$PROJECT" exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-sudo cat "$PROJECT/backups/daily/db-<fecha>.dump" \
+sudo cat "/root/restore/db-$FECHA.dump" \
   | sudo docker compose --project-directory "$PROJECT" exec -T postgres sh -c 'pg_restore --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-
-# 2. Archivos: se descomprimen sobre el volumen de storage.
-sudo cat "$PROJECT/backups/daily/storage-<fecha>.tar.gz" \
+sudo cat "/root/restore/storage-$FECHA.tar.gz" \
   | sudo docker compose --project-directory "$PROJECT" run --rm --no-deps -T --entrypoint tar web -C /var/www/html -xzf -
-
-# 3. Si la imagen que corre es más nueva que la copia, aplica las migraciones que le faltan a la base restaurada.
 sudo docker compose --project-directory "$PROJECT" run --rm web php artisan migrate --force
-
 sudo docker compose --project-directory "$PROJECT" up -d --wait
+sudo rm -r /root/restore
 ```
-
-Comprobar: la app abre, se inicia sesión y se descarga un PDF que ya existía.
 
 ## Usuario `deploy` (una sola vez)
 
