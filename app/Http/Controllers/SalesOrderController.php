@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\SalesOrders\ApproveSalesOrderAction;
+use App\Actions\SalesOrders\CreateSalesOrderAction;
 use App\Actions\SalesOrders\HoldSalesOrderAction;
 use App\Actions\SalesOrders\SalesOrderItemsUpdateResult;
 use App\Actions\SalesOrders\UpdateSalesOrderAction;
@@ -24,12 +25,10 @@ use App\Http\Requests\SalesOrders\UpdateSalesOrderStatusRequest;
 use App\Models\Client;
 use App\Models\Product;
 use App\Models\SalesOrder;
-use App\Services\SalesOrders\SalesOrderNotifier;
 use App\Support\EnumOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,11 +36,11 @@ class SalesOrderController extends Controller
 {
     public function __construct(
         private readonly ApproveSalesOrderAction $approveSalesOrder,
+        private readonly CreateSalesOrderAction $createSalesOrder,
         private readonly HoldSalesOrderAction $holdSalesOrder,
         private readonly UpdateSalesOrderAction $updateSalesOrder,
         private readonly UpdateSalesOrderItemsAction $updateSalesOrderItems,
         private readonly UpdateSalesOrderStatusAction $updateSalesOrderStatus,
-        private readonly SalesOrderNotifier $notifier,
     ) {}
 
     public function index(IndexSalesOrderRequest $request): Response
@@ -113,36 +112,18 @@ class SalesOrderController extends Controller
         $validated = $request->validated();
         $user = $request->user();
 
-        $order = DB::transaction(function () use ($validated, $user): SalesOrder {
-            $order = SalesOrder::create([
-                'client_id' => $validated['client_id'],
-                // Todo pedido nace por aprobar: la planta lo ve cuando se aprueba.
-                'status' => SalesOrderStatus::PendingApproval,
-                'priority' => $validated['priority'],
-                'required_date' => $validated['required_date'],
-                'notes' => $validated['notes'] ?? null,
-                'shipping_address' => $validated['shipping_address'] ?? null,
-                'client_business_name' => $validated['client_business_name'] ?? null,
-                'client_nit' => $validated['client_nit'] ?? null,
-                'client_contact_name' => $validated['client_contact_name'] ?? null,
-                'client_phone' => $validated['client_phone'] ?? null,
-                'created_by' => $user?->id,
-            ]);
-
-            foreach ($validated['items'] as $item) {
-                // Sin auditoría por línea: el pedido ya registra su creación (`SalesOrderItem::$recordEvents`).
-                $order->items()->make([
-                    'product_id' => $item['product_id'],
-                    'product_variant_id' => $item['product_variant_id'] ?? null,
-                    'quantity' => $item['quantity'],
-                    'color' => $item['color'] ?? null,
-                ])->disableLogging()->save();
-            }
-
-            $this->notifier->awaitingApproval($order, $user);
-
-            return $order;
-        });
+        $order = $this->createSalesOrder->execute([
+            'client_id' => $validated['client_id'],
+            'priority' => $validated['priority'],
+            'required_date' => $validated['required_date'],
+            'notes' => $validated['notes'] ?? null,
+            'shipping_address' => $validated['shipping_address'] ?? null,
+            'client_business_name' => $validated['client_business_name'] ?? null,
+            'client_nit' => $validated['client_nit'] ?? null,
+            'client_contact_name' => $validated['client_contact_name'] ?? null,
+            'client_phone' => $validated['client_phone'] ?? null,
+            'created_by' => $user?->id,
+        ], $validated['items'], $user);
 
         Inertia::flash('success', 'Pedido creado. Queda por aprobar.');
 

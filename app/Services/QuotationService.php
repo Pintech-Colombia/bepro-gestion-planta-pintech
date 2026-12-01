@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Actions\SalesOrders\CreateSalesOrderAction;
 use App\Enums\NumberType;
 use App\Enums\QuotationStatus;
-use App\Enums\SalesOrderStatus;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\SalesOrder;
 use App\Models\User;
-use App\Services\SalesOrders\SalesOrderNotifier;
 use App\Support\LinePairing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +23,7 @@ class QuotationService
         private readonly QuotationPricingService $pricingService,
         private readonly TimezoneService $timezone,
         private readonly DecimalCalculator $calculator,
-        private readonly SalesOrderNotifier $notifier,
+        private readonly CreateSalesOrderAction $createSalesOrder,
     ) {}
 
     /**
@@ -355,8 +354,10 @@ class QuotationService
     }
 
     /**
-     * Crea el pedido «Por aprobar» y avisa a quien aprueba, aquí y no en quien llama: todo pedido que nace de una
-     * cotización avisa, venga de donde venga. `$actor` es quien convierte (no recibe su propio aviso).
+     * Convierte la cotización aceptada en un pedido con CreateSalesOrderAction, la misma que crea un pedido directo: nace
+     * por aprobar y avisa a quien aprueba. `$actor` es quien convierte (no recibe su propio aviso). A diferencia de crear
+     * directo, no exige cliente ni productos activos: una cotización abierta conserva lo que ya usa
+     * (docs/POLITICA_ELIMINACION.md §3.1, `Quotation::keptRecords()`).
      *
      * @param  array<string, mixed>  $data
      */
@@ -385,10 +386,8 @@ class QuotationService
                 ]);
             }
 
-            $order = SalesOrder::create([
+            $order = $this->createSalesOrder->execute([
                 'client_id' => $lockedQuotation->client_id,
-                // Todo pedido nace por aprobar, también el que viene de una cotización.
-                'status' => SalesOrderStatus::PendingApproval,
                 'priority' => $data['priority'],
                 'required_date' => $data['required_date'],
                 'notes' => $data['notes'] ?? null,
@@ -398,29 +397,18 @@ class QuotationService
                 'client_phone' => $lockedQuotation->client_phone,
                 'shipping_address' => $data['shipping_address'] ?? null,
                 'quotation_id' => $lockedQuotation->id,
-
-                /**
-                 * Business Rule: The order creator is the quotation's original
-                 * creator, not the user performing the conversion. This ensures
-                 * the commercial responsible for the client relationship
-                 * remains the order owner.
-                 */
+                // El pedido es del comercial que hizo la cotización, no de quien la convierte: sigue siendo el
+                // responsable del cliente.
                 'created_by' => $lockedQuotation->created_by,
-            ]);
-
-            foreach ($lockedQuotation->items as $item) {
-                // Sin auditoría por línea: el pedido ya registra su creación (`SalesOrderItem::$recordEvents`).
-                $order->items()->make([
-                    'product_id' => $item->product_id,
-                    'product_variant_id' => $item->product_variant_id,
-                    'quantity' => $item->quantity,
-                    // El color que pidió el cliente pasa al pedido (3.4).
-                    'color' => $item->color,
-                ])->disableLogging()->save();
-            }
+            ], $lockedQuotation->items->map(fn (QuotationItem $item): array => [
+                'product_id' => $item->product_id,
+                'product_variant_id' => $item->product_variant_id,
+                'quantity' => $item->quantity,
+                // El color que pidió el cliente pasa al pedido (3.4).
+                'color' => $item->color,
+            ]), $actor);
 
             $lockedQuotation->update(['convert_to_order_id' => $order->id]);
-            $this->notifier->awaitingApproval($order, $actor);
 
             return $order->load(['client', 'creator', 'items.product', 'items.productVariant']);
         });
