@@ -7,7 +7,9 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\IsolateQrHost;
 use App\Http\Middleware\StripControlCharacters;
+use App\Support\DuplicateRecordResponse;
 use App\Support\QrHostErrorPage;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -61,6 +63,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Un dato repetido que la validación dejó pasar (dos envíos a la vez): de vuelta al formulario, no un 500.
+        $exceptions->render(
+            fn (UniqueConstraintViolationException $e, Request $request) => DuplicateRecordResponse::for($e, $request),
+        );
+
         $exceptions->respond(function (SymfonyResponse $response, Throwable $e, Request $request) {
             $status = $response->getStatusCode();
 
