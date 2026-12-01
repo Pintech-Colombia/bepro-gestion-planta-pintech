@@ -5,6 +5,7 @@ export type AlertBreakdown = {
     paint_development_request?: number;
     sobreconsumo?: number;
     fallo_recalculo?: number;
+    sicoq?: number;
 };
 
 export type DashboardProductionOrder = {

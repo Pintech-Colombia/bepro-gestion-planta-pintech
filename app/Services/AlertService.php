@@ -9,6 +9,7 @@ use App\Enums\AlertType;
 use App\Enums\RecalculationKind;
 use App\Models\Alert;
 use App\Models\InventoryBatch;
+use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,7 @@ class AlertService
     }
 
     /**
-     * @return array{stock_bajo: int, vencimiento_proximo: int, variacion_precio: int, paint_development_request: int, sobreconsumo: int, fallo_recalculo: int}
+     * @return array{stock_bajo: int, vencimiento_proximo: int, variacion_precio: int, paint_development_request: int, sobreconsumo: int, fallo_recalculo: int, sicoq: int}
      */
     public function unresolvedBreakdown(?User $user): array
     {
@@ -48,6 +49,7 @@ class AlertService
             'paint_development_request' => (int) ($counts[AlertType::PaintDevelopmentRequest->value] ?? 0),
             'sobreconsumo' => (int) ($counts[AlertType::Sobreconsumo->value] ?? 0),
             'fallo_recalculo' => (int) ($counts[AlertType::FalloRecalculo->value] ?? 0),
+            'sicoq' => (int) ($counts[AlertType::Sicoq->value] ?? 0),
         ];
     }
 
@@ -408,6 +410,105 @@ class AlertService
             ->count();
     }
 
+    /**
+     * Aviso «Registrar en SICOQ» por cada documento que mueve una sustancia controlada: lleva la cantidad y el saldo que
+     * queda, y se marca como resuelto cuando quien reporta lo registró. Un documento es una OP o un termoencogido (que
+     * sacan la misma materia prima de varios lotes: un solo aviso con el total) o un movimiento manual. Nunca se resuelve
+     * solo. Lo llama InventoryMovement al crearse, después del commit.
+     */
+    public function raiseControlledSubstanceMovement(InventoryMovement $movement): void
+    {
+        // Corre con cada movimiento: la consulta barata primero; saldo y unidad solo si es una sustancia controlada.
+        $rawMaterial = RawMaterial::query()
+            ->select(['id', 'code', 'unit_of_measure_id', 'tracks_inventory'])
+            ->where('is_controlled_substance', true)
+            ->find($movement->raw_material_id);
+
+        if ($rawMaterial === null) {
+            return;
+        }
+
+        $rawMaterial->load('unitOfMeasure:id,symbol')
+            ->loadSum('inventoryBatches as available_stock', 'remaining_quantity');
+
+        [$sourceKey, $document, $quantity] = $this->controlledMovementDocument($movement);
+        $unit = $rawMaterial->unitOfMeasure?->symbol ?? '';
+
+        $message = sprintf(
+            '%s: %s de %s %s · %s',
+            $rawMaterial->code,
+            mb_strtolower($movement->type->label()),
+            $this->formatQuantity($quantity),
+            $unit,
+            $document,
+        );
+
+        if ($rawMaterial->tracks_inventory) {
+            $message .= sprintf(' · quedan %s %s', $this->formatQuantity((string) ($rawMaterial->available_stock ?? '0')), $unit);
+        }
+
+        $alert = Alert::query()
+            ->where('type', AlertType::Sicoq)
+            ->where('source_key', $sourceKey)
+            ->where('is_resolved', false)
+            ->first();
+
+        if ($alert !== null) {
+            $alert->update(['message' => $message]);
+
+            return;
+        }
+
+        $this->announce(Alert::create([
+            'type' => AlertType::Sicoq,
+            'raw_material_id' => $rawMaterial->id,
+            'batch_id' => $movement->production_order_id === null && $movement->shrink_wrap_id === null ? $movement->batch_id : null,
+            'production_order_id' => $movement->production_order_id,
+            'source_key' => $sourceKey,
+            'severity' => AlertSeverity::Media,
+            'message' => $message,
+            'is_resolved' => false,
+        ]));
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string} Clave del aviso, documento y cantidad total que movió.
+     */
+    private function controlledMovementDocument(InventoryMovement $movement): array
+    {
+        $sameDocument = fn (string $column, int $id): string => (string) InventoryMovement::query()
+            ->where($column, $id)
+            ->where('raw_material_id', $movement->raw_material_id)
+            ->where('type', $movement->type)
+            ->sum('quantity');
+
+        if ($movement->production_order_id !== null) {
+            $orderNumber = $movement->productionOrder()->value('order_number');
+
+            return [
+                sprintf('sicoq:production_order:%d:raw_material:%d', $movement->production_order_id, $movement->raw_material_id),
+                (string) $orderNumber,
+                $sameDocument('production_order_id', $movement->production_order_id),
+            ];
+        }
+
+        if ($movement->shrink_wrap_id !== null) {
+            return [
+                sprintf('sicoq:shrink_wrap:%d:raw_material:%d', $movement->shrink_wrap_id, $movement->raw_material_id),
+                sprintf('termoencogido N.º %d', $movement->shrink_wrap_id),
+                $sameDocument('shrink_wrap_id', $movement->shrink_wrap_id),
+            ];
+        }
+
+        $lotNumber = $movement->batch_id !== null ? $movement->batch()->value('lot_number') : null;
+
+        return [
+            sprintf('sicoq:inventory_movement:%d', $movement->id),
+            $lotNumber !== null ? sprintf('movimiento manual, lote %s', $lotNumber) : 'movimiento manual',
+            (string) $movement->quantity,
+        ];
+    }
+
     private function createOrRefresh(
         AlertType $type,
         int $rawMaterialId,
@@ -506,9 +607,10 @@ class AlertService
         return $this->calculator->mul($ratio, '100', 4);
     }
 
+    /** Quita los ceros decimales de sobra: «200.5000» → «200.5». Un entero («200», como suma SQLite) queda igual. */
     private function formatQuantity(string $value): string
     {
-        return rtrim(rtrim($value, '0'), '.');
+        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
     }
 
     private function formatPrice(string $value): string

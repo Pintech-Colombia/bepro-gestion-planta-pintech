@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\InventoryMovementType;
 use App\Models\Concerns\HasAuditDescription;
+use App\Services\AlertService;
 use App\Services\TimezoneService;
 use Database\Factories\InventoryMovementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,8 +14,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
+use Throwable;
 
 /**
  * @property int $id
@@ -61,6 +64,26 @@ class InventoryMovement extends Model
      * que ordena el FIFO: una fecha muy vieja haría consumir ese lote antes que los que llegaron primero.
      */
     public const ENTRY_DATE_WINDOW_MONTHS = 1;
+
+    /**
+     * Todo movimiento de una sustancia controlada se registra en SICOQ (decisión del 2026-12-01): el aviso se engancha
+     * aquí para que ningún camino que escriba movimientos lo salte. Va después del commit porque el consumo FIFO crea
+     * el movimiento antes de descontar el lote, y el aviso lleva el saldo que queda (por eso exige una transacción, que
+     * todos los caminos abren); si la transacción se deshace, no hay aviso. Un fallo del aviso se reporta y no sube:
+     * el documento ya quedó guardado, y mostrarlo como error haría que el usuario lo registrara dos veces.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (InventoryMovement $movement): void {
+            DB::afterCommit(function () use ($movement): void {
+                try {
+                    app(AlertService::class)->raiseControlledSubstanceMovement($movement);
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
+            });
+        });
+    }
 
     protected string $auditLabel = 'Movimiento de inventario';
 

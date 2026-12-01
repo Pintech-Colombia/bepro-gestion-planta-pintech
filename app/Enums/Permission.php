@@ -67,6 +67,7 @@ enum Permission: string
     case RawMaterialsDeactivate = 'raw_materials.deactivate';
     case RawMaterialsReactivate = 'raw_materials.reactivate';
     case RawMaterialsDelete = 'raw_materials.delete';
+    case RawMaterialsReceiveSicoqAlerts = 'raw_materials.receive_sicoq_alerts';
 
     // Órdenes de producción
     case ProductionOrdersView = 'production_orders.view';
@@ -192,6 +193,7 @@ enum Permission: string
             self::RawMaterialsDeactivate => __('Desactivar materias primas'),
             self::RawMaterialsReactivate => __('Reactivar materias primas'),
             self::RawMaterialsDelete => __('Eliminar materias primas'),
+            self::RawMaterialsReceiveSicoqAlerts => __('Recibir avisos de SICOQ (sustancias controladas)'),
             self::ProductionOrdersView => __('Ver órdenes de producción'),
             self::ProductionOrdersCreate => __('Crear órdenes de producción'),
             self::ProductionOrdersOperate => __('Operar órdenes de producción'),
@@ -292,7 +294,8 @@ enum Permission: string
             self::RawMaterialsEdit,
             self::RawMaterialsDeactivate,
             self::RawMaterialsReactivate,
-            self::RawMaterialsDelete => PermissionModule::RawMaterials,
+            self::RawMaterialsDelete,
+            self::RawMaterialsReceiveSicoqAlerts => PermissionModule::RawMaterials,
             self::ProductionOrdersView,
             self::ProductionOrdersCreate,
             self::ProductionOrdersOperate,
@@ -387,6 +390,9 @@ enum Permission: string
     {
         return match ($this) {
             self::SalesOrdersReceiveApprovalRequests => true,
+            // Da acceso a un tipo de alerta (cantidades y saldos de sustancias controladas): la regla contra la
+            // escalada sí lo cuenta.
+            self::RawMaterialsReceiveSicoqAlerts => false,
             self::DashboardView,
             self::UsersView,
             self::UsersCreate,
@@ -558,6 +564,9 @@ enum Permission: string
             // Decidir sobre pedidos ajenos exige ver todos: sin view_all, el enlace del aviso daría 403.
             self::SalesOrdersApprove,
             self::SalesOrdersReceiveApprovalRequests => [self::SalesOrdersViewAll],
+            // El aviso vive en Alertas y quien lo recibe lo marca como registrado; el de un movimiento manual enlaza a la
+            // ficha de la materia prima (el de una OP, a la OP, si se puede ver).
+            self::RawMaterialsReceiveSicoqAlerts => [self::AlertsResolve, self::RawMaterialsView],
             self::ClientsCreate,
             self::ClientsEdit,
             self::ClientsDelete => [self::ClientsView],
@@ -645,7 +654,6 @@ enum Permission: string
             self::ClientsDelete,
             self::PaintDevelopmentRequestsViewAll,
             self::PaintDevelopmentRequestsUpdateStatus,
-            self::AlertsResolve,
             self::QrCodesUpdate,
             self::WarehousesViewAll,
             self::WarehousesCreate,
@@ -686,7 +694,11 @@ enum Permission: string
             // Estampitas de lote: las imprime Producción (decisión del 2026-10-02).
             self::ProductionOrdersPrintLabels,
             // Corregir el certificado de un lote lo resuelve la planta, sin depender del administrador.
-            self::QrCodesManageDocuments => [
+            self::QrCodesManageDocuments,
+            // Producción registra en SICOQ los movimientos de las sustancias controladas y marca el aviso como hecho
+            // (decisión del 2026-12-01); con eso resuelve también las demás alertas que ve (stock y vencimiento).
+            self::AlertsResolve,
+            self::RawMaterialsReceiveSicoqAlerts => [
                 SystemRole::Admin,
                 SystemRole::Production,
             ],

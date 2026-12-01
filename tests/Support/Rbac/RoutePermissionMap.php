@@ -349,6 +349,7 @@ final class RoutePermissionMap
             Permission::RawMaterialsDelete->value => 'Se aplica dentro de raw-materials.destroy; endpoint propio en la tarea 2.7.',
             Permission::WarehousesViewAll->value => 'Alcance de datos: bodegas visibles y selector de bodega.',
             Permission::SalesOrdersReceiveApprovalRequests->value => 'Solo elige a quién le llega el aviso de pedido por aprobar.',
+            Permission::RawMaterialsReceiveSicoqAlerts->value => 'Decide quién ve y resuelve el aviso «Registrar en SICOQ» (tipo de alerta, dentro de alerts.index).',
         ];
     }
 }

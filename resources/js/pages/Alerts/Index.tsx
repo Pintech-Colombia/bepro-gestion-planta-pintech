@@ -6,6 +6,7 @@ import {
     Gauge,
     PackageX,
     RefreshCwOff,
+    ShieldAlert,
     TrendingUp,
 } from 'lucide-react';
 import type { ComponentProps } from 'react';
@@ -83,6 +84,8 @@ function renderTypeIcon(type: string) {
             return <Gauge className="size-3.5" aria-hidden="true" />;
         case 'fallo_recalculo':
             return <RefreshCwOff className="size-3.5" aria-hidden="true" />;
+        case 'sicoq':
+            return <ShieldAlert className="size-3.5" aria-hidden="true" />;
         default:
             return <FlaskConical className="size-3.5" aria-hidden="true" />;
     }
