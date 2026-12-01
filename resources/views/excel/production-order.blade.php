@@ -184,7 +184,7 @@
                     {{ $observation }}@if(!$loop->last)<br>@endif
                 @endforeach
             </td>
-            <td colspan="2" style="{{ $value }} text-align: center;">{{ isset($row['actual_quantity']) ? NumberFormat::quantity($row['actual_quantity']) : '' }}</td>
+            <td colspan="2" style="{{ $value }} text-align: center;">{{ $row['actual_display'] ?? '' }}</td>
         </tr>
     @endforeach
     <tr>

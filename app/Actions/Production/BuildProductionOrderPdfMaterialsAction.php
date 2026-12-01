@@ -10,6 +10,7 @@ use App\Models\ProductionOrderBatchConsumption;
 use App\Models\ProductionOrderDetail;
 use App\Models\ProductionOrderProductLine;
 use App\Models\RemnantConsumption;
+use App\Models\UnitOfMeasure;
 use App\Services\DecimalCalculator;
 use App\Support\NumberFormat;
 
@@ -27,12 +28,16 @@ class BuildProductionOrderPdfMaterialsAction
      * paso (los agregados en la orden, al final), con sus kilos planeados, lo gastado y de dónde sale (`kind` =
      * `product`, `observations`: un renglón por línea de la celda). Una fila de MP lleva `kind` = `material`.
      *
+     * Lo guardado en la OP va en la unidad de cada materia prima, y la hoja tiene columnas de kilos y gramos: una MP con
+     * equivalencia a kilos (kg, g) se pasa a kilos; una sin ella (litros, galones, unidades) va con su unidad en
+     * OBSERVACIONES y en AGREGADO TOTAL, sin columnas de peso y fuera de los totales (withDisplayQuantities()).
+     *
      * @return array{mode: string, rows: list<array<string, mixed>>, totals: array{planned_quantity: string, kg: string, grams: string, actual_quantity: string}}
      */
     public function execute(ProductionOrder $order): array
     {
         $order->loadMissing([
-            'details.rawMaterial',
+            'details.rawMaterial.unitOfMeasure',
             'productLines.product',
             'remnantConsumptions.remnant.sourceOrder',
             'batchConsumptions.batch.productionOrder',
@@ -47,6 +52,7 @@ class BuildProductionOrderPdfMaterialsAction
                 ->map(function ($group) {
                     /** @var ProductionOrderDetail $first */
                     $first = $group->first();
+                    $unit = $first->rawMaterial?->unitOfMeasure;
 
                     $plannedArray = $group->map(fn (ProductionOrderDetail $d) => (string) $d->planned_quantity)->all();
                     $actualArray = $group->map(fn (ProductionOrderDetail $d) => (string) ($d->actual_quantity ?? '0'))->all();
@@ -57,11 +63,17 @@ class BuildProductionOrderPdfMaterialsAction
                         'raw_material_name' => $first->rawMaterial->code ?? 'N/A',
                         'planned_quantity' => $this->calculator->sum($plannedArray, 4),
                         'actual_quantity' => $this->calculator->sum($actualArray, 4),
+                        'unit' => $unit,
                     ];
                 })
                 ->values()
                 ->sortBy('raw_material_code')
-                ->map(fn (array $row): array => $this->withDisplayQuantities($row))
+                ->map(function (array $row): array {
+                    $unit = $row['unit'];
+                    unset($row['unit']);
+
+                    return $this->withDisplayQuantities($row, $unit);
+                })
                 ->values()
                 ->all();
             $rows = [...$rows, ...$productRows];
@@ -83,7 +95,7 @@ class BuildProductionOrderPdfMaterialsAction
                 'raw_material_name' => $detail->rawMaterial->code ?? 'N/A',
                 'planned_quantity' => (string) $detail->planned_quantity,
                 'actual_quantity' => $detail->actual_quantity !== null ? (string) $detail->actual_quantity : null,
-            ]);
+            ], $detail->rawMaterial?->unitOfMeasure);
         }
 
         // Por paso; dentro del mismo paso, la MP primero. Sin paso (un producto agregado en la orden), al final.
@@ -162,20 +174,51 @@ class BuildProductionOrderPdfMaterialsAction
                         ...($isProducing && $lots->isNotEmpty() ? ['Quedó en cuñete abierto: ________ kg'] : []),
                         ...$leftovers,
                     ],
-                ]);
+                ], null, inKilograms: true);
             })
             ->values()
             ->all();
     }
 
     /**
+     * Reparte lo planeado en las columnas de kilos y gramos, y deja lo gastado listo para imprimir (`actual_display`).
+     * `planned_quantity` y `actual_quantity` quedan en kilos si la fila tiene equivalencia a kilos (`in_kg`); si no, en
+     * la unidad de la materia prima, que se imprime junto a la cantidad («2 L»), y la fila no suma a los totales.
+     * Una equivalencia en 0 cuenta como que no hay, como en ProductionOrderLineUnits.
+     *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function withDisplayQuantities(array $row): array
+    private function withDisplayQuantities(array $row, ?UnitOfMeasure $unit, bool $inKilograms = false): array
     {
-        $plannedQuantity = (string) ($row['planned_quantity'] ?? '0');
+        $toKg = $inKilograms ? '1' : $unit?->to_kg_conversion;
+        $toKg = $toKg !== null && ! $this->calculator->isZero($toKg, 6) ? (string) $toKg : null;
+        $actualQuantity = isset($row['actual_quantity']) ? (string) $row['actual_quantity'] : null;
 
+        if ($toKg === null) {
+            $symbol = $unit?->symbol;
+            $plannedQuantity = (string) ($row['planned_quantity'] ?? '0');
+
+            $row['in_kg'] = false;
+            $row['display_kg'] = '0';
+            $row['display_grams'] = '0';
+            $row['observations'] = [
+                __('Cantidad: :quantity :unit', ['quantity' => NumberFormat::quantity($plannedQuantity), 'unit' => $symbol]),
+                ...($row['observations'] ?? []),
+            ];
+            $row['actual_display'] = $actualQuantity !== null
+                ? trim(NumberFormat::quantity($actualQuantity).' '.$symbol)
+                : null;
+
+            return $row;
+        }
+
+        $plannedQuantity = $this->calculator->mul((string) ($row['planned_quantity'] ?? '0'), $toKg, 4);
+
+        $row['in_kg'] = true;
+        $row['planned_quantity'] = $plannedQuantity;
+        $row['actual_quantity'] = $actualQuantity !== null ? $this->calculator->mul($actualQuantity, $toKg, 4) : null;
+        $row['actual_display'] = $row['actual_quantity'] !== null ? NumberFormat::quantity($row['actual_quantity']) : null;
         $row['display_kg'] = $this->calculator->cmp($plannedQuantity, '1', 4) >= 0
             ? $plannedQuantity
             : '0';
@@ -197,7 +240,8 @@ class BuildProductionOrderPdfMaterialsAction
         $grams = [];
         $actualQuantities = [];
 
-        foreach ($rows as $row) {
+        // Solo lo que está en kilos: sumar litros o unidades con kilos daría un total sin sentido.
+        foreach (array_filter($rows, fn (array $row): bool => $row['in_kg'] ?? true) as $row) {
             $plannedQuantities[] = (string) ($row['planned_quantity'] ?? '0');
             $kilograms[] = (string) ($row['display_kg'] ?? '0');
             $grams[] = (string) ($row['display_grams'] ?? '0');

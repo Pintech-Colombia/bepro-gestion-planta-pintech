@@ -466,7 +466,7 @@
                         @endforeach
                     </td>
                     <td class="text-center">
-                        {{ isset($row['actual_quantity']) ? NumberFormat::quantity($row['actual_quantity']) : '' }}
+                        {{ $row['actual_display'] ?? '' }}
                     </td>
                 </tr>
             @endforeach
@@ -512,7 +512,7 @@
                         @endforeach
                     </td>
                     <td class="text-center">
-                        {{ isset($row['actual_quantity']) ? NumberFormat::quantity($row['actual_quantity']) : '' }}
+                        {{ $row['actual_display'] ?? '' }}
                     </td>
                 </tr>
             @endforeach
