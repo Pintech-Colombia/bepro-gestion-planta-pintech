@@ -546,8 +546,6 @@ describe('contrato de DESIGN.md', () => {
             // formularios.
             'resources/js/components/products/document-upload-dialog.tsx',
             'resources/js/components/products/variant-form-dialog.tsx',
-            // Revisión de la solicitud de I+D: con su módulo.
-            'resources/js/pages/PaintDevelopmentRequests/Show.tsx',
         ];
         const allowed = [
             ...excluded,
