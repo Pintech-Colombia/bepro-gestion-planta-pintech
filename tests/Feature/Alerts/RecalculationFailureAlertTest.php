@@ -18,6 +18,9 @@ use App\Models\UnitOfMeasure;
 use App\Services\AlertService;
 use App\Services\ProductionCostRecalculationService;
 use App\Services\RawMaterialReferencePriceService;
+use Illuminate\Bus\UniqueLock;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 
@@ -153,6 +156,44 @@ test('a reference price that changes queues the dependent costs instead of recal
         RecalculateRawMaterialDependentCosts::class,
         fn (RecalculateRawMaterialDependentCosts $job): bool => $job->rawMaterialId === $rawMaterial->id,
     );
+});
+
+test('a price variation alert that fails undoes the price, so the retry recalculates the dependent costs', function () {
+    Queue::fake();
+    $rawMaterial = RawMaterial::factory()->create(['current_price' => 100]);
+    InventoryBatch::factory()->create(['raw_material_id' => $rawMaterial->id, 'unit_price' => 150, 'entry_date' => now()->toDateString()]);
+    $this->partialMock(AlertService::class)->shouldReceive('evaluatePriceVariation')->once()->andThrow(new RuntimeException('Alerta'));
+    $run = fn () => (new RecalculateRawMaterialReferencePrice((int) $rawMaterial->id))->handle(
+        app(RawMaterialReferencePriceService::class),
+        app(AlertService::class),
+    );
+
+    expect($run)->toThrow(RuntimeException::class)
+        ->and($rawMaterial->fresh()->current_price)->toBe('100.0000');
+    Queue::assertNothingPushed();
+
+    $this->app->forgetInstance(AlertService::class);
+    $run();
+
+    expect($rawMaterial->fresh()->current_price)->toBe('150.0000');
+    Queue::assertPushed(RecalculateRawMaterialDependentCosts::class, 1);
+});
+
+test('a unique job queued inside a transaction takes its lock only after the commit', function () {
+    // Tomarlo dentro aborta la transacción en PostgreSQL si ya hay uno igual en cola: se perdía el movimiento o la OP.
+    Queue::fake();
+    $lock = new UniqueLock(app(CacheRepository::class));
+    $job = new RecalculateRawMaterialReferencePrice(1);
+
+    DB::transaction(function () use ($lock, $job): void {
+        RecalculateRawMaterialReferencePrice::dispatchAfterCommit(1);
+
+        Queue::assertNothingPushed();
+        expect($lock->acquire($job))->toBeTrue();
+        $lock->release($job);
+    });
+
+    Queue::assertPushed(RecalculateRawMaterialReferencePrice::class, 1);
 });
 
 test('a unit recalculation that fails leaves an alert and resolves on a later success', function () {

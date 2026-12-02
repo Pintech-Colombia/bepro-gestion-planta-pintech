@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\RecalculationKind;
+use App\Jobs\Concerns\DispatchesAfterCommit;
 use App\Jobs\Concerns\ReportsRecalculationFailure;
 use App\Models\RawMaterial;
 use App\Services\AlertService;
@@ -13,15 +14,17 @@ use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Recalcula el precio de referencia de una materia prima desde sus compras. Si cambia, encola el recálculo de los costos
  * que dependen de ella (`RecalculateRawMaterialDependentCosts`) en vez de hacerlo aquí: el precio queda guardado en su
- * propia transacción, y si los costos fallaran después, un reintento de este trabajo vería el precio ya igual y no los
+ * propia transacción (con su alerta), y si los costos fallaran después, un reintento de este trabajo vería el precio ya igual y no los
  * recalcularía nunca. Separados, cada uno se reintenta y avisa por su cuenta.
  */
 class RecalculateRawMaterialReferencePrice implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
+    use DispatchesAfterCommit;
     use Queueable;
     use ReportsRecalculationFailure;
 
@@ -67,13 +70,17 @@ class RecalculateRawMaterialReferencePrice implements ShouldBeUniqueUntilProcess
         RawMaterialReferencePriceService $rawMaterialReferencePriceService,
         AlertService $alertService,
     ): void {
-        $currentPriceChanged = $rawMaterialReferencePriceService
-            ->syncRawMaterialCurrentPrice($this->rawMaterialId);
+        // Precio y alerta se guardan juntos, como al escribirlo a mano (UpdateRawMaterialAction): si la alerta falla, el
+        // precio se deshace y el reintento lo vuelve a ver distinto. Guardado aparte, el reintento lo veía ya igual y los
+        // costos que dependen de él quedaban viejos sin aviso.
+        DB::transaction(function () use ($rawMaterialReferencePriceService, $alertService): void {
+            if (! $rawMaterialReferencePriceService->syncRawMaterialCurrentPrice($this->rawMaterialId)) {
+                return;
+            }
 
-        if ($currentPriceChanged) {
             $this->evaluatePriceVariationAlert($alertService);
-            RecalculateRawMaterialDependentCosts::dispatch($this->rawMaterialId);
-        }
+            RecalculateRawMaterialDependentCosts::dispatchAfterCommit($this->rawMaterialId);
+        }, attempts: 3);
 
         $this->resolveRecalculationFailure($alertService);
     }

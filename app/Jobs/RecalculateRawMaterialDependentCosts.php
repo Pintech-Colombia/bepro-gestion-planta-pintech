@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\RecalculationKind;
+use App\Jobs\Concerns\DispatchesAfterCommit;
 use App\Jobs\Concerns\ReportsRecalculationFailure;
 use App\Models\RawMaterial;
 use App\Services\AlertService;
@@ -22,6 +23,7 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
  */
 class RecalculateRawMaterialDependentCosts implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
+    use DispatchesAfterCommit;
     use Queueable;
     use ReportsRecalculationFailure;
 
