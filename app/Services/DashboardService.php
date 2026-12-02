@@ -115,7 +115,7 @@ class DashboardService
 
     /**
      * Las cifras de producción del mes de planta contra el mes anterior: kilos producidos (lo envasado más el sobrante,
-     * `yield_real_quantity`), OP completadas, rendimiento promedio y OP con sobreconsumo (con motivo registrado).
+     * `kilogramsOf`), OP completadas, rendimiento promedio y OP con sobreconsumo (con motivo registrado).
      *
      * @return array<string, array{value: string|null, previous: string|null, change: string|null}>
      */
@@ -134,7 +134,7 @@ class DashboardService
             ->count('production_order_id');
 
         return [
-            'kilograms' => $this->kpi($this->sumOf($current, 'yield_real_quantity'), $this->sumOf($previous, 'yield_real_quantity')),
+            'kilograms' => $this->kpi($this->kilogramsSum($current), $this->kilogramsSum($previous)),
             'completed' => $this->kpi((string) $current->count(), (string) $previous->count()),
             'average_yield' => $this->kpi($this->averageOf($current, 'yield_percentage'), $this->averageOf($previous, 'yield_percentage'), points: true),
             'overconsumption' => $this->kpi($overconsumption($monthStart, $today), $overconsumption($previousStart, $previousEnd)),
@@ -153,7 +153,7 @@ class DashboardService
             ->map(fn (ProductionOrder $order): array => [
                 'date' => $order->completion_date->toDateString(),
                 'key' => 'kilograms',
-                'value' => (string) ($order->yield_real_quantity ?? '0'),
+                'value' => $this->kilogramsOf($order),
             ])
             ->all();
 
@@ -228,7 +228,7 @@ class DashboardService
             ->where('status', ProductionOrderStatus::Completed)
             ->whereDate('completion_date', '>=', $from)
             ->whereDate('completion_date', '<=', $to)
-            ->get(['id', 'completion_date', 'yield_real_quantity', 'yield_percentage'])
+            ->get(['id', 'completion_date', 'yield_real_quantity', 'density_kg_per_gallon', 'yield_percentage'])
             ->toBase();
     }
 
@@ -274,11 +274,20 @@ class DashboardService
     /**
      * @param  Collection<int, ProductionOrder>  $orders
      */
-    private function sumOf(Collection $orders, string $column): string
+    private function kilogramsSum(Collection $orders): string
     {
         return $this->calculator->round($this->calculator->sum(
-            $orders->map(fn (ProductionOrder $order): string => (string) ($order->{$column} ?? '0'))->all(),
+            $orders->map(fn (ProductionOrder $order): string => $this->kilogramsOf($order))->all(),
         ), 1);
+    }
+
+    /**
+     * Los kilos de una OP completada: su rendimiento real está en galones y se multiplica por su peso por galón, que es
+     * obligatorio al completar.
+     */
+    private function kilogramsOf(ProductionOrder $order): string
+    {
+        return $this->calculator->mul((string) ($order->yield_real_quantity ?? '0'), (string) ($order->density_kg_per_gallon ?? '0'), 4);
     }
 
     /**

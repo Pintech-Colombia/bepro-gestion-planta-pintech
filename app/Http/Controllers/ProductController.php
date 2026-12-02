@@ -303,7 +303,7 @@ class ProductController extends Controller
         $product->load([
             'category:id,name',
             'unitOfMeasure:id,name,symbol',
-            'variants' => fn ($query) => $query->with(['unitOfMeasure:id,name,symbol', 'packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->orderBy('code'),
+            'variants' => fn ($query) => $query->with(['unitOfMeasure:id,name,symbol', 'packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->withExists(ProductVariant::HISTORY_RELATIONS)->orderBy('code'),
             'productDocuments' => fn ($query) => $query->current()->latest('id'),
         ]);
 
@@ -344,6 +344,7 @@ class ProductController extends Controller
                 'package_raw_material_id' => $variant->package_raw_material_id,
                 'label_raw_material_id' => $variant->label_raw_material_id,
                 'is_active' => $variant->is_active,
+                'content_locked' => $variant->contentLocked(),
                 'unit_of_measure' => $variant->unitOfMeasure
                     ? ['name' => $variant->unitOfMeasure->name, 'symbol' => $variant->unitOfMeasure->symbol]
                     : null,

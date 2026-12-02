@@ -151,12 +151,14 @@ test('exportExcel returns an Excel download for an authenticated user', function
     }
 });
 
-// La hoja de planta en Excel se imprime como el PDF: carta vertical, una sola hoja, y el formato como texto («2.0»).
+// La hoja de planta en Excel se imprime como el PDF: carta vertical, una sola hoja, y las celdas como texto («2.0», «1.250»).
 test('the production order excel prints on one letter portrait page', function () {
     [$order, $user] = createExportTestDependencies();
 
     $this->actingAs($user);
     $payload = app(BuildProductionOrderExportDataAction::class)->execute($order);
+    $payload['pdf_materials']['rows'][0]['display_kg'] = '1250.0000';
+    $payload['pdf_materials']['rows'][0]['observations'] = ['=1+1'];
     $path = tempnam(sys_get_temp_dir(), 'op-excel');
     file_put_contents($path, Excel::raw(new ProductionOrderExport($payload), ExcelFormat::XLSX));
 
@@ -172,7 +174,9 @@ test('the production order excel prints on one letter portrait page', function (
         ->and($pageSetup->getPrintArea())->toStartWith('A1:L')
         ->and($sheet->getHighestColumn())->toBe('L')
         ->and($sheet->getCell('K2')->getValue())->toBe('2.0')
-        ->and($sheet->getCell('K3')->getValue())->toBe('02/12/2020');
+        ->and($sheet->getCell('K3')->getValue())->toBe('02/12/2020')
+        // Texto, no el número 1,25 ni una fórmula.
+        ->and(collect($sheet->toArray(formatData: false))->flatten())->toContain('1.250')->toContain('=1+1');
 });
 
 test('production order excel export skips missing logo drawing', function () {
@@ -276,7 +280,10 @@ test('pdf materials convert each raw material to kilograms or print it with its 
     $pdfHtml = view('pdf.production-order', ['order' => $exportPayload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $exportPayload])->render();
     expect($pdfHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg')
-        ->and($excelHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg');
+        ->and($excelHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg')
+        // Los gramos no se redondean: ni la línea ni el total.
+        ->and($pdfHtml)->toContain('>0,04<')->toContain('>500,04<')
+        ->and($excelHtml)->toContain('>0,04<')->toContain('>500,04<');
 });
 
 // El PDF y el Excel son la hoja de planta: sin costos para ningún rol, ni siquiera para quien puede verlos (2026-11-23).

@@ -57,7 +57,7 @@ class UpdateRawMaterialRequest extends FormRequest
             'is_controlled_substance' => ['sometimes', 'boolean'],
             'current_price' => $this->manualPriceRules(),
             'confirm_tracking_change' => ['sometimes', 'boolean'],
-            'is_active' => ['sometimes', 'boolean'],
+            // Sin is_active: desactivar y reactivar van por sus acciones, con su permiso y la revisión del stock.
         ];
     }
 
@@ -191,7 +191,6 @@ class UpdateRawMaterialRequest extends FormRequest
             'minimum_stock' => $this->input('minimum_stock', 0),
             'alert_days_before_expiry' => $this->input('alert_days_before_expiry', 30),
             'price_variation_threshold' => $this->nullablePriceVariationThreshold(),
-            'is_active' => $this->boolean('is_active', true),
         ];
 
         if ($this->has('tracks_inventory')) {

@@ -396,7 +396,7 @@ class ProductionCostRecalculationService
      */
     public function repriceEditedVariant(Product $product, ProductVariant $variant): void
     {
-        if ($variant->wasChanged(['presentation_value', 'package_raw_material_id', 'label_raw_material_id'])
+        if (($variant->contentChanged() || $variant->wasChanged(['package_raw_material_id', 'label_raw_material_id']))
             && $variant->load(['packageRawMaterial', 'labelRawMaterial'])->unpricedMaterialCodes() !== []) {
             $variant->update(['current_cost' => null, 'current_price' => null]);
         }

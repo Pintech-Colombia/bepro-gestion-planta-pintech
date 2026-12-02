@@ -321,7 +321,6 @@ class RawMaterialController extends Controller
                 'tracks_inventory' => $rawMaterial->tracks_inventory,
                 'is_controlled_substance' => $rawMaterial->is_controlled_substance,
                 ...($canUpdateCosts ? ['current_price' => $rawMaterial->current_price] : []),
-                'is_active' => $rawMaterial->is_active,
             ],
             'can' => ['updateCosts' => $canUpdateCosts],
             // Activar el control de inventario las dejaría sin poder completarse hasta registrar compras: se confirma.

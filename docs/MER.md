@@ -374,7 +374,7 @@ Ingredientes de cada fórmula: una materia prima **o** un producto (PT consumibl
 | `warehouse_id` | BIGINT |  | FK → `warehouses` (RESTRICT) |
 | `quantity` | DECIMAL(12,4) |  |  |
 | `actual_quantity` | DECIMAL(12,4) | sí |  |
-| `yield_real_quantity` | DECIMAL(12,4) | sí |  |
+| `yield_real_quantity` | DECIMAL(12,4) | sí | En galones: lo envasado más el sobrante |
 | `yield_theoretical_quantity` | DECIMAL(12,4) | sí |  |
 | `yield_variance_quantity` | DECIMAL(12,4) | sí |  |
 | `yield_percentage` | DECIMAL(5,2) | sí |  |

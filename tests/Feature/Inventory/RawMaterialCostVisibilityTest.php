@@ -103,5 +103,5 @@ it('keeps the raw material edit form working for admin', function (): void {
             ->where('rawMaterial.id', $this->rawMaterial->id)
             ->where('rawMaterial.unit_of_measure_id', $this->rawMaterial->unit_of_measure_id)
             ->where('rawMaterial.alert_days_before_expiry', 30)
-            ->where('rawMaterial.is_active', true));
+            ->missing('rawMaterial.is_active'));
 });

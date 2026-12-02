@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\TextFormat;
 use App\Models\Concerns\HasAuditDescription;
+use App\Services\DecimalCalculator;
 use Database\Factories\ProductVariantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -39,6 +41,9 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property-read Collection|FinishedInventory[] $finishedInventories
  * @property-read Collection|FinishedInventoryMovement[] $finishedInventoryMovements
  * @property-read Collection|FinishedProductBatch[] $finishedProductBatches
+ * @property-read Collection|ProductionOrderPackagingPlan[] $packagingPlans
+ * @property-read Collection|QuotationItem[] $quotationItems
+ * @property-read Collection|SalesOrderItem[] $salesOrderItems
  */
 #[Fillable([
     'product_id',
@@ -65,6 +70,21 @@ class ProductVariant extends Model
      * 1.000 L (264 gal) y una caneca de 55 gal.
      */
     public const MAX_PRESENTATION_VALUE = '1000';
+
+    /**
+     * Relaciones que fijan su contenido: los kilos de sus lotes, las cuentas de sus OP y lo que se cotizó o se pidió salen de
+     * él. Costear una línea de fórmula no cuenta: ese costo se recalcula.
+     *
+     * @var list<string>
+     */
+    public const HISTORY_RELATIONS = [
+        'finishedInventories',
+        'finishedInventoryMovements',
+        'finishedProductBatches',
+        'packagingPlans',
+        'quotationItems',
+        'salesOrderItems',
+    ];
 
     protected string $auditIdentifierAttribute = 'display_name';
 
@@ -160,6 +180,76 @@ class ProductVariant extends Model
         return $this->hasMany(FinishedProductBatch::class, 'product_variant_id');
     }
 
+    public function packagingPlans(): HasMany
+    {
+        return $this->hasMany(ProductionOrderPackagingPlan::class, 'product_variant_id');
+    }
+
+    public function quotationItems(): HasMany
+    {
+        return $this->hasMany(QuotationItem::class, 'product_variant_id');
+    }
+
+    public function salesOrderItems(): HasMany
+    {
+        return $this->hasMany(SalesOrderItem::class, 'product_variant_id');
+    }
+
+    public function packageRawMaterial(): BelongsTo
+    {
+        return $this->belongsTo(RawMaterial::class, 'package_raw_material_id');
+    }
+
+    public function labelRawMaterial(): BelongsTo
+    {
+        return $this->belongsTo(RawMaterial::class, 'label_raw_material_id');
+    }
+
+    /**
+     * Si ya se fabricó, se guardó, se planeó o se ofreció. Con `withExists(self::HISTORY_RELATIONS)` no consulta por cada una.
+     */
+    public function hasHistory(): bool
+    {
+        return collect(self::HISTORY_RELATIONS)->contains(function (string $relation): bool {
+            $flag = Str::snake($relation).'_exists';
+
+            return array_key_exists($flag, $this->attributes) ? (bool) $this->attributes[$flag] : $this->{$relation}()->exists();
+        });
+    }
+
+    /**
+     * Si la pantalla no deja tocar el contenido. Vacío sí: escribir el 1 galón que ya cuenta no lo cambia.
+     */
+    public function contentLocked(): bool
+    {
+        return $this->presentation_value !== null && $this->hasHistory();
+    }
+
+    /**
+     * Si ese contenido cambia el actual y la presentación ya tiene historial.
+     */
+    public function contentChangeBlocked(string|int|float|null $presentationValue): bool
+    {
+        return $this->contentDiffers($presentationValue, $this->presentation_value) && $this->hasHistory();
+    }
+
+    /**
+     * Si el último guardado cambió el contenido.
+     */
+    public function contentChanged(): bool
+    {
+        return $this->wasChanged('presentation_value')
+            && $this->contentDiffers($this->getPrevious()['presentation_value'] ?? null, $this->presentation_value);
+    }
+
+    /**
+     * Sin valor cuenta 1 galón (la regla de `VariantPricingService`): vacío y 1 son el mismo contenido.
+     */
+    private function contentDiffers(string|int|float|null $a, string|int|float|null $b): bool
+    {
+        return app(DecimalCalculator::class)->cmp($a ?? '1', $b ?? '1') !== 0;
+    }
+
     /**
      * Códigos de su envase y su etiqueta sin precio: con alguno, su costo no se recalcula.
      *
@@ -173,15 +263,5 @@ class ProductVariant extends Model
             ->unique()
             ->values()
             ->all();
-    }
-
-    public function packageRawMaterial(): BelongsTo
-    {
-        return $this->belongsTo(RawMaterial::class, 'package_raw_material_id');
-    }
-
-    public function labelRawMaterial(): BelongsTo
-    {
-        return $this->belongsTo(RawMaterial::class, 'label_raw_material_id');
     }
 }

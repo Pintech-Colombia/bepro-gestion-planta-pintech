@@ -7,19 +7,21 @@ namespace App\Exports;
 use Illuminate\Contracts\View\View;
 use Maatwebsite\Excel\Concerns\FromView;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use Maatwebsite\Excel\Events\BeforeSheet;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 /**
- * La hoja de planta de la OP en Excel: la misma del PDF, para corregirla e imprimirla en una hoja carta vertical.
+ * La hoja de planta de la OP en Excel: la misma del PDF, para corregirla e imprimirla en una hoja carta vertical. Todas las
+ * celdas son texto (`StringValueBinder`): como número, Excel leía «1.250» como 1,25, y un «=» al inicio, como fórmula.
  */
-class ProductionOrderExport implements FromView, WithColumnWidths, WithDrawings, WithEvents, WithTitle
+class ProductionOrderExport extends StringValueBinder implements FromView, WithColumnWidths, WithCustomValueBinder, WithDrawings, WithEvents, WithTitle
 {
     /**
      * La cuadrícula de la plantilla (resources/views/excel/production-order.blade.php): 12 columnas iguales que, con
@@ -94,8 +96,6 @@ class ProductionOrderExport implements FromView, WithColumnWidths, WithDrawings,
                 foreach ($sheet->getCellCollection()->getCoordinates() as $coordinate) {
                     $sheet->getCell($coordinate)->getIgnoredErrors()->setNumberStoredAsText(true);
                 }
-                // «2.0» como texto: leído de la plantilla queda el número 2 (o «2,0» en un Excel en español).
-                $sheet->setCellValueExplicit('K2', '2.0', DataType::TYPE_STRING);
 
                 // Carta vertical, ajustada a una sola hoja, como el PDF.
                 $sheet->getPageSetup()
