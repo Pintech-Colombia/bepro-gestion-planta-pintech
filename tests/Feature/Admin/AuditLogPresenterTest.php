@@ -119,6 +119,19 @@ test('el nombre de un registro que se arma con un accessor se resuelve igual', f
     expect(changesByField($presented)['product_variant_id']['after'])->toBe($variant->product->name.' · GALÓN');
 });
 
+test('un registro manual no lista los datos vacíos, pero sí que no había rol', function (): void {
+    $presented = presentLog([
+        'log_name' => 'bodegas',
+        'event' => 'users_assigned',
+        'properties' => ['added_users' => 'Ana (ana@pintech.test)', 'removed_users' => null, 'removed_permissions' => [], 'old_role' => null],
+    ]);
+
+    expect(collect($presented['changes'])->pluck('after', 'label')->all())->toBe([
+        'Usuarios agregados' => 'Ana (ana@pintech.test)',
+        'Rol anterior' => 'Sin rol',
+    ]);
+});
+
 test('los registros manuales salen como una lista de datos con su etiqueta', function (): void {
     $failedLogin = presentLog([
         'log_name' => 'auth',

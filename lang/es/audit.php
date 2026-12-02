@@ -46,10 +46,12 @@ return [
         'deleted' => 'Eliminado',
         'failed_login' => 'Inicio de sesión fallido',
         'labels_printed' => 'Estampita impresa',
+        'password_reset' => 'Contraseña restablecida',
         'role_changed' => 'Rol cambiado',
         'role_created' => 'Rol creado',
         'role_deleted' => 'Rol eliminado',
         'role_updated' => 'Rol modificado',
+        'users_assigned' => 'Usuarios asignados',
     ],
 
     // Campos sin etiqueta en `validation.attributes`, y los que allí dicen algo pensado para un formulario.
@@ -134,16 +136,20 @@ return [
     // Datos de los registros manuales (`activity()->withProperties`), que no siguen el formato antes y después.
     'properties' => [
         'added_permissions' => 'permisos añadidos',
+        'added_users' => 'usuarios agregados',
+        'default_users' => 'bodega por defecto de',
         'email' => 'correo electrónico',
         'format' => 'formato',
         'ip' => 'dirección IP',
         'name' => 'nombre',
         'new_role' => 'rol nuevo',
+        'no_longer_default_users' => 'deja de ser la bodega por defecto de',
         'old_name' => 'nombre anterior',
         'old_role' => 'rol anterior',
         'permissions' => 'permisos',
         'product_variant_id' => 'presentación',
         'removed_permissions' => 'permisos retirados',
+        'removed_users' => 'usuarios retirados',
         'source' => 'origen',
         'user_agent' => 'navegador',
     ],

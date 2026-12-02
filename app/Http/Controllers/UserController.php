@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\Shared\DeleteUnusedRecordAction;
+use App\Actions\Users\AssignUserRoleAction;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Filters\UserFilter;
@@ -28,6 +29,7 @@ class UserController extends Controller
     public function __construct(
         private readonly AssignableRoleService $assignableRoleService,
         private readonly DeleteUnusedRecordAction $deleteUnused,
+        private readonly AssignUserRoleAction $assignUserRole,
     ) {}
 
     /**
@@ -115,8 +117,7 @@ class UserController extends Controller
                     'signature_path' => $signaturePath,
                 ]);
 
-                $this->lockRole($validated['role']);
-                $user->assignRole($validated['role']);
+                $this->assignUserRole->execute($user, $validated['role']);
             });
         } catch (\Throwable $e) {
             if ($signaturePath) {
@@ -196,11 +197,16 @@ class UserController extends Controller
                 if ($losesSuperAdmin) {
                     // Bloquear el rol serializa las degradaciones simultáneas: sin esto, dos SuperAdmins que se
                     // desactivan a la vez verían al otro todavía activo y no quedaría ninguno.
-                    $this->lockRole(SystemRole::SuperAdmin->value);
+                    $this->assignableRoleService->lock(SystemRole::SuperAdmin->value);
 
                     if (! $this->hasOtherActiveSuperAdmin($user)) {
                         return false;
                     }
+                }
+
+                // Antes de guardar el usuario: los roles se bloquean primero (AssignUserRoleAction).
+                if ($roleChanged) {
+                    $this->assignUserRole->execute($user, $validated['role']);
                 }
 
                 $user->update([
@@ -213,11 +219,6 @@ class UserController extends Controller
                         ? ['signature_path' => $validated['signature_path']]
                         : []),
                 ]);
-
-                if ($roleChanged) {
-                    $this->lockRole($validated['role']);
-                    $user->syncRoles([$validated['role']]);
-                }
 
                 return true;
             });
@@ -241,18 +242,6 @@ class UserController extends Controller
 
         if ($oldSignatureToDelete) {
             Storage::disk(User::SIGNATURE_DISK)->delete($oldSignatureToDelete);
-        }
-
-        if ($roleChanged) {
-            activity('security')
-                ->performedOn($user)
-                ->event('role_changed')
-                ->withProperties([
-                    'old_role' => $currentRole,
-                    'new_role' => $validated['role'],
-                ])
-                ->log('Rol de usuario modificado de '.SystemRole::labelFor($currentRole).' a '
-                    .SystemRole::labelFor($validated['role']));
         }
 
         Inertia::flash('success', 'Usuario actualizado exitosamente.');
@@ -289,7 +278,7 @@ class UserController extends Controller
             // Mismo bloqueo que update(): dos SuperAdmins que se eliminan o desactivan a la vez no pueden dejar el
             // sistema sin ninguno activo.
             if ($user->isSuperAdmin() && $user->is_active) {
-                $this->lockRole(SystemRole::SuperAdmin->value);
+                $this->assignableRoleService->lock(SystemRole::SuperAdmin->value);
 
                 if (! $this->hasOtherActiveSuperAdmin($user)) {
                     return 'last_super_admin';
@@ -345,18 +334,6 @@ class UserController extends Controller
             'name' => $role->name,
             'label' => SystemRole::labelFor($role->name),
         ];
-    }
-
-    /**
-     * Bloquea la fila del rol: serializa la asignación con DeleteRoleAction, que no elimina un rol con usuarios.
-     */
-    private function lockRole(string $name): void
-    {
-        Role::query()
-            ->where('name', $name)
-            ->where('guard_name', SystemRole::GUARD)
-            ->lockForUpdate()
-            ->firstOrFail();
     }
 
     private function hasOtherActiveSuperAdmin(User $user): bool

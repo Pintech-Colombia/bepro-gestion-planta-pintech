@@ -34,6 +34,19 @@ class AssignableRoleService
     }
 
     /**
+     * Bloquea la fila del rol mientras se asigna: si otro lo está borrando (DeleteRoleAction bloquea la misma), una
+     * operación espera a la otra.
+     */
+    public function lock(string $name): void
+    {
+        Role::query()
+            ->where('name', $name)
+            ->where('guard_name', SystemRole::GUARD)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    /**
      * @return array<int, string>
      */
     public function namesFor(User $actor): array

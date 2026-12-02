@@ -1093,4 +1093,28 @@ describe('contrato de DESIGN.md', () => {
 
         expect(staleExceptions).toEqual([]);
     });
+
+    it('cada evento de la auditoría tiene su tono', () => {
+        const keysOf = (file: string, block: RegExp, key: RegExp) => {
+            const source = readFileSync(join(root, file), 'utf8');
+
+            return [...(block.exec(source)?.[1] ?? '').matchAll(key)]
+                .map((match) => match[1])
+                .sort();
+        };
+        const events = keysOf(
+            'lang/es/audit.php',
+            /'events' => \[(.*?)\],/s,
+            /'([a-z_]+)' =>/g,
+        );
+        const toned = keysOf(
+            'resources/js/pages/Admin/AuditLogs/Index.tsx',
+            /const eventTones: Record<string, Tone> = \{(.*?)\};/s,
+            /^\s*([a-z_]+):/gm,
+        );
+
+        // Sin tono, un evento sale gris sin avisar: «neutral» se escribe a propósito.
+        expect(events).not.toEqual([]);
+        expect(toned).toEqual(events);
+    });
 });

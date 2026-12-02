@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::resetPasswords());
@@ -73,6 +74,14 @@ test('password can be reset with valid token', function () {
 
         return true;
     });
+
+    $log = Activity::query()->where('event', 'password_reset')->sole();
+
+    // Queda que se restableció y de quién, nunca la contraseña ni su hash.
+    expect($log->subject_id)->toBe($user->id)
+        ->and($log->log_name)->toBe('usuarios')
+        ->and($log->properties->keys()->all())->toBe(['email', 'ip', 'user_agent'])
+        ->and($log->properties->toJson())->not->toContain($user->fresh()->password);
 });
 
 test('password cannot be reset with invalid token', function () {
@@ -86,4 +95,42 @@ test('password cannot be reset with invalid token', function () {
     ]);
 
     $response->assertSessionHasErrors('email');
+
+    expect(Activity::query()->where('event', 'password_reset')->exists())->toBeFalse();
+});
+
+// Un byte que no es UTF-8 en la cabecera impedía guardar el registro: la contraseña quedaba cambiada, sin rastro y con el
+// enlace todavía válido.
+test('a reset with an invalid user agent is audited and uses up the link', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $this->post(route('password.email'), ['email' => $user->email]);
+    $token = null;
+    Notification::assertSentTo($user, ResetPasswordNotification::class, function ($notification) use (&$token) {
+        $token = $notification->token;
+
+        return true;
+    });
+    $reset = fn () => $this->withHeader('User-Agent', "x\xff")->post(route('password.update'), [
+        'token' => $token,
+        'email' => $user->email,
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $reset()->assertSessionHasNoErrors()->assertRedirect(route('login'));
+
+    expect(Activity::query()->where('event', 'password_reset')->sole()->properties['user_agent'])->toBe('x?');
+
+    $reset()->assertSessionHasErrors('email');
+});
+
+test('a failed login with an invalid user agent is audited', function () {
+    $user = User::factory()->create();
+
+    $this->withHeader('User-Agent', "x\xff")
+        ->post(route('login.store'), ['email' => $user->email, 'password' => 'incorrecta'])
+        ->assertSessionHasErrors();
+
+    expect(Activity::query()->where('event', 'failed_login')->sole()->properties['user_agent'])->toBe('x?');
 });

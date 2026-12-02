@@ -51,3 +51,13 @@ it('siembra un usuario de soporte SuperAdmin en local y testing', function () {
 
     expect(User::where('email', 'soporte@pintech.test')->first()?->isSuperAdmin())->toBeTrue();
 });
+
+it('no otorga el rol si no puede registrarlo en la auditoría', function () {
+    $user = userWithRole(SystemRole::Admin, ['email' => 'soporte@empresa.com', 'is_active' => true]);
+    Activity::creating(fn (Activity $activity) => throw new RuntimeException('auditoría caída'));
+
+    expect(fn () => $this->artisan('users:grant-super-admin', ['email' => 'soporte@empresa.com', '--force' => true])->run())
+        ->toThrow(RuntimeException::class, 'auditoría caída');
+
+    expect($user->fresh()->isSuperAdmin())->toBeFalse();
+});

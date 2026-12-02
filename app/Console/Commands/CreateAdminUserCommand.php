@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Users\AssignUserRoleAction;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\SystemRole;
@@ -26,6 +27,12 @@ use Spatie\Permission\Models\Role;
 class CreateAdminUserCommand extends Command
 {
     use PasswordValidationRules, ProfileValidationRules;
+
+    public function __construct(
+        private readonly AssignUserRoleAction $assignUserRole,
+    ) {
+        parent::__construct();
+    }
 
     public function handle(): int
     {
@@ -67,7 +74,7 @@ class CreateAdminUserCommand extends Command
             return self::FAILURE;
         }
 
-        $user = DB::transaction(function () use ($data, $role): User {
+        $user = DB::transaction(function () use ($data): User {
             // `email_verified_at` no es asignable en masa: `create` lo descartaría sin avisar.
             $user = (new User)->forceFill([
                 'name' => $data['name'],
@@ -78,17 +85,7 @@ class CreateAdminUserCommand extends Command
             ]);
             $user->save();
 
-            $user->assignRole($role);
-
-            activity('security')
-                ->performedOn($user)
-                ->event('role_changed')
-                ->withProperties([
-                    'old_role' => null,
-                    'new_role' => SystemRole::SuperAdmin->value,
-                    'source' => 'console',
-                ])
-                ->log('Usuario creado por consola con el rol '.SystemRole::SuperAdmin->label());
+            $this->assignUserRole->execute($user, SystemRole::SuperAdmin->value, source: 'console');
 
             return $user;
         });
