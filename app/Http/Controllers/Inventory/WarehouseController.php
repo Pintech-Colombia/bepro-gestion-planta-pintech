@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Inventory;
 
 use App\Actions\Shared\DeleteUnusedRecordAction;
+use App\Actions\Warehouses\AssignWarehouseUsersAction;
 use App\Enums\Permission;
 use App\Filters\WarehouseFilter;
 use App\Http\Controllers\Controller;
@@ -29,6 +30,7 @@ class WarehouseController extends Controller
         private readonly WarehouseContextService $warehouseContextService,
         private readonly DeactivationGuardService $deactivationGuard,
         private readonly DeleteUnusedRecordAction $deleteUnused,
+        private readonly AssignWarehouseUsersAction $assignWarehouseUsers,
     ) {}
 
     public function index(IndexWarehouseRequest $request): Response
@@ -229,39 +231,7 @@ class WarehouseController extends Controller
             ->unique('user_id')
             ->values();
 
-        DB::transaction(function () use ($warehouse, $userItems): void {
-            $syncData = [];
-            foreach ($userItems as $item) {
-                $syncData[$item['user_id']] = [
-                    'is_default' => $item['is_default'],
-                ];
-            }
-
-            // El formulario solo lista usuarios activos: se conservan las asignaciones de los inactivos (incluida su bodega
-            // por defecto), para que al reactivarlos vuelvan con sus bodegas.
-            $inactiveAssignments = $warehouse->users()
-                ->where('users.is_active', false)
-                ->get(['users.id'])
-                ->mapWithKeys(fn (User $user): array => [$user->id => ['is_default' => (bool) $user->pivot->is_default]])
-                ->all();
-
-            $warehouse->users()->sync($syncData + $inactiveAssignments);
-
-            $defaultUserIds = $userItems
-                ->filter(fn (array $item): bool => $item['is_default'])
-                ->pluck('user_id')
-                ->all();
-
-            if (! empty($defaultUserIds)) {
-                DB::table('warehouse_user')
-                    ->whereIn('user_id', $defaultUserIds)
-                    ->where('warehouse_id', '!=', $warehouse->id)
-                    ->update([
-                        'is_default' => false,
-                        'updated_at' => now(),
-                    ]);
-            }
-        });
+        $this->assignWarehouseUsers->execute($warehouse, $userItems);
 
         Inertia::flash('success', __('Usuarios asignados correctamente.'));
 

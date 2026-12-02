@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
@@ -92,3 +94,87 @@ test('saving assignments keeps the warehouses of inactive users, including their
     expect($assigned->keys()->sort()->values()->all())->toBe(collect([$active->id, $inactive->id])->sort()->values()->all())
         ->and((bool) $assigned[$inactive->id]->pivot->is_default)->toBeTrue();
 });
+
+test('assigning users leaves who entered, who left and the default warehouse in the audit', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $ana = User::factory()->create(['name' => 'Ana', 'is_active' => true]);
+    $beto = User::factory()->create(['name' => 'Beto', 'is_active' => true]);
+    $warehouse = Warehouse::factory()->create();
+    $other = Warehouse::factory()->create();
+    $warehouse->users()->attach($ana->id, ['is_default' => true]);
+    $other->users()->attach($beto->id, ['is_default' => true]);
+
+    $this->actingAs($admin)
+        ->post(route('warehouses.assign-users', $warehouse), [
+            'users' => [['user_id' => $beto->id, 'is_default' => true]],
+        ])
+        ->assertRedirect();
+
+    $logs = Activity::query()->where('event', 'users_assigned')->get()->keyBy('subject_id');
+
+    expect($logs)->toHaveCount(2)
+        ->and($logs[$warehouse->id]->causer_id)->toBe($admin->id)
+        ->and($logs[$warehouse->id]->log_name)->toBe('bodegas')
+        ->and($logs[$warehouse->id]->properties->all())->toBe([
+            'added_users' => "Beto ({$beto->email})",
+            'removed_users' => "Ana ({$ana->email})",
+            'default_users' => "Beto ({$beto->email})",
+            // Ana la tenía por defecto y salió: también queda que la perdió.
+            'no_longer_default_users' => "Ana ({$ana->email})",
+        ])
+        // La bodega por defecto anterior de Beto: se la quitó esta asignación.
+        ->and($logs[$other->id]->properties->all())->toBe([
+            'added_users' => null,
+            'removed_users' => null,
+            'default_users' => null,
+            'no_longer_default_users' => "Beto ({$beto->email})",
+        ])
+        ->and((bool) $other->users()->sole()->pivot->is_default)->toBeFalse();
+});
+
+test('removing the default mark of a user that stays assigned is audited', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $ana = User::factory()->create(['name' => 'Ana', 'is_active' => true]);
+    $warehouse = Warehouse::factory()->create();
+    $warehouse->users()->attach($ana->id, ['is_default' => true]);
+
+    $this->actingAs($admin)
+        ->post(route('warehouses.assign-users', $warehouse), [
+            'users' => [['user_id' => $ana->id, 'is_default' => false]],
+        ]);
+
+    expect(Activity::query()->where('event', 'users_assigned')->sole()->properties['no_longer_default_users'])->toBe("Ana ({$ana->email})");
+});
+
+test('saving the same assignments leaves nothing in the audit', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $ana = User::factory()->create(['is_active' => true]);
+    $warehouse = Warehouse::factory()->create();
+    $warehouse->users()->attach($ana->id, ['is_default' => true]);
+
+    $this->actingAs($admin)
+        ->post(route('warehouses.assign-users', $warehouse), [
+            'users' => [['user_id' => $ana->id, 'is_default' => true]],
+        ])
+        ->assertRedirect();
+
+    expect(Activity::query()->where('event', 'users_assigned')->exists())->toBeFalse();
+});
+
+test('saving assignments locks the warehouse and then the users before reading them', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $ana = User::factory()->create(['is_active' => true]);
+    $warehouse = Warehouse::factory()->create();
+    $tables = [];
+    DB::listen(function ($query) use (&$tables): void {
+        if (str_contains(strtolower($query->sql), 'for update') && preg_match('/from "(warehouses|users)"/', $query->sql, $match) === 1) {
+            $tables[] = $match[1];
+        }
+    });
+
+    $this->actingAs($admin)->post(route('warehouses.assign-users', $warehouse), [
+        'users' => [['user_id' => $ana->id, 'is_default' => true]],
+    ])->assertSessionHasNoErrors();
+
+    expect($tables)->toBe(['warehouses', 'users']);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');

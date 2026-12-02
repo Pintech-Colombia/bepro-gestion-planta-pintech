@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Users\AssignUserRoleAction;
 use App\Enums\SystemRole;
 use App\Models\User;
 use Illuminate\Console\Attributes\Description;
@@ -15,6 +16,12 @@ use Spatie\Permission\Models\Role;
 #[Description('Asigna el rol SuperAdmin (soporte técnico) a un usuario existente y activo')]
 class GrantSuperAdminCommand extends Command
 {
+    public function __construct(
+        private readonly AssignUserRoleAction $assignUserRole,
+    ) {
+        parent::__construct();
+    }
+
     public function handle(): int
     {
         $email = mb_strtolower(trim((string) $this->argument('email')));
@@ -63,18 +70,7 @@ class GrantSuperAdminCommand extends Command
             return self::FAILURE;
         }
 
-        // Un rol por usuario (docs/MATRIZ_RBAC.md §0): el rol SuperAdmin reemplaza al anterior.
-        $user->syncRoles([$role]);
-
-        activity('security')
-            ->performedOn($user)
-            ->event('role_changed')
-            ->withProperties([
-                'old_role' => $oldRole,
-                'new_role' => SystemRole::SuperAdmin->value,
-                'source' => 'console',
-            ])
-            ->log('Rol de usuario modificado de '.$oldLabel.' a '.SystemRole::SuperAdmin->label());
+        $this->assignUserRole->execute($user, SystemRole::SuperAdmin->value, source: 'console');
 
         $this->info("{$user->name} ahora es SuperAdmin.");
 

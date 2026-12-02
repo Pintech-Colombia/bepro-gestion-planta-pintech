@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Listeners;
 
+use App\Support\AuditUserAgent;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\Request;
 
@@ -28,7 +29,7 @@ class LogFailedLoginAttempt
             ->withProperties([
                 'email' => $email,
                 'ip' => $this->request->ip(),
-                'user_agent' => $this->request->userAgent(),
+                'user_agent' => AuditUserAgent::from($this->request),
             ])
             ->log("Intento de inicio de sesión fallido: {$email}");
     }

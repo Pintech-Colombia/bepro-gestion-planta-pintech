@@ -250,11 +250,18 @@ final class AuditLogPresenter
                 continue;
             }
 
+            $formatted = $this->formatProperty((string) $field, $value);
+
+            // Un dato vacío (una lista de usuarios sin nadie) no dice nada: no es una fila ni cuenta como dato.
+            if ($formatted === null || $formatted === '') {
+                continue;
+            }
+
             $changes[] = [
                 'field' => (string) $field,
                 'label' => self::propertyLabel((string) $field) ?? (string) $field,
                 'before' => null,
-                'after' => $this->formatProperty((string) $field, $value),
+                'after' => $formatted,
                 'kind' => 'set',
             ];
         }

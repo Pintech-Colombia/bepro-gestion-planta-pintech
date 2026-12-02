@@ -37,10 +37,13 @@ const eventTones: Record<string, Tone> = {
     updated: 'info',
     deleted: 'danger',
     failed_login: 'warning',
+    labels_printed: 'neutral',
+    password_reset: 'warning',
     role_changed: 'info',
     role_created: 'success',
     role_updated: 'info',
     role_deleted: 'danger',
+    users_assigned: 'info',
 };
 
 type Causer = {

@@ -132,6 +132,13 @@ test('admin can create user with is_active = true', function () {
         'phone' => '3001234567',
         'is_active' => true,
     ]);
+
+    $log = Activity::query()->where('event', 'role_changed')->sole();
+
+    expect($log->description)->toBe('Usuario creado con el rol Operador')
+        ->and($log->subject_id)->toBe(User::query()->where('email', 'activo@test.com')->value('id'))
+        ->and($log->causer_id)->toBe($admin->id)
+        ->and($log->properties->all())->toBe(['old_role' => null, 'new_role' => SystemRole::Operator->value, 'source' => null]);
 });
 
 test('admin can create user with is_active = false', function () {
@@ -885,3 +892,42 @@ function holderOfEveryPermission(): User
 {
     return userWithPermissions(Permission::cases());
 }
+
+// El rol y su registro van juntos: si el registro falla, el rol no cambia (antes quedaba cambiado sin rastro).
+test('a role change that cannot be audited is not saved', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $target = userWithRole(SystemRole::Operator, ['is_active' => true]);
+    Activity::creating(fn (Activity $activity) => $activity->event === 'role_changed'
+        ? throw new RuntimeException('auditoría caída')
+        : true);
+
+    $this->actingAs($admin)->put(route('users.update', $target), [
+        'name' => 'Otro nombre',
+        'email' => $target->email,
+        'is_active' => true,
+        'role' => SystemRole::Production->value,
+    ])->assertServerError();
+
+    expect($target->fresh()->getRoleNames()->all())->toBe([SystemRole::Operator->value])
+        ->and($target->fresh()->name)->not->toBe('Otro nombre');
+});
+
+test('changing a role locks the role and then the user', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $target = userWithRole(SystemRole::Operator, ['is_active' => true]);
+    $tables = [];
+    DB::listen(function ($query) use (&$tables): void {
+        if (str_contains(strtolower($query->sql), 'for update') && preg_match('/from "(roles|users)"/', $query->sql, $match) === 1) {
+            $tables[] = $match[1];
+        }
+    });
+
+    $this->actingAs($admin)->put(route('users.update', $target), [
+        'name' => $target->name,
+        'email' => $target->email,
+        'is_active' => true,
+        'role' => SystemRole::Production->value,
+    ])->assertSessionHasNoErrors();
+
+    expect($tables)->toBe(['roles', 'users']);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');

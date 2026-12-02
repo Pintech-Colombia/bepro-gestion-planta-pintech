@@ -23,7 +23,7 @@ Se ha programado una tarea en el Scheduler de Laravel (`routes/console.php`):
 Para que un modelo sea auditado, debe implementar el trait `LogsActivity` y definir el método `getActivitylogOptions`.
 
 ### 3.1 Modelos Auditados Actualmente
-La tabla muestra algunos ejemplos. Todo modelo nuevo se audita o se justifica en `AUDIT_EXEMPT_MODELS` (`tests/Feature/Models/AuditedModelsTest.php`).
+La tabla muestra algunos ejemplos. Todo modelo nuevo se audita o se justifica en `AUDIT_EXEMPT_MODELS` (`tests/Feature/Models/AuditedModelsTest.php`). Dentro de un modelo auditado, toda columna asignable se registra o se justifica en `AUDIT_EXCLUDED_ATTRIBUTES` (mismo archivo): una columna nueva no puede quedar fuera sin avisar.
 
 | Modelo | Eventos Registrados |
 | :--- | :--- |
@@ -42,7 +42,9 @@ En las pruebas lo vigila `tests/Support/PartialReadAuditGuard.php` (registrada e
 ### 3.3 Eventos Especiales
 Además de los cambios en modelos, se registran eventos de seguridad:
 - **Inicios de sesión fallidos**: Capturados mediante listener `LogFailedLoginAttempt`. Registra IP y navegador.
-- **Cambios de Roles**: Registrados explícitamente en el `UserController` cuando se modifica el rol de un usuario.
+- **Roles**: `AssignUserRoleAction` asigna el rol y lo registra en la misma transacción (rol inicial y cambios, desde la pantalla de usuarios o la consola). Todo cambio de rol de un usuario pasa por ella.
+- **Contraseña restablecida**: Listener `LogPasswordReset`. Registra el usuario, la IP y el navegador, nunca la contraseña. El navegador se limpia con `AuditUserAgent`: una cabecera con bytes inválidos no se puede guardar como JSON.
+- **Usuarios de una bodega**: `AssignWarehouseUsersAction` registra los agregados, los retirados y los cambios de bodega por defecto, también en la bodega que deja de serlo.
 
 ## 4. Visualización de Actividad
 
