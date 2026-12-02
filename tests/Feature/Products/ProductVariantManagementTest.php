@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature\Products;
 
 use App\Enums\SystemRole;
+use App\Models\FinishedInventory;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 
 use function Pest\Laravel\actingAs;
 
@@ -82,6 +85,31 @@ test('admin can update a product variant', function () {
     $variant->refresh();
 
     expect($variant->code)->toBe('87654321');
+});
+
+test('the content of a presentation with history does not change, the rest does', function () {
+    [$user, $product, $uom] = setupVariantManagementDependencies();
+    $variant = ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $uom->id, 'presentation_value' => null, 'presentation_label' => '1 gal']);
+    $edit = fn (string $content, string $label) => actingAs($user)->patch(route('products.variants.update', [$product, $variant]), [
+        'code' => $variant->code,
+        'unit_of_measure_id' => $uom->id,
+        'presentation_value' => $content,
+        'presentation_label' => $label,
+    ]);
+    $stock = FinishedInventory::create(['product_id' => $product->id, 'product_variant_id' => $variant->id, 'warehouse_id' => Warehouse::factory()->create()->id, 'quantity' => 0]);
+
+    $edit('5', 'Galón')->assertSessionHasErrors(['presentation_value' => ProductVariant::HISTORY_LOCKS_CONTENT_MESSAGE]);
+    expect($variant->fresh()->presentation_label)->toBe('1 gal');
+    actingAs($user)->get(route('products.show', $product))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('product.variants.0.content_locked', true));
+
+    // Sin valor cuenta 1 galón: escribirlo no cambia el contenido.
+    $edit('1', 'Galón')->assertSessionHasNoErrors();
+    expect($variant->fresh()->presentation_label)->toBe('Galón');
+
+    $stock->delete();
+    $edit('5', 'Cuñete')->assertSessionHasNoErrors();
+    expect((float) $variant->fresh()->presentation_value)->toBe(5.0);
 });
 
 test('admin can delete a product variant', function () {

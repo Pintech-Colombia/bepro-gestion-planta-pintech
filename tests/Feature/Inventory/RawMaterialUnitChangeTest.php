@@ -70,6 +70,22 @@ it('deja guardar una materia prima en uso si no cambia la unidad', function () {
     ($this->update)($this->kg->id)->assertSessionHasNoErrors();
 });
 
+it('no desactiva ni reactiva desde la edición', function (bool $active) {
+    $this->material->update(['is_active' => $active]);
+
+    $this->put(route('raw-materials.update', $this->material), [
+        'code' => $this->material->code,
+        'category_id' => $this->material->category_id,
+        'unit_of_measure_id' => $this->kg->id,
+        'minimum_stock' => 12,
+        'alert_days_before_expiry' => 30,
+        'is_active' => ! $active,
+    ])->assertSessionHasNoErrors();
+
+    expect($this->material->fresh()->is_active)->toBe($active)
+        ->and((float) $this->material->fresh()->minimum_stock)->toBe(12.0);
+})->with(['activa' => true, 'inactiva' => false]);
+
 it('avisa en la pantalla de edición si la unidad está bloqueada', function () {
     $this->get(route('raw-materials.edit', $this->material))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('unitLocked', false));

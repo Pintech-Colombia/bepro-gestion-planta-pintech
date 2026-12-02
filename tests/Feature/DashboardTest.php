@@ -383,9 +383,9 @@ test('expiring quotations are the sent ones whose validity ends within a week', 
 });
 
 /**
- * OP completada con su rendimiento real (kilos) y su %.
+ * OP completada con su rendimiento real (galones, a 4 kg por galón) y su %.
  */
-function dashboardCompletedOrder(string $number, string $date, string $kilograms, ?string $yield = null): ProductionOrder
+function dashboardCompletedOrder(string $number, string $date, string $gallons, ?string $yield = null): ProductionOrder
 {
     $test = test();
 
@@ -399,7 +399,8 @@ function dashboardCompletedOrder(string $number, string $date, string $kilograms
         'status' => ProductionOrderStatus::Completed,
         'planned_date' => $date,
         'completion_date' => $date,
-        'yield_real_quantity' => $kilograms,
+        'yield_real_quantity' => $gallons,
+        'density_kg_per_gallon' => '4',
         'yield_percentage' => $yield,
         'created_by' => User::query()->firstOrFail()->id,
     ]);
@@ -408,9 +409,9 @@ function dashboardCompletedOrder(string $number, string $date, string $kilograms
 test('the month figures compare kilograms, completed orders, yield and overconsumption with the previous month', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
 
-    $withReason = dashboardCompletedOrder('OP-2026-0010', '2026-11-03', '120.5', '98.50');
-    dashboardCompletedOrder('OP-2026-0011', '2026-11-20', '79.5', '101.00');
-    dashboardCompletedOrder('OP-2026-0012', '2026-10-31', '160', '95.00');
+    $withReason = dashboardCompletedOrder('OP-2026-0010', '2026-11-03', '30.125', '98.50');
+    dashboardCompletedOrder('OP-2026-0011', '2026-11-20', '19.875', '101.00');
+    dashboardCompletedOrder('OP-2026-0012', '2026-10-31', '40', '95.00');
     ProductionOrderConsumptionReason::create([
         'production_order_id' => $withReason->id,
         'raw_material_id' => RawMaterial::query()->firstOrFail()->id,
@@ -439,7 +440,7 @@ test('the month figures compare kilograms, completed orders, yield and overconsu
 // El mes es el de planta: el 1 de diciembre a las 3 a. m. UTC todavía es 30 de noviembre en Bogotá.
 test('the month figures use the plant month, not the UTC month', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-01 03:00:00', 'UTC'));
-    dashboardCompletedOrder('OP-2026-0013', '2026-11-30', '50');
+    dashboardCompletedOrder('OP-2026-0013', '2026-11-30', '12.5');
 
     actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
 
@@ -451,9 +452,9 @@ test('the month figures use the plant month, not the UTC month', function () {
 
 test('the production trend groups kilograms by day, week and month', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
-    dashboardCompletedOrder('OP-2026-0020', '2026-11-17', '40');   // martes
-    dashboardCompletedOrder('OP-2026-0021', '2026-11-19', '60');   // jueves, misma semana
-    dashboardCompletedOrder('OP-2026-0022', '2026-09-02', '10');
+    dashboardCompletedOrder('OP-2026-0020', '2026-11-17', '10');   // martes
+    dashboardCompletedOrder('OP-2026-0021', '2026-11-19', '15');   // jueves, misma semana
+    dashboardCompletedOrder('OP-2026-0022', '2026-09-02', '2.5');
 
     actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
 
@@ -527,7 +528,7 @@ test('the cost figures value the raw material stock and need costs.view', functi
 // Restar meses a un 31 desborda (31 de enero − 11 meses = 3 de marzo): la barra de febrero quedaba sin sus OP.
 test('the 12-month trend keeps the oldest month on the 31st', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-31 15:00:00', 'UTC'));
-    dashboardCompletedOrder('OP-2026-0030', '2026-02-10', '75');
+    dashboardCompletedOrder('OP-2026-0030', '2026-02-10', '18.75');
 
     actingAsRole(SystemRole::Operator, ['email_verified_at' => now()]);
 
@@ -546,9 +547,10 @@ test('a chart bar and the month figure round the same total', function () {
 
     $this->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('production_month.kilograms.value', '30.9')
-            ->where('production_trend.days.29.kilograms', '30.9')
-            ->where('production_trend.months.11.kilograms', '30.9'));
+            // 10,29 gal × 4 kg = 41,16 kg cada una: redondear por OP daría 123,6.
+            ->where('production_month.kilograms.value', '123.5')
+            ->where('production_trend.days.29.kilograms', '123.5')
+            ->where('production_trend.months.11.kilograms', '123.5'));
 });
 
 test('orders in review stay in the open list for whoever cannot review them', function () {

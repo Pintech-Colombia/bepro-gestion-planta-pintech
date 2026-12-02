@@ -46,7 +46,6 @@ type RawMaterial = {
     is_controlled_substance: boolean;
     /** Solo llega con permiso de costos. */
     current_price?: string | null;
-    is_active: boolean;
 };
 
 type Props = {
@@ -82,7 +81,6 @@ export default function RawMaterialsEdit({
         tracks_inventory: rawMaterial.tracks_inventory,
         is_controlled_substance: rawMaterial.is_controlled_substance,
         current_price: formatForInput(rawMaterial.current_price),
-        is_active: rawMaterial.is_active,
     });
 
     const [confirming, setConfirming] = useState(false);

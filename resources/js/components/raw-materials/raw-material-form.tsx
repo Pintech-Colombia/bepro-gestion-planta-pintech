@@ -53,7 +53,8 @@ export type RawMaterialFormData = {
     is_controlled_substance: boolean;
     /** Precio de referencia escrito a mano: solo sin control de inventario y con permiso de costos. */
     current_price: string;
-    is_active: boolean;
+    /** Solo al crear: después se desactiva y se reactiva con su propio botón. */
+    is_active?: boolean;
 };
 
 /**
@@ -77,7 +78,7 @@ function groupByFamily(
  * Only string fields of RawMaterialFormData
  */
 type StringFields = {
-    [K in keyof RawMaterialFormData]: RawMaterialFormData[K] extends string
+    [K in keyof RawMaterialFormData]-?: RawMaterialFormData[K] extends string
         ? K
         : never;
 }[keyof RawMaterialFormData];
@@ -438,15 +439,17 @@ export function RawMaterialForm({
                             ))}
                     </div>
 
-                    <FormCheckbox
-                        id="is_active"
-                        label="Materia prima activa y disponible para compras"
-                        error={form.errors.is_active}
-                        checked={form.data.is_active}
-                        onCheckedChange={(checked) =>
-                            form.setData('is_active', checked === true)
-                        }
-                    />
+                    {form.data.is_active !== undefined && (
+                        <FormCheckbox
+                            id="is_active"
+                            label="Materia prima activa y disponible para compras"
+                            error={form.errors.is_active}
+                            checked={form.data.is_active}
+                            onCheckedChange={(checked) =>
+                                form.setData('is_active', checked === true)
+                            }
+                        />
+                    )}
                 </CardContent>
             </Card>
 

@@ -40,6 +40,8 @@ export type ProductVariantItem = {
     package_raw_material_id: number | null;
     label_raw_material_id: number | null;
     is_active: boolean;
+    /** Con historial, el contenido no cambia: el servidor lo niega. */
+    content_locked: boolean;
     unit_of_measure?: { name: string; symbol: string } | null;
 };
 
@@ -305,10 +307,12 @@ export function VariantFormDialog({
                                     form.setData('presentation_value', value)
                                 }
                                 placeholder="Ej: 1, 3, 5 o 0,25"
+                                disabled={variant?.content_locked}
                             />
                             <p className="text-xs text-muted-foreground">
-                                Ejemplos: 1 = Galón, 3 = Bidón 3gal, 5 = Cuñete
-                                5gal, 0,25 = 1/4 galón
+                                {variant?.content_locked
+                                    ? 'No se puede cambiar: la presentación ya tiene historial.'
+                                    : 'Ejemplos: 1 = Galón, 3 = Bidón 3gal, 5 = Cuñete 5gal, 0,25 = 1/4 galón'}
                             </p>
                             <InputError
                                 message={form.errors.presentation_value}

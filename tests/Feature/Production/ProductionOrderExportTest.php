@@ -276,7 +276,10 @@ test('pdf materials convert each raw material to kilograms or print it with its 
     $pdfHtml = view('pdf.production-order', ['order' => $exportPayload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $exportPayload])->render();
     expect($pdfHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg')
-        ->and($excelHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg');
+        ->and($excelHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg')
+        // Los gramos no se redondean: ni la línea ni el total.
+        ->and($pdfHtml)->toContain('>0,04<')->toContain('>500,04<')
+        ->and($excelHtml)->toContain('>0,04<')->toContain('>500,04<');
 });
 
 // El PDF y el Excel son la hoja de planta: sin costos para ningún rol, ni siquiera para quien puede verlos (2026-11-23).
