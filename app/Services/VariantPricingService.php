@@ -65,4 +65,16 @@ class VariantPricingService
 
         $variant->update($variantUpdates);
     }
+
+    /**
+     * Solo el precio, con el costo que la presentación ya tiene: cuando cambia el CIF y su costo no se puede recalcular.
+     */
+    public function refreshPriceFromStoredCost(ProductVariant $variant, ?string $cifPercentage): void
+    {
+        if ($variant->current_cost === null || $cifPercentage === null) {
+            return;
+        }
+
+        $variant->update(['current_price' => $this->productionCostCalculator->applyCifToCost((string) $variant->current_cost, $cifPercentage)]);
+    }
 }

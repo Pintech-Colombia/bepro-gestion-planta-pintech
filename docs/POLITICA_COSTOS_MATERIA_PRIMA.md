@@ -85,8 +85,9 @@ El plan de la OP no usa esta cuenta: calcula con el factor de 6 decimales que gu
 
 **Sin precio no es 0.** Una materia prima sin precio (`current_price` vacío: controla inventario y aún no tiene compras) no
 se costea en 0. Si está en la fórmula de referencia, el producto conserva su costo y la ficha de la fórmula dice cuál falta;
-si es el envase o la etiqueta de una presentación, esa presentación conserva el suyo y lo dice la ficha del producto. La
-primera compra dispara el recálculo. Un 0 escrito a propósito (agua) sí es un precio.
+si es el envase o la etiqueta de una presentación, esa presentación conserva el suyo y lo dice la ficha del producto (un
+CIF nuevo sí mueve su precio). Si se edita su contenido, su envase o su etiqueta, el costo anterior ya no es el suyo: queda
+sin costo ni precio, y no se puede cotizar, hasta que se pueda calcular (`repriceEditedVariant`). La primera compra dispara el recálculo. Un 0 escrito a propósito (agua) sí es un precio.
 
 **Producto como ingrediente (PT consumible).** Una línea de producto vale sus kilos × su **costo teórico por kilo**
 (`ProductLineTheoreticalCost`): sale de la fórmula de referencia del producto fuente a precios de hoy, **con su CIF y sin

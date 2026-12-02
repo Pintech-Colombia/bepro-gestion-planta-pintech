@@ -391,6 +391,20 @@ class ProductionCostRecalculationService
     }
 
     /**
+     * Después de editar una presentación. Si cambió algo de lo que sale su costo y su envase o etiqueta no tiene precio,
+     * el costo que tenía es de otra presentación: queda sin costo ni precio, como una nueva, hasta que se pueda calcular.
+     */
+    public function repriceEditedVariant(Product $product, ProductVariant $variant): void
+    {
+        if ($variant->wasChanged(['presentation_value', 'package_raw_material_id', 'label_raw_material_id'])
+            && $variant->load(['packageRawMaterial', 'labelRawMaterial'])->unpricedMaterialCodes() !== []) {
+            $variant->update(['current_cost' => null, 'current_price' => null]);
+        }
+
+        $this->repriceVariantsOfProduct($product);
+    }
+
+    /**
      * Las presentaciones del producto con su producto ya puesto, para que la auditoría no lo consulte por cada una.
      *
      * @return Collection<int, ProductVariant>
@@ -405,9 +419,9 @@ class ProductionCostRecalculationService
 
     /**
      * Costo y precio de cada presentación: granel × presentación + envase + etiqueta, a su precio de referencia actual.
+     * Si el envase o la etiqueta no tiene precio, conserva su costo: no se suma en 0.
      *
      * @param  Collection<int, ProductVariant>  $variants
-     *                                                     Si el envase o la etiqueta no tiene precio, la presentación se deja como estaba: no se suma en 0.
      * @param  Collection<int, string|null>|null  $unitPrices  Precios ya cargados (`packagingUnitPrices`); si faltan, se consultan.
      */
     private function repriceVariants(
@@ -430,6 +444,11 @@ class ProductionCostRecalculationService
             $labelUnitCost = $unitPrice($variant->label_raw_material_id !== null ? (int) $variant->label_raw_material_id : null);
 
             if ($packageUnitCost === null || $labelUnitCost === null) {
+                // El costo se conserva, pero un CIF o un umbral nuevo sí mueve el precio, como en el producto.
+                if ($forcePriceRefresh && $autoUpdatePrice) {
+                    $this->variantPricingService->refreshPriceFromStoredCost($variant, $cifPercentage);
+                }
+
                 continue;
             }
 

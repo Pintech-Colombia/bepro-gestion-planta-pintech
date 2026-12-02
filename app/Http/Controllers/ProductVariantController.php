@@ -61,7 +61,7 @@ class ProductVariantController extends Controller
             }
 
             $variant->update($validated);
-            $this->productionCostRecalculationService->repriceVariantsOfProduct($product);
+            $this->productionCostRecalculationService->repriceEditedVariant($product, $variant);
 
             return null;
         });

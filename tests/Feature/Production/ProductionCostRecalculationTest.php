@@ -344,6 +344,36 @@ test('a presentation whose packaging has no price keeps its cost', function () {
         ->and($variant->fresh()->unpricedMaterialCodes())->toBe([$this->packagingMaterial->code]);
 });
 
+test('a presentation with unpriced packaging loses its cost when edited and follows a new CIF when not', function () {
+    $this->product->update(['current_cost' => '30']);
+    $this->packagingMaterial->update(['current_price' => null]);
+    $variant = ProductVariant::create([
+        'product_id' => $this->product->id,
+        'code' => 'P-RECALC-EDIT',
+        'presentation_label' => 'Galón',
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 1,
+        'package_raw_material_id' => $this->packagingMaterial->id,
+        'current_cost' => '40',
+        'current_price' => '50',
+    ]);
+    $service = app(ProductionCostRecalculationService::class);
+
+    $this->product->update(['cif_percentage' => 50]);
+    $service->repriceProductWithoutFormula($this->product);
+    expect($variant->fresh()->current_cost)->toBe('40.0000')
+        ->and($variant->fresh()->current_price)->toBe('60.0000');
+
+    $variant->refresh()->update(['presentation_label' => 'Galón corregido']);
+    $service->repriceEditedVariant($this->product, $variant);
+    expect($variant->fresh()->current_cost)->toBe('40.0000');
+
+    $variant->update(['presentation_value' => 5]);
+    $service->repriceEditedVariant($this->product, $variant);
+    expect($variant->fresh()->current_cost)->toBeNull()
+        ->and($variant->fresh()->current_price)->toBeNull();
+});
+
 test('several cost rises below the threshold move the price once they add up to it', function () {
     $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true]);
     FormulaDetail::create(['formula_id' => $formula->id, 'raw_material_id' => $this->rawMaterialOne->id, 'quantity' => 1, 'unit_of_measure_id' => $this->unit->id, 'step_order' => 1]);
