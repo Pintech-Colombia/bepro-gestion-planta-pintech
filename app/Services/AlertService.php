@@ -12,6 +12,7 @@ use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\User;
+use App\Support\NumberFormat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -120,8 +121,8 @@ class AlertService
         $message = sprintf(
             '%s: stock bajo (%s / mínimo %s)',
             $rawMaterial->code,
-            $this->formatQuantity($availableStock),
-            $this->formatQuantity($minimumStock),
+            NumberFormat::quantity($availableStock),
+            NumberFormat::quantity($minimumStock),
         );
 
         $this->createOrRefresh(
@@ -179,7 +180,7 @@ class AlertService
                 '%s lote %s vencido desde %s',
                 $rawMaterial->code,
                 $lotLabel,
-                $expiryDate->format('Y-m-d'),
+                $expiryDate->format('d/m/Y'),
             );
             $severity = AlertSeverity::Alta;
         } else {
@@ -187,7 +188,7 @@ class AlertService
                 '%s lote %s vence el %s',
                 $rawMaterial->code,
                 $lotLabel,
-                $expiryDate->format('Y-m-d'),
+                $expiryDate->format('d/m/Y'),
             );
             $severity = AlertSeverity::Media;
         }
@@ -249,12 +250,12 @@ class AlertService
         $sign = $this->calculator->cmp($signedVariation, '0') >= 0 ? '+' : '';
 
         $message = sprintf(
-            '%s: %s%s%% ($%s → $%s)',
+            '%s: %s%s (%s → %s)',
             $rawMaterial->code,
             $sign,
-            $this->formatQuantity($variationPercentage),
-            $this->formatPrice($previousPrice),
-            $this->formatPrice($newPrice),
+            NumberFormat::percent($signedVariation),
+            NumberFormat::unitCost($previousPrice),
+            NumberFormat::unitCost($newPrice),
         );
 
         $severity = $this->calculator->cmp($variationPercentage, $this->calculator->mul($threshold, '2', 4)) >= 0
@@ -438,13 +439,13 @@ class AlertService
             '%s: %s de %s %s · %s',
             $rawMaterial->code,
             mb_strtolower($movement->type->label()),
-            $this->formatQuantity($quantity),
+            NumberFormat::quantity($quantity),
             $unit,
             $document,
         );
 
         if ($rawMaterial->tracks_inventory) {
-            $message .= sprintf(' · quedan %s %s', $this->formatQuantity((string) ($rawMaterial->available_stock ?? '0')), $unit);
+            $message .= sprintf(' · quedan %s %s', NumberFormat::quantity($rawMaterial->available_stock ?? '0'), $unit);
         }
 
         $alert = Alert::query()
@@ -605,16 +606,5 @@ class AlertService
         $ratio = $this->calculator->div($diff, $previousPrice, 10);
 
         return $this->calculator->mul($ratio, '100', 4);
-    }
-
-    /** Quita los ceros decimales de sobra: «200.5000» → «200.5». Un entero («200», como suma SQLite) queda igual. */
-    private function formatQuantity(string $value): string
-    {
-        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
-    }
-
-    private function formatPrice(string $value): string
-    {
-        return number_format((float) $value, 2, '.', ',');
     }
 }
