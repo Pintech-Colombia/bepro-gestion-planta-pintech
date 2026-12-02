@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Products;
 
+use App\Actions\Products\UpdateProductVariantAction;
 use App\Enums\SystemRole;
 use App\Models\FinishedInventory;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
+use App\Models\RawMaterial;
+use App\Models\RawMaterialCategory;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -89,23 +92,27 @@ test('admin can update a product variant', function () {
 
 test('the content of a presentation with history does not change, the rest does', function () {
     [$user, $product, $uom] = setupVariantManagementDependencies();
-    $variant = ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $uom->id, 'presentation_value' => null, 'presentation_label' => '1 gal']);
+    $variant = ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $uom->id, 'presentation_value' => null, 'presentation_label' => '1 gal', 'current_cost' => '40', 'package_raw_material_id' => RawMaterial::factory()->create(['current_price' => null, 'category_id' => RawMaterialCategory::factory()->container()])->id]);
     $edit = fn (string $content, string $label) => actingAs($user)->patch(route('products.variants.update', [$product, $variant]), [
         'code' => $variant->code,
         'unit_of_measure_id' => $uom->id,
         'presentation_value' => $content,
         'presentation_label' => $label,
+        'package_raw_material_id' => $variant->package_raw_material_id,
     ]);
     $stock = FinishedInventory::create(['product_id' => $product->id, 'product_variant_id' => $variant->id, 'warehouse_id' => Warehouse::factory()->create()->id, 'quantity' => 0]);
 
-    $edit('5', 'Galón')->assertSessionHasErrors(['presentation_value' => ProductVariant::HISTORY_LOCKS_CONTENT_MESSAGE]);
+    $edit('5', 'Galón')->assertSessionHasErrors(['presentation_value' => UpdateProductVariantAction::HISTORY_LOCKS_CONTENT_MESSAGE]);
     expect($variant->fresh()->presentation_label)->toBe('1 gal');
     actingAs($user)->get(route('products.show', $product))
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('product.variants.0.content_locked', true));
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('product.variants.0.content_locked', false));
 
-    // Sin valor cuenta 1 galón: escribirlo no cambia el contenido.
+    // Sin valor cuenta 1 galón: escribirlo no cambia el contenido, ni borra el costo aunque el envase no tenga precio.
     $edit('1', 'Galón')->assertSessionHasNoErrors();
-    expect($variant->fresh()->presentation_label)->toBe('Galón');
+    expect($variant->fresh()->presentation_label)->toBe('Galón')
+        ->and($variant->fresh()->current_cost)->toBe('40.0000');
+    actingAs($user)->get(route('products.show', $product))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('product.variants.0.content_locked', true));
 
     $stock->delete();
     $edit('5', 'Cuñete')->assertSessionHasNoErrors();

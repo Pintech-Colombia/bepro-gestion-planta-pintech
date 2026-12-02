@@ -41,6 +41,9 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property-read Collection|FinishedInventory[] $finishedInventories
  * @property-read Collection|FinishedInventoryMovement[] $finishedInventoryMovements
  * @property-read Collection|FinishedProductBatch[] $finishedProductBatches
+ * @property-read Collection|ProductionOrderPackagingPlan[] $packagingPlans
+ * @property-read Collection|QuotationItem[] $quotationItems
+ * @property-read Collection|SalesOrderItem[] $salesOrderItems
  */
 #[Fillable([
     'product_id',
@@ -67,8 +70,6 @@ class ProductVariant extends Model
      * 1.000 L (264 gal) y una caneca de 55 gal.
      */
     public const MAX_PRESENTATION_VALUE = '1000';
-
-    public const HISTORY_LOCKS_CONTENT_MESSAGE = 'No se puede cambiar el contenido: la presentación ya tiene historial (lotes, inventario, órdenes, cotizaciones o pedidos). Crea otra presentación.';
 
     /**
      * Relaciones que fijan su contenido: los kilos de sus lotes, las cuentas de sus OP y lo que se cotizó o se pidió salen de
@@ -194,6 +195,16 @@ class ProductVariant extends Model
         return $this->hasMany(SalesOrderItem::class, 'product_variant_id');
     }
 
+    public function packageRawMaterial(): BelongsTo
+    {
+        return $this->belongsTo(RawMaterial::class, 'package_raw_material_id');
+    }
+
+    public function labelRawMaterial(): BelongsTo
+    {
+        return $this->belongsTo(RawMaterial::class, 'label_raw_material_id');
+    }
+
     /**
      * Si ya se fabricó, se guardó, se planeó o se ofreció. Con `withExists(self::HISTORY_RELATIONS)` no consulta por cada una.
      */
@@ -207,13 +218,36 @@ class ProductVariant extends Model
     }
 
     /**
-     * Si ese contenido cambia el actual y la presentación ya tiene historial. Sin valor cuenta 1 galón (la regla de
-     * `VariantPricingService`): vacío y 1 son el mismo contenido.
+     * Si la pantalla no deja tocar el contenido. Vacío sí: escribir el 1 galón que ya cuenta no lo cambia.
+     */
+    public function contentLocked(): bool
+    {
+        return $this->presentation_value !== null && $this->hasHistory();
+    }
+
+    /**
+     * Si ese contenido cambia el actual y la presentación ya tiene historial.
      */
     public function contentChangeBlocked(string|int|float|null $presentationValue): bool
     {
-        return app(DecimalCalculator::class)->cmp($presentationValue ?? '1', (string) ($this->presentation_value ?? '1')) !== 0
-            && $this->hasHistory();
+        return $this->contentDiffers($presentationValue, $this->presentation_value) && $this->hasHistory();
+    }
+
+    /**
+     * Si el último guardado cambió el contenido.
+     */
+    public function contentChanged(): bool
+    {
+        return $this->wasChanged('presentation_value')
+            && $this->contentDiffers($this->getPrevious()['presentation_value'] ?? null, $this->presentation_value);
+    }
+
+    /**
+     * Sin valor cuenta 1 galón (la regla de `VariantPricingService`): vacío y 1 son el mismo contenido.
+     */
+    private function contentDiffers(string|int|float|null $a, string|int|float|null $b): bool
+    {
+        return app(DecimalCalculator::class)->cmp($a ?? '1', $b ?? '1') !== 0;
     }
 
     /**
@@ -229,15 +263,5 @@ class ProductVariant extends Model
             ->unique()
             ->values()
             ->all();
-    }
-
-    public function packageRawMaterial(): BelongsTo
-    {
-        return $this->belongsTo(RawMaterial::class, 'package_raw_material_id');
-    }
-
-    public function labelRawMaterial(): BelongsTo
-    {
-        return $this->belongsTo(RawMaterial::class, 'label_raw_material_id');
     }
 }

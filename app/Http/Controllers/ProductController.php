@@ -344,7 +344,7 @@ class ProductController extends Controller
                 'package_raw_material_id' => $variant->package_raw_material_id,
                 'label_raw_material_id' => $variant->label_raw_material_id,
                 'is_active' => $variant->is_active,
-                'content_locked' => $variant->hasHistory(),
+                'content_locked' => $variant->contentLocked(),
                 'unit_of_measure' => $variant->unitOfMeasure
                     ? ['name' => $variant->unitOfMeasure->name, 'symbol' => $variant->unitOfMeasure->symbol]
                     : null,

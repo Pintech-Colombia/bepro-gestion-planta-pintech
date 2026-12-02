@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Products;
 
-use App\Models\ProductVariant;
+use App\Actions\Products\UpdateProductVariantAction;
 use Illuminate\Validation\Validator;
 
 /**
@@ -19,7 +19,7 @@ class UpdateProductVariantRequest extends StoreProductVariantRequest
     public function after(): array
     {
         return [
-            // Aviso temprano: el controlador lo vuelve a revisar con la fila bloqueada.
+            // Aviso temprano: UpdateProductVariantAction lo vuelve a revisar con la fila bloqueada.
             function (Validator $validator): void {
                 $variant = $this->currentVariant();
 
@@ -27,7 +27,7 @@ class UpdateProductVariantRequest extends StoreProductVariantRequest
                     && $this->has('presentation_value')
                     && ! $validator->errors()->has('presentation_value')
                     && $variant->contentChangeBlocked($this->input('presentation_value'))) {
-                    $validator->errors()->add('presentation_value', __(ProductVariant::HISTORY_LOCKS_CONTENT_MESSAGE));
+                    $validator->errors()->add('presentation_value', __(UpdateProductVariantAction::HISTORY_LOCKS_CONTENT_MESSAGE));
                 }
             },
         ];
