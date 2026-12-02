@@ -160,6 +160,21 @@ class ProductVariant extends Model
         return $this->hasMany(FinishedProductBatch::class, 'product_variant_id');
     }
 
+    /**
+     * Códigos de su envase y su etiqueta sin precio: con alguno, su costo no se recalcula.
+     *
+     * @return list<string>
+     */
+    public function unpricedMaterialCodes(): array
+    {
+        return collect([$this->packageRawMaterial, $this->labelRawMaterial])
+            ->filter(fn (?RawMaterial $material): bool => $material !== null && $material->current_price === null)
+            ->map(fn (RawMaterial $material): string => (string) $material->code)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function packageRawMaterial(): BelongsTo
     {
         return $this->belongsTo(RawMaterial::class, 'package_raw_material_id');

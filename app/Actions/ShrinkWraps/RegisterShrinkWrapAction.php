@@ -120,7 +120,7 @@ class RegisterShrinkWrapAction
 
             $rawMaterialIds = $type->items->pluck('raw_material_id')->unique()->values();
 
-            $rawMaterialIds->each(fn (int $id) => RecalculateRawMaterialReferencePrice::dispatch($id)->afterCommit());
+            $rawMaterialIds->each(fn (int $id) => RecalculateRawMaterialReferencePrice::dispatchAfterCommit($id));
             $rawMaterialIds->each(fn (int $id) => $this->alertService->evaluateLowStock($id));
 
             return $shrinkWrap;

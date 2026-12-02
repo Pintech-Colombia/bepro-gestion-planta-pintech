@@ -20,6 +20,7 @@ use App\Models\FormulaDetail;
 use App\Models\Product;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
+use App\Services\FormulaService;
 use App\Services\Pricing\ProductLineTheoreticalCost;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,7 @@ class FormulaController extends Controller
         private readonly ChangeFormulaActiveAction $changeActive,
         private readonly UpdateFormulaAction $updateFormula,
         private readonly ProductLineTheoreticalCost $productLineCost,
+        private readonly FormulaService $formulaService,
     ) {}
 
     public function index(IndexFormulaRequest $request): Response
@@ -93,7 +95,7 @@ class FormulaController extends Controller
         $formula->load([
             'product:id,name,unit_of_measure_id',
             'product.unitOfMeasure:id,name,symbol',
-            'details.rawMaterial:id,code',
+            'details.rawMaterial:id,code,current_price',
             'details.unitOfMeasure:id,name,symbol',
             'details.product',
             'details.costingVariant:id,presentation_label',
@@ -122,6 +124,8 @@ class FormulaController extends Controller
             ],
             // Costo teórico por kilo de cada línea de producto (P13), con su desglose o el motivo: solo con costs.view.
             'productLineCosts' => $canViewCosts ? $this->productLineCosts($formula) : [],
+            // Las materias primas sin precio: con alguna, el costo no se recalcula.
+            'unpricedMaterials' => $canViewCosts ? $this->formulaService->unpricedMaterialCodes($formula->details) : [],
             'returnTo' => $this->resolveReturnTo($request),
             'can' => [
                 'update' => Gate::allows('update', $formula),

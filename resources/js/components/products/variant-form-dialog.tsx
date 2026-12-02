@@ -35,6 +35,8 @@ export type ProductVariantItem = {
     presentation_label: string;
     current_cost?: string | number | null;
     current_price?: string | null;
+    /** Códigos de su envase y etiqueta sin precio; solo llega con `costs.view`. */
+    unpriced_materials?: string[];
     package_raw_material_id: number | null;
     label_raw_material_id: number | null;
     is_active: boolean;

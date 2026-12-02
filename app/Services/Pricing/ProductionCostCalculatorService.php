@@ -24,6 +24,26 @@ class ProductionCostCalculatorService
     }
 
     /**
+     * El precio con CIF que corresponde a `$newCost`, o `null` si el vigente se conserva. Se compara el precio que
+     * resultaría con el vigente, y no el costo con el último guardado: el costo se guarda siempre y el precio no, así que
+     * muchas subidas menores al umbral se acumulaban sin mover nunca el precio. Es la única regla, para el producto y sus
+     * presentaciones.
+     */
+    public function refreshedPrice(?string $currentPrice, string $newCost, string $cifPercentage, string $threshold, bool $force = false): ?string
+    {
+        $newPrice = $this->applyCifToCost($newCost, $cifPercentage);
+
+        if ($force || $currentPrice === null || ! $this->calculator->isPositive($currentPrice)) {
+            return $newPrice;
+        }
+
+        $difference = $this->calculator->abs($this->calculator->sub($newPrice, $currentPrice, 10), 10);
+        $variation = $this->calculator->mul($this->calculator->div($difference, $currentPrice, 10), '100', 10);
+
+        return $this->calculator->cmp($variation, $threshold, 4) >= 0 ? $newPrice : null;
+    }
+
+    /**
      * Costo de traslado: el costo con el CIF del producto. Sin CIF (nulo o 0) es el mismo costo. Es la regla del saldo
      * (costo por galón) y del lote de PT (costo por unidad) al completar la OP, y la de su vista previa.
      */

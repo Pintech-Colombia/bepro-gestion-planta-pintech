@@ -50,11 +50,18 @@ class ProductionCostRecalculationService
             $referenceFormula = Formula::query()
                 ->where('product_id', $productId)
                 ->priceReference()
-                ->with(['details.unitOfMeasure', 'details.rawMaterial:id,unit_of_measure_id,current_price', 'details.rawMaterial.unitOfMeasure', 'details.product', 'details.costingVariant'])
+                ->with(['details.unitOfMeasure', 'details.rawMaterial:id,code,unit_of_measure_id,current_price', 'details.rawMaterial.unitOfMeasure', 'details.product', 'details.costingVariant'])
                 ->first();
 
             if ($referenceFormula === null) {
                 return null;
+            }
+
+            $unpricedCodes = $this->formulaService->unpricedMaterialCodes($referenceFormula->details);
+
+            // Igual que un producto sin costo: no se costea, y el producto conserva lo que tenía hasta la primera compra.
+            if ($unpricedCodes !== []) {
+                throw new DomainException(__('Sin precio: :codes.', ['codes' => implode(', ', $unpricedCodes)]));
             }
 
             // Un producto como ingrediente (PT consumible) vale su costo teórico por kilo (P13): de su propia fórmula, con su
@@ -72,7 +79,7 @@ class ProductionCostRecalculationService
                 // La línea va en su propia unidad (g, kg, gal…) y el precio es por la unidad de la materia prima: se
                 // convierte igual que al crear la OP (FOR-06).
                 $quantityInMaterialUnit = $this->formulaService->convertQuantity((string) $detail->quantity, $detail->unitOfMeasure, $detail->rawMaterial->unitOfMeasure);
-                $price = (string) ($detail->rawMaterial->current_price ?? 0);
+                $price = (string) $detail->rawMaterial->current_price;
                 $itemCost = $this->calculator->round($this->calculator->mul($quantityInMaterialUnit, $price, 10), 4);
                 $calculatedCost = $this->calculator->add($calculatedCost, $itemCost, 4);
             }
@@ -110,17 +117,18 @@ class ProductionCostRecalculationService
 
             $productUpdates = ['current_cost' => $calculatedCost];
 
-            $shouldUpdatePrice = $forcePriceRefresh
-                || $product->current_price === null
-                || $this->calculator->cmp((string) $product->current_price, '0', 4) <= 0
-                || ($variationPercentage !== null && $this->calculator->cmp(
-                    $this->calculator->abs($variationPercentage, 4),
-                    $priceThreshold,
-                    4
-                ) >= 0);
+            $refreshedPrice = $productCifPercentage !== null
+                ? $this->productionCostCalculator->refreshedPrice(
+                    currentPrice: $product->current_price !== null ? (string) $product->current_price : null,
+                    newCost: $calculatedCost,
+                    cifPercentage: $productCifPercentage,
+                    threshold: $priceThreshold,
+                    force: $forcePriceRefresh,
+                )
+                : null;
 
-            if ($shouldUpdatePrice && $product->cif_percentage !== null) {
-                $productUpdates['current_price'] = $this->productionCostCalculator->applyCifToCost($calculatedCost, (string) $product->cif_percentage);
+            if ($refreshedPrice !== null) {
+                $productUpdates['current_price'] = $refreshedPrice;
             }
 
             $product->update($productUpdates);
@@ -150,8 +158,8 @@ class ProductionCostRecalculationService
 
     /**
      * Como recalculateForProduct(), pero un producto que no se puede costear no tumba a quien llama: queda en el log
-     * (`Log::warning`) y devuelve null. Hoy solo pasa con una línea cuya unidad no se convierte a la de su materia prima,
-     * que la aplicación ya no deja guardar: datos cargados sin validar (P-5, CL-07). Para los recorridos, donde un dato malo
+     * (`Log::warning`) y devuelve null. Pasa con una materia prima sin precio, con un producto ingrediente sin costo y con una
+     * línea cuya unidad no se convierte, que la aplicación ya no deja guardar: datos cargados sin validar (P-5, CL-07). Para los recorridos, donde un dato malo
      * no debe frenar a los demás productos, y para después de guardar, cuando el cambio ya quedó hecho.
      *
      * @param  array<string, int>  $context  Lo que disparó el recálculo (materia prima, unidad, fórmula), para el log.
@@ -383,6 +391,20 @@ class ProductionCostRecalculationService
     }
 
     /**
+     * Después de editar una presentación. Si cambió algo de lo que sale su costo y su envase o etiqueta no tiene precio,
+     * el costo que tenía es de otra presentación: queda sin costo ni precio, como una nueva, hasta que se pueda calcular.
+     */
+    public function repriceEditedVariant(Product $product, ProductVariant $variant): void
+    {
+        if ($variant->wasChanged(['presentation_value', 'package_raw_material_id', 'label_raw_material_id'])
+            && $variant->load(['packageRawMaterial', 'labelRawMaterial'])->unpricedMaterialCodes() !== []) {
+            $variant->update(['current_cost' => null, 'current_price' => null]);
+        }
+
+        $this->repriceVariantsOfProduct($product);
+    }
+
+    /**
      * Las presentaciones del producto con su producto ya puesto, para que la auditoría no lo consulte por cada una.
      *
      * @return Collection<int, ProductVariant>
@@ -397,9 +419,10 @@ class ProductionCostRecalculationService
 
     /**
      * Costo y precio de cada presentación: granel × presentación + envase + etiqueta, a su precio de referencia actual.
+     * Si el envase o la etiqueta no tiene precio, conserva su costo: no se suma en 0.
      *
      * @param  Collection<int, ProductVariant>  $variants
-     * @param  Collection<int, string>|null  $unitPrices  Precios ya cargados (`packagingUnitPrices`); si faltan, se consultan.
+     * @param  Collection<int, string|null>|null  $unitPrices  Precios ya cargados (`packagingUnitPrices`); si faltan, se consultan.
      */
     private function repriceVariants(
         Collection $variants,
@@ -411,20 +434,31 @@ class ProductionCostRecalculationService
     ): void {
         $unitPrices ??= $this->packagingUnitPrices($variants);
 
-        $unitPrice = fn (?int $materialId): string => $materialId !== null
-            ? (string) ($unitPrices->get($materialId) ?? '0')
-            : '0';
+        // `null`: tiene envase o etiqueta, pero sin precio. Sin envase o sin etiqueta no hay nada que sumar.
+        $unitPrice = fn (?int $materialId): ?string => $materialId !== null ? $unitPrices->get($materialId) : '0';
 
         $autoUpdatePrice = (bool) config('production.auto_update_variant_price', true);
 
         foreach ($variants as $variant) {
+            $packageUnitCost = $unitPrice($variant->package_raw_material_id !== null ? (int) $variant->package_raw_material_id : null);
+            $labelUnitCost = $unitPrice($variant->label_raw_material_id !== null ? (int) $variant->label_raw_material_id : null);
+
+            if ($packageUnitCost === null || $labelUnitCost === null) {
+                // El costo se conserva, pero un CIF o un umbral nuevo sí mueve el precio, como en el producto.
+                if ($forcePriceRefresh && $autoUpdatePrice) {
+                    $this->variantPricingService->refreshPriceFromStoredCost($variant, $cifPercentage);
+                }
+
+                continue;
+            }
+
             $this->variantPricingService->updateVariantCostAndPrice(
                 variant: $variant,
                 bulkCost: $bulkCost,
                 cifPercentage: $cifPercentage,
                 priceThreshold: $priceThreshold,
-                packageUnitCost: $unitPrice($variant->package_raw_material_id !== null ? (int) $variant->package_raw_material_id : null),
-                labelUnitCost: $unitPrice($variant->label_raw_material_id !== null ? (int) $variant->label_raw_material_id : null),
+                packageUnitCost: $packageUnitCost,
+                labelUnitCost: $labelUnitCost,
                 autoUpdatePrice: $autoUpdatePrice,
                 forceRefresh: $forcePriceRefresh,
             );
@@ -435,7 +469,7 @@ class ProductionCostRecalculationService
      * Precio de referencia actual del envase y la etiqueta de cada presentación, por id de materia prima.
      *
      * @param  Collection<int, ProductVariant>  $variants
-     * @return Collection<int, string>
+     * @return Collection<int, string|null>
      */
     private function packagingUnitPrices(Collection $variants): Collection
     {
@@ -450,6 +484,6 @@ class ProductionCostRecalculationService
         return RawMaterial::query()
             ->whereIn('id', $materialIds)
             ->pluck('current_price', 'id')
-            ->map(fn ($price): string => (string) ($price ?? '0'));
+            ->map(fn ($price): ?string => $price !== null ? (string) $price : null);
     }
 }

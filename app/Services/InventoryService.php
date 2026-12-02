@@ -107,7 +107,7 @@ class InventoryService
 
     private function dispatchReferencePriceAndDependentCosts(int $rawMaterialId): void
     {
-        RecalculateRawMaterialReferencePrice::dispatch($rawMaterialId)->afterCommit();
+        RecalculateRawMaterialReferencePrice::dispatchAfterCommit($rawMaterialId);
     }
 
     private function applyMovement(

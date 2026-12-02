@@ -352,7 +352,7 @@ class CompleteProductionOrderAction
             $uniqueConsumedRawMaterialIds = collect($consumedRawMaterialIds)->unique()->values();
 
             $uniqueConsumedRawMaterialIds
-                ->each(fn (int $id) => RecalculateRawMaterialReferencePrice::dispatch($id)->afterCommit());
+                ->each(fn (int $id) => RecalculateRawMaterialReferencePrice::dispatchAfterCommit($id));
 
             $uniqueConsumedRawMaterialIds
                 ->each(fn (int $id) => $this->alertService->evaluateLowStock($id));

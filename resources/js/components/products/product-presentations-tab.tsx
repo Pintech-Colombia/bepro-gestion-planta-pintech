@@ -14,6 +14,7 @@ import type {
     VariantPackageOption,
     VariantUnitOption,
 } from '@/components/products/variant-form-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Tooltip,
@@ -97,6 +98,11 @@ export function ProductPresentationsTab({
         );
     };
 
+    const unpriced = variants.filter(
+        (variant) =>
+            variant.is_active && (variant.unpriced_materials ?? []).length > 0,
+    );
+
     return (
         <section className="space-y-4">
             <div className="flex items-start justify-between gap-4">
@@ -110,6 +116,22 @@ export function ProductPresentationsTab({
                     </Button>
                 )}
             </div>
+
+            {unpriced.length > 0 && (
+                <Alert variant="warning">
+                    <AlertDescription>
+                        El costo de estas presentaciones no se recalcula hasta
+                        que su envase o etiqueta tenga precio:{' '}
+                        {unpriced
+                            .map(
+                                (variant) =>
+                                    `${variant.presentation_label} (${(variant.unpriced_materials ?? []).join(', ')})`,
+                            )
+                            .join('; ')}
+                        .
+                    </AlertDescription>
+                </Alert>
+            )}
 
             {canManageVariants && (
                 <VariantFormDialog

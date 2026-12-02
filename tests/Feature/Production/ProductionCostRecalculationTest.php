@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\NumberType;
 use App\Models\Formula;
+use App\Models\FormulaDetail;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionCost;
@@ -16,6 +17,7 @@ use App\Services\ProductionCostRecalculationService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Inertia\Testing\AssertableInertia;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -299,6 +301,101 @@ test('it keeps current price when cost variation is below threshold', function (
     $variant->refresh();
     expect((float) $variant->current_cost)->toBe(35.2);
     expect((float) $variant->current_price)->toBe(43.75);
+});
+
+test('a formula with an unpriced raw material keeps the product cost until it has a price', function () {
+    $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true]);
+    foreach ([$this->rawMaterialOne, $this->rawMaterialTwo] as $step => $material) {
+        FormulaDetail::create(['formula_id' => $formula->id, 'raw_material_id' => $material->id, 'quantity' => 1, 'unit_of_measure_id' => $this->unit->id, 'step_order' => $step + 1]);
+    }
+    $this->product->update(['current_cost' => '50', 'current_price' => '62.5']);
+    $this->rawMaterialTwo->update(['current_price' => null]);
+    $service = app(ProductionCostRecalculationService::class);
+
+    expect($service->recalculateForProductOrLog((int) $this->product->id))->toBeNull()
+        ->and($this->product->fresh()->current_cost)->toBe('50.0000');
+    $this->get(route('formulas.show', $formula))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('unpricedMaterials', ['RM-REC-02']));
+
+    // Un 0 escrito a propósito sí es un precio.
+    $this->rawMaterialTwo->update(['current_price' => 0]);
+    $service->recalculateForProduct((int) $this->product->id);
+
+    expect($this->product->fresh()->current_cost)->toBe('10.0000');
+});
+
+test('a presentation whose packaging has no price keeps its cost', function () {
+    $this->product->update(['current_cost' => '30']);
+    $this->packagingMaterial->update(['current_price' => null]);
+    $variant = ProductVariant::create([
+        'product_id' => $this->product->id,
+        'code' => 'P-RECALC-SIN-PRECIO',
+        'presentation_label' => 'Galón',
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 1,
+        'package_raw_material_id' => $this->packagingMaterial->id,
+        'current_cost' => '35',
+        'current_price' => '40',
+    ]);
+
+    app(ProductionCostRecalculationService::class)->repriceVariantsOfProduct($this->product);
+
+    expect($variant->fresh()->current_cost)->toBe('35.0000')
+        ->and($variant->fresh()->unpricedMaterialCodes())->toBe([$this->packagingMaterial->code]);
+});
+
+test('a presentation with unpriced packaging loses its cost when edited and follows a new CIF when not', function () {
+    $this->product->update(['current_cost' => '30']);
+    $this->packagingMaterial->update(['current_price' => null]);
+    $variant = ProductVariant::create([
+        'product_id' => $this->product->id,
+        'code' => 'P-RECALC-EDIT',
+        'presentation_label' => 'Galón',
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 1,
+        'package_raw_material_id' => $this->packagingMaterial->id,
+        'current_cost' => '40',
+        'current_price' => '50',
+    ]);
+    $service = app(ProductionCostRecalculationService::class);
+
+    $this->product->update(['cif_percentage' => 50]);
+    $service->repriceProductWithoutFormula($this->product);
+    expect($variant->fresh()->current_cost)->toBe('40.0000')
+        ->and($variant->fresh()->current_price)->toBe('60.0000');
+
+    $variant->refresh()->update(['presentation_label' => 'Galón corregido']);
+    $service->repriceEditedVariant($this->product, $variant);
+    expect($variant->fresh()->current_cost)->toBe('40.0000');
+
+    $variant->update(['presentation_value' => 5]);
+    $service->repriceEditedVariant($this->product, $variant);
+    expect($variant->fresh()->current_cost)->toBeNull()
+        ->and($variant->fresh()->current_price)->toBeNull();
+});
+
+test('several cost rises below the threshold move the price once they add up to it', function () {
+    $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true]);
+    FormulaDetail::create(['formula_id' => $formula->id, 'raw_material_id' => $this->rawMaterialOne->id, 'quantity' => 1, 'unit_of_measure_id' => $this->unit->id, 'step_order' => 1]);
+    $variant = ProductVariant::create([
+        'product_id' => $this->product->id,
+        'code' => 'P-RECALC-ACUM',
+        'presentation_label' => 'Galón',
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 1,
+    ]);
+    $priceAt = function (string $materialPrice) use ($variant): array {
+        $this->rawMaterialOne->update(['current_price' => $materialPrice]);
+        app(ProductionCostRecalculationService::class)->recalculateForProduct((int) $this->product->id);
+
+        return [$this->product->fresh()->current_price, $variant->fresh()->current_price];
+    };
+
+    // CIF 25 %, umbral 3 %: cada paso sube menos de 3 % frente al anterior.
+    expect($priceAt('100'))->toBe(['125.0000', '125.0000'])
+        ->and($priceAt('102'))->toBe(['125.0000', '125.0000'])
+        ->and($priceAt('104'))->toBe(['130.0000', '130.0000'])
+        ->and($priceAt('106'))->toBe(['130.0000', '130.0000']);
 });
 
 test('it includes package cost in variant cost and auto price on recalculation', function () {

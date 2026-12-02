@@ -31,6 +31,8 @@ class ProductLineTheoreticalCost
 
     public const REASON_MISSING_SOURCE_COST = 'missing_source_cost';
 
+    public const REASON_UNPRICED_PACKAGING = 'unpriced_packaging';
+
     public const REASON_INACTIVE_PRESENTATION = 'inactive_presentation';
 
     private const SCALE = 6;
@@ -58,7 +60,7 @@ class ProductLineTheoreticalCost
         }
 
         $products = Product::query()->whereKey($productLines->pluck('product_id')->unique()->all())->get()->keyBy('id');
-        $variants = ProductVariant::query()->whereKey($productLines->pluck('costing_variant_id')->filter()->unique()->all())->get()->keyBy('id');
+        $variants = ProductVariant::query()->with(['packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->whereKey($productLines->pluck('costing_variant_id')->filter()->unique()->all())->get()->keyBy('id');
         $lastLots = $this->lastLotDensities($products->filter(fn (Product $product): bool => $product->reference_density_kg_per_gallon === null)->keys()->all());
 
         $costs = [];
@@ -84,6 +86,7 @@ class ProductLineTheoreticalCost
             self::REASON_MISSING_BASIS => __('Falta elegir cómo se costea :product (granel o una presentación).', ['product' => $productName]),
             self::REASON_MISSING_DENSITY => __(':product no tiene peso por galón: ni el de referencia ni una OP completada.', ['product' => $productName]),
             self::REASON_MISSING_SOURCE_COST => __(':product todavía no tiene costo: le falta su fórmula de referencia costeada.', ['product' => $productName]),
+            self::REASON_UNPRICED_PACKAGING => __('La presentación con la que se costea :product no tiene costo: falta el precio de su envase o etiqueta.', ['product' => $productName]),
             self::REASON_INACTIVE_PRESENTATION => __('La presentación con la que se costea :product está inactiva.', ['product' => $productName]),
             default => $reason,
         };
@@ -139,7 +142,7 @@ class ProductLineTheoreticalCost
         }
 
         if ($variant->current_cost === null) {
-            return [...$result, 'reason' => self::REASON_MISSING_SOURCE_COST];
+            return [...$result, 'reason' => $variant->unpricedMaterialCodes() !== [] ? self::REASON_UNPRICED_PACKAGING : self::REASON_MISSING_SOURCE_COST];
         }
 
         // Sin valor de presentación, 1 galón: la misma regla que `VariantPricingService`.

@@ -72,7 +72,7 @@ class UpdateRawMaterialAction
             if ($priceChanged) {
                 // La misma alerta que cuando el precio cambia por compras: un error de dedo no debe pasar en silencio.
                 $this->alertService->evaluatePriceVariation($locked, $previousPrice, $locked->current_price);
-                RecalculateRawMaterialDependentCosts::dispatch((int) $locked->id)->afterCommit();
+                RecalculateRawMaterialDependentCosts::dispatchAfterCommit((int) $locked->id);
             }
 
             // Sin control no hay alerta de stock bajo (la abierta se resuelve); con control, se evalúa ya y no en el
@@ -84,7 +84,7 @@ class UpdateRawMaterialAction
             // Desde que controla inventario, el precio sale de sus compras: si ya tiene lotes, se recalcula ya y no en la
             // próxima compra.
             if ($startsTracking) {
-                RecalculateRawMaterialReferencePrice::dispatch((int) $locked->id)->afterCommit();
+                RecalculateRawMaterialReferencePrice::dispatchAfterCommit((int) $locked->id);
             }
 
             return $locked;
