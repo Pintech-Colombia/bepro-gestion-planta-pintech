@@ -200,7 +200,7 @@ it('lists the remnants already drawn down (before planning existed) in the cance
         'remnant_id' => $remnant->id, 'target_order_id' => $order->id, 'quantity_kg' => $kilos, 'quantity_gallons' => '1',
         'consumed_by' => $this->user->id, 'consumed_at' => now(), 'applied_at' => now(),
     ]);
-    $firstConsumption = $applied($first, '5');
+    $firstConsumption = $applied($first, '12.5');
     $applied($second, '10');
     // Una planeada no va en la nota: no se había descontado.
     app(PlanRemnantConsumptionAction::class)->execute($first, $order, '3', $this->user);
@@ -209,7 +209,7 @@ it('lists the remnants already drawn down (before planning existed) in the cance
 
     $this->post(route('production-orders.cancel', $order), ['reason' => 'Ya no se va a producir'])->assertSessionHasNoErrors();
 
-    expect($order->fresh()->notes)->toContain("Saldos consumidos que no vuelven al inventario: {$firstSource->order_number} 5 kg; {$secondSource->order_number} 10 kg.");
+    expect($order->fresh()->notes)->toContain("Saldos consumidos que no vuelven al inventario: {$firstSource->order_number} 12,5 kg; {$secondSource->order_number} 10 kg.");
 });
 
 function cancellationTestRemnant(object $context, ProductionOrder $source): ProductionRemnant

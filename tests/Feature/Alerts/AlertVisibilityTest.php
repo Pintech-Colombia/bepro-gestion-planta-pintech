@@ -32,7 +32,7 @@ beforeEach(function (): void {
         'type' => AlertType::VariacionPrecio,
         'raw_material_id' => $rawMaterial->id,
         'severity' => AlertSeverity::Alta,
-        'message' => 'MP-VIS-01: +20% ($10.00 → $12.00)',
+        'message' => 'MP-VIS-01: +20% ($10 → $12)',
     ]);
     $this->paintAlert = Alert::factory()->create([
         'type' => AlertType::PaintDevelopmentRequest,
@@ -51,6 +51,7 @@ it('asigna a cada tipo de alerta el permiso de su módulo', function (AlertType 
     'desarrollo de pinturas' => [AlertType::PaintDevelopmentRequest, Permission::PaintDevelopmentRequestsViewAll],
     'sobreconsumo' => [AlertType::Sobreconsumo, Permission::CostsView],
     'fallo de recálculo' => [AlertType::FalloRecalculo, Permission::CostsView],
+    'SICOQ' => [AlertType::Sicoq, Permission::RawMaterialsReceiveSicoqAlerts],
 ]);
 
 it('no muestra a Producción las alertas de precios ni las de desarrollo de pinturas', function () {
@@ -88,7 +89,7 @@ it('muestra todas las alertas, con sus montos, a Admin', function () {
             ->where('stats.unresolved_count', 3)
             ->where('unresolvedAlertsCount', 3)
             ->where('alerts.data', fn ($alerts) => collect($alerts)->firstWhere('id', $this->priceAlert->id)['message']
-                === 'MP-VIS-01: +20% ($10.00 → $12.00)'));
+                === 'MP-VIS-01: +20% ($10 → $12)'));
 });
 
 it('autoriza ver y resolver una alerta solo si se ve su tipo', function () {

@@ -10,6 +10,7 @@ use App\Models\RemnantConsumption;
 use App\Models\User;
 use App\Services\Production\ProductionOrderLock;
 use App\Services\ProductionOrderQrCodeService;
+use App\Support\NumberFormat;
 use Illuminate\Support\Facades\DB;
 
 class CancelProductionOrderAction
@@ -65,7 +66,7 @@ class CancelProductionOrderAction
         }
 
         $lines = $consumptions->map(function (RemnantConsumption $consumption): string {
-            $kilos = rtrim(rtrim((string) $consumption->quantity_kg, '0'), '.');
+            $kilos = NumberFormat::quantity($consumption->quantity_kg);
 
             return "{$consumption->remnant?->sourceOrder?->order_number} {$kilos} kg";
         });

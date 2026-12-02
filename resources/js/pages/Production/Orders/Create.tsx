@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { clearListErrors } from '@/lib/form-errors';
+import { formatKind } from '@/lib/formatters';
 import { PRODUCTION_ORDER_QUANTITY_LIMITS } from '@/lib/number-types';
 import { parseDecimal, toDecimalPayload } from '@/lib/numeric-input';
 import { variantPresentationLabel } from '@/lib/variant-label';
@@ -394,7 +395,11 @@ export default function ProductionOrdersCreate({
                                     Define qué presentaciones se producirán y en
                                     qué cantidad. Total planificado:{' '}
                                     <strong>
-                                        {totalPlannedGallons.toFixed(2)} gal
+                                        {formatKind(
+                                            totalPlannedGallons,
+                                            'quantity',
+                                        )}{' '}
+                                        gal
                                     </strong>
                                     {plannedDifference !== null &&
                                         totalPlannedGallons > 0 && (
@@ -408,7 +413,7 @@ export default function ProductionOrdersCreate({
                                                 {' '}
                                                 {packagingMatches
                                                     ? '✓ Coincide con la cantidad'
-                                                    : `⚠ Diferencia: ${plannedDifference} gal`}
+                                                    : `⚠ Diferencia: ${formatKind(plannedDifference, 'quantity')} gal`}
                                             </span>
                                         )}
                                 </p>

@@ -72,13 +72,13 @@ function createRawMaterialForAlerts(array $overrides = []): RawMaterial
 }
 
 test('it creates a low stock alert when available stock is at or below minimum', function (): void {
-    $rawMaterial = createRawMaterialForAlerts(['minimum_stock' => 10]);
+    $rawMaterial = createRawMaterialForAlerts(['minimum_stock' => 2000]);
 
     InventoryBatch::create([
         'raw_material_id' => $rawMaterial->id,
         'warehouse_id' => $this->warehouse->id,
-        'initial_quantity' => 8,
-        'remaining_quantity' => 8,
+        'initial_quantity' => '1200.5',
+        'remaining_quantity' => '1200.5',
         'unit_price' => 10,
         'entry_date' => now()->toDateString(),
     ]);
@@ -90,7 +90,7 @@ test('it creates a low stock alert when available stock is at or below minimum',
     expect($alert)->not->toBeNull()
         ->and($alert->type)->toBe(AlertType::StockBajo)
         ->and($alert->severity)->toBe(AlertSeverity::Media)
-        ->and($alert->message)->toContain($rawMaterial->code);
+        ->and($alert->message)->toBe("{$rawMaterial->code}: stock bajo (1.200,5 / mínimo 2.000)");
 });
 
 test('it auto resolves low stock alert when stock recovers', function (): void {
@@ -175,9 +175,9 @@ test('it measures the expiry window from the plant day', function (string $expir
 
     Carbon::setTestNow();
 })->with([
-    'venció ayer' => ['2026-10-12', AlertSeverity::Alta, 'vencido desde 2026-10-12'],
-    'vence hoy' => ['2026-10-13', AlertSeverity::Media, 'vence el 2026-10-13'],
-    'vence justo en el umbral' => ['2026-10-28', AlertSeverity::Media, 'vence el 2026-10-28'],
+    'venció ayer' => ['2026-10-12', AlertSeverity::Alta, 'vencido desde 12/10/2026'],
+    'vence hoy' => ['2026-10-13', AlertSeverity::Media, 'vence el 13/10/2026'],
+    'vence justo en el umbral' => ['2026-10-28', AlertSeverity::Media, 'vence el 28/10/2026'],
     'un día después del umbral' => ['2026-10-29', null, null],
 ]);
 
@@ -193,22 +193,20 @@ test('it does not create price variation alert when threshold is not configured'
     expect(Alert::count())->toBe(0);
 });
 
-test('it creates price variation alert only for materials with configured threshold', function (): void {
-    $rawMaterial = createRawMaterialForAlerts([
-        'price_variation_threshold' => 5,
-        'current_price' => 120,
-        'previous_price' => 100,
-    ]);
+test('it creates price variation alert only for materials with configured threshold', function (string $newPrice, string $variation): void {
+    $rawMaterial = createRawMaterialForAlerts(['price_variation_threshold' => 5]);
 
-    $this->alertService->evaluatePriceVariation($rawMaterial, '100', '120');
+    $this->alertService->evaluatePriceVariation($rawMaterial, '1250.5000', $newPrice);
 
     $alert = Alert::query()->first();
 
     expect($alert)->not->toBeNull()
         ->and($alert->type)->toBe(AlertType::VariacionPrecio)
-        ->and($alert->message)->toContain('+')
-        ->and($alert->message)->toContain($rawMaterial->code);
-});
+        ->and($alert->message)->toBe("{$rawMaterial->code}: {$variation}");
+})->with([
+    'sube' => ['1500.6000', '+20% ($1.250,5 → $1.500,6)'],
+    'baja' => ['1000.4000', '-20% ($1.250,5 → $1.000,4)'],
+]);
 
 test('it creates price variation alert via async job when reference price changes', function (): void {
     $rawMaterial = createRawMaterialForAlerts([
