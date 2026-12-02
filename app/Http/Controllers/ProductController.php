@@ -303,7 +303,7 @@ class ProductController extends Controller
         $product->load([
             'category:id,name',
             'unitOfMeasure:id,name,symbol',
-            'variants' => fn ($query) => $query->with('unitOfMeasure:id,name,symbol')->orderBy('code'),
+            'variants' => fn ($query) => $query->with(['unitOfMeasure:id,name,symbol', 'packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->orderBy('code'),
             'productDocuments' => fn ($query) => $query->current()->latest('id'),
         ]);
 
@@ -350,6 +350,7 @@ class ProductController extends Controller
                 ...($canViewCosts ? [
                     'current_cost' => $variant->current_cost,
                     'current_price' => $variant->current_price,
+                    'unpriced_materials' => $variant->unpricedMaterialCodes(),
                 ] : []),
             ])->all(),
             'product_documents' => $product->productDocuments->map(fn (ProductDocument $document): array => [

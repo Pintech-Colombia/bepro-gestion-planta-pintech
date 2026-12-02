@@ -16,6 +16,23 @@ class FormulaService
     ) {}
 
     /**
+     * Códigos de las materias primas de la fórmula que no tienen precio (`null`): sin él no hay costo, y tomarlo como 0
+     * abarataría el producto sin que nadie lo decidiera. Un 0 escrito a propósito (agua) sí es un precio.
+     *
+     * @param  iterable<FormulaDetail>  $details  con su `rawMaterial` (código y precio).
+     * @return list<string>
+     */
+    public function unpricedMaterialCodes(iterable $details): array
+    {
+        return collect($details)
+            ->filter(fn (FormulaDetail $detail): bool => $detail->rawMaterial !== null && $detail->rawMaterial->current_price === null)
+            ->map(fn (FormulaDetail $detail): string => (string) $detail->rawMaterial->code)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Lo que pide una línea de fórmula para una OP: la cantidad de materia prima, en la unidad de la materia prima, y el
      * factor con que se calcula, que la OP guarda en su línea. Es la única cuenta del plan de la OP: la usan crear la OP y
      * la validación de stock.

@@ -225,9 +225,11 @@ class FormulaSeeder extends Seeder
                 $step++;
             }
 
-            $recalculationService->recalculateForProduct((int) $product->id);
+            // `OrLog`: sin los lotes sembrados, sus materias primas no tienen precio y el producto no se puede costear; la
+            // fórmula igual queda sembrada.
+            $cost = $recalculationService->recalculateForProductOrLog((int) $product->id);
 
-            $this->command->info("Fórmula y costos calculados para: {$productName}");
+            $this->command->info($cost !== null ? "Fórmula y costos calculados para: {$productName}" : "Fórmula sin costo (materias primas sin precio): {$productName}");
         }
     }
 }

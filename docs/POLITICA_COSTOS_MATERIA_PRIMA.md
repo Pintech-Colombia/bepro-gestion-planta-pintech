@@ -83,6 +83,11 @@ El plan de la OP no usa esta cuenta: calcula con el factor de 6 decimales que gu
 (`FormulaService::orderLineRequirement()`), el mismo con que el servidor convierte el consumo real
 (`ProductionOrderLineUnits`). Con L↔galón difiere un 0,0002 % del costo de lista.
 
+**Sin precio no es 0.** Una materia prima sin precio (`current_price` vacío: controla inventario y aún no tiene compras) no
+se costea en 0. Si está en la fórmula de referencia, el producto conserva su costo y la ficha de la fórmula dice cuál falta;
+si es el envase o la etiqueta de una presentación, esa presentación conserva el suyo y lo dice la ficha del producto. La
+primera compra dispara el recálculo. Un 0 escrito a propósito (agua) sí es un precio.
+
 **Producto como ingrediente (PT consumible).** Una línea de producto vale sus kilos × su **costo teórico por kilo**
 (`ProductLineTheoreticalCost`): sale de la fórmula de referencia del producto fuente a precios de hoy, **con su CIF y sin
 su margen** (el margen se gana una vez, en la venta del producto final):
@@ -99,7 +104,9 @@ o activar la fórmula (`FormulaProductGraph`). Ese costo teórico es el de la li
 cuesta lo de sus fuentes reales (ver «Producto terminado usado en otra OP»).
 
 Costo teórico de una presentación: `(granel × presentación + envase + etiqueta) × (1 + CIF)` (`VariantPricingService`).
-El precio solo cambia si el costo varía más que el umbral del producto.
+El precio solo cambia si el que resultaría hoy (costo × (1 + CIF)) se aparta del **vigente** en el umbral del producto o
+más (`ProductionCostCalculatorService::refreshedPrice`, también para el granel). No se compara con el último costo guardado:
+muchas subidas menores al umbral se acumularían sin mover nunca el precio.
 
 **Precio de lista y margen de venta.** El margen (`products.sales_margin`, uno por producto, 2 decimales, de 0 a 99,99 %)
 se edita únicamente en la Lista de Precios (`PATCH /prices/{product}/margin`, con permiso `costs.update`); la pantalla de

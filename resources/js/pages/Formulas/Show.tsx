@@ -87,6 +87,8 @@ type Props = {
     };
     /** Por id de línea; solo llega con `costs.view`. */
     productLineCosts: Record<number, ProductLineCost>;
+    /** Códigos de las materias primas sin precio; solo llega con `costs.view`. */
+    unpricedMaterials: string[];
     can: {
         update: boolean;
         activate: boolean;
@@ -99,6 +101,7 @@ type Props = {
 export default function FormulasShow({
     formula,
     productLineCosts,
+    unpricedMaterials,
     can,
 }: Props) {
     const hasProductLines = formula.details.some(
@@ -261,6 +264,16 @@ export default function FormulasShow({
                             esta fórmula. Para desactivarla o eliminarla, marca
                             antes otra fórmula activa como referencia de precio
                             con «Usar para el precio».
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {unpricedMaterials.length > 0 && (
+                    <Alert variant="warning">
+                        <AlertDescription>
+                            Sin precio: {unpricedMaterials.join(', ')}. Con esta
+                            fórmula no se puede calcular el costo del producto
+                            hasta registrar su compra o escribir su precio.
                         </AlertDescription>
                     </Alert>
                 )}
