@@ -510,3 +510,17 @@ it('the preview costs a line adjustment from the lots the formula leaves, as com
     expect($preview['line_adjustments'])->toBe('40.0000')
         ->and(shownCostSummary($this)['bulk']['line_adjustments'])->toBe('40.0000');
 });
+
+it('a lot without price costs the formula and the adjustment at the reference price, never a negative adjustment', function () {
+    // Un lote viejo sin precio (antes de D3) que alcanza solo para la fórmula; la MP vale $5 de referencia.
+    InventoryBatch::query()->where('raw_material_id', $this->material->id)
+        ->update(['initial_quantity' => 30, 'remaining_quantity' => 30, 'unit_price' => 0]);
+    summaryOrderWithAdjustmentAndRemnant($this);
+
+    $bulk = $this->postJson(route('production-orders.preview-costs', $this->order), summaryTypedData($this))
+        ->assertOk()
+        ->json('summary.bulk');
+
+    expect($bulk['raw_materials'])->toBe('150.0000')
+        ->and($bulk['line_adjustments'])->toBe('20.0000');
+});

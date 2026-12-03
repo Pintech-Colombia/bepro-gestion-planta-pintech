@@ -31,20 +31,14 @@ class FifoStockAllocatorService
     }
 
     /**
-     * El costo por unidad de cada requerimiento: su costo total (`estimateMaterialCostsForPlanning`) entre la cantidad.
+     * El costo por unidad de cada requerimiento.
      *
      * @param  array<int, float|int|string>  $requirementsByMaterialId
      * @return array<int, string>
      */
     public function estimateMaterialUnitCostsForPlanning(int $warehouseId, array $requirementsByMaterialId): array
     {
-        $unitCosts = [];
-
-        foreach ($this->estimateMaterialCostsForPlanning($warehouseId, $requirementsByMaterialId) as $materialId => $cost) {
-            $unitCosts[$materialId] = $this->calculator->div($cost, $this->calculator->round((string) $requirementsByMaterialId[$materialId], 4), 4);
-        }
-
-        return $unitCosts;
+        return array_map(fn (array $estimate): string => $estimate['unit'], $this->estimateForPlanning($warehouseId, $requirementsByMaterialId));
     }
 
     /**
@@ -55,6 +49,18 @@ class FifoStockAllocatorService
      * @return array<int, string>
      */
     public function estimateMaterialCostsForPlanning(int $warehouseId, array $requirementsByMaterialId): array
+    {
+        return array_map(fn (array $estimate): string => $estimate['cost'], $this->estimateForPlanning($warehouseId, $requirementsByMaterialId));
+    }
+
+    /**
+     * Costo total y por unidad de cada requerimiento. Una MP sin control de inventario va al precio de referencia, que es
+     * su costo por unidad tal cual (dividir el total redondeado lo correría en la cuarta cifra).
+     *
+     * @param  array<int, float|int|string>  $requirementsByMaterialId
+     * @return array<int, array{cost: string, unit: string}>
+     */
+    private function estimateForPlanning(int $warehouseId, array $requirementsByMaterialId): array
     {
         if ($requirementsByMaterialId === []) {
             return [];
@@ -82,27 +88,25 @@ class FifoStockAllocatorService
             ->get(['id', 'current_price', 'tracks_inventory'])
             ->keyBy('id');
 
-        $estimatedCosts = [];
+        $estimates = [];
 
         foreach ($requirements as $materialId => $requiredQuantity) {
             /** @var RawMaterial|null $rawMaterial */
             $rawMaterial = $rawMaterials->get($materialId);
             $referencePrice = (string) ($rawMaterial?->current_price ?? '0');
             $required = $this->calculator->round($requiredQuantity, 4);
-            $atReferencePrice = $this->calculator->mul($required, $referencePrice, 4);
 
             if ($rawMaterial !== null && ! $rawMaterial->tracks_inventory) {
-                $estimatedCosts[(int) $materialId] = $atReferencePrice;
+                $estimates[(int) $materialId] = ['cost' => $this->calculator->mul($required, $referencePrice, 4), 'unit' => $referencePrice];
 
                 continue;
             }
 
-            $estimatedCost = $this->estimateCostFromBatches($required, $batchesByMaterial->get($materialId, collect()), $referencePrice);
-
-            $estimatedCosts[(int) $materialId] = $this->calculator->cmp($estimatedCost, '0') <= 0 ? $atReferencePrice : $estimatedCost;
+            $cost = $this->estimateCostFromBatches($required, $batchesByMaterial->get($materialId, collect()), $referencePrice);
+            $estimates[(int) $materialId] = ['cost' => $cost, 'unit' => $this->calculator->div($cost, $required, 4)];
         }
 
-        return $estimatedCosts;
+        return $estimates;
     }
 
     /**
@@ -299,8 +303,10 @@ class FifoStockAllocatorService
 
     /**
      * El costo de esa cantidad: los lotes en orden FIFO, cada uno a su precio, y lo que no alcancen, al precio de
-     * referencia. Si solo se promediaran los lotes, 1 kg barato costearía los 20 kg que pide la orden. Sin precio de
-     * referencia, lo que falta no suma, y el formulario de la orden lo avisa.
+     * referencia. Si solo se promediaran los lotes, 1 kg barato costearía los 20 kg que pide la orden. Un lote sin precio
+     * (de antes de exigirlo, D3) también va al de referencia, kilo por kilo: así el costo solo crece con la cantidad y la
+     * vista previa de la OP puede restar dos estimaciones. Sin precio de referencia, lo que falta no suma, y el formulario
+     * de la orden lo avisa.
      *
      * @param  iterable<int, InventoryBatch>  $batches
      */
@@ -324,7 +330,8 @@ class FifoStockAllocatorService
             }
 
             $quantityToEstimate = $this->calculator->min($availableInBatch, $remainingToEstimate, 4);
-            $itemCost = $this->calculator->mul($quantityToEstimate, (string) $batch->unit_price, 4);
+            $batchPrice = $this->calculator->cmp((string) $batch->unit_price, '0') > 0 ? (string) $batch->unit_price : $referencePrice;
+            $itemCost = $this->calculator->mul($quantityToEstimate, $batchPrice, 4);
             $estimatedCost = $this->calculator->add($estimatedCost, $itemCost, 4);
             $remainingToEstimate = $this->calculator->sub($remainingToEstimate, $quantityToEstimate, 4);
         }
