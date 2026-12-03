@@ -19,8 +19,8 @@ type UseBatchUsageSyncProps = {
 };
 
 /**
- * Agregar o quitar un lote recarga la orden, pero el formulario se armó con los lotes de antes: aquí se rehace la lista
- * con los de ahora, en su orden, sin perder lo escrito en los que siguen.
+ * Agregar o quitar un lote, o cambiar sus unidades, recarga la orden, pero el formulario se armó con los lotes de antes:
+ * aquí se rehace la lista con los de ahora, en su orden, sin perder lo escrito en los que siguen.
  */
 export function useBatchUsageSync({
     sources,
@@ -28,8 +28,8 @@ export function useBatchUsageSync({
     setData,
 }: UseBatchUsageSyncProps) {
     const currentRowsRef = useRef(currentRows);
-    const sourceIds = useMemo(
-        () => sources.map((source) => source.id).join(','),
+    const sourceKeys = useMemo(
+        () => sources.map((source) => `${source.id}:${source.units}`).join(','),
         [sources],
     );
 
@@ -40,7 +40,10 @@ export function useBatchUsageSync({
     useEffect(() => {
         const current = currentRowsRef.current;
 
-        if (current.map((row) => row.id).join(',') === sourceIds) {
+        if (
+            current.map((row) => `${row.id}:${row.units}`).join(',') ===
+            sourceKeys
+        ) {
             return;
         }
 
@@ -53,7 +56,7 @@ export function useBatchUsageSync({
                 ),
             ),
         );
-    }, [sourceIds, sources, setData]);
+    }, [sourceKeys, sources, setData]);
 }
 
 /**

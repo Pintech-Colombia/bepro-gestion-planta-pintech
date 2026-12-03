@@ -16,6 +16,26 @@ use Illuminate\Validation\ValidationException;
  */
 class SalesOrderDecisionLock
 {
+    public const LINES_CHANGED = 'El pedido cambió mientras lo tenías abierto: ya se ven sus productos actuales. Revísalos y vuelve a intentarlo.';
+
+    /**
+     * Como `lockFor`, y además las líneas tienen que ser las que mostraba la pantalla (`SalesOrder::linesVersion`): sin
+     * esto, aprobar firmaría cantidades que nadie vio (aprobado por 10, editado a 100) y guardar un formulario viejo
+     * revertiría una aprobación parcial.
+     */
+    public function lockSeen(SalesOrder $order, User $user, string $ability, string $seenLinesVersion): SalesOrder
+    {
+        $lockedOrder = $this->lockFor($order, $user, $ability);
+
+        if (! hash_equals($lockedOrder->linesVersion(), $seenLinesVersion)) {
+            throw ValidationException::withMessages([
+                'sales_order' => __(self::LINES_CHANGED),
+            ]);
+        }
+
+        return $lockedOrder;
+    }
+
     public function lockFor(SalesOrder $order, User $user, string $ability): SalesOrder
     {
         if (DB::transactionLevel() === 0) {

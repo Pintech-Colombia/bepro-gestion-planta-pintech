@@ -228,7 +228,7 @@ it('exige la nota en una aprobación parcial', function () {
     $order = orderFor($this->commercial, SalesOrderStatus::PendingApproval);
 
     $this->actingAs($this->coordinator)
-        ->post(route('sales-orders.approve', $order), ['is_partial' => true, 'note' => ''])
+        ->post(route('sales-orders.approve', $order), ['lines_version' => $order->linesVersion(), 'is_partial' => true, 'note' => ''])
         ->assertSessionHasErrors('note');
 
     expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
@@ -239,7 +239,7 @@ it('aprueba un pedido y avisa a la planta, no a quien aprobó', function () {
     $order = orderFor($this->commercial, SalesOrderStatus::PendingApproval);
 
     $this->actingAs($this->admin)
-        ->post(route('sales-orders.approve', $order), ['note' => 'Cliente al día'])
+        ->post(route('sales-orders.approve', $order), ['lines_version' => $order->linesVersion(), 'note' => 'Cliente al día'])
         ->assertRedirect(route('sales-orders.show', $order))
         ->assertInertiaFlash('success', 'Pedido aprobado.');
 
@@ -262,7 +262,7 @@ it('no le avisa del aprobado a quien no puede abrir el pedido', function () {
     $planner = userWithPermissions([Permission::ProductionOrdersView, Permission::ProductionOrdersCreate]);
     $order = orderFor($this->commercial, SalesOrderStatus::PendingApproval);
 
-    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), ['note' => 'Cliente al día']);
+    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), ['lines_version' => $order->linesVersion(), 'note' => 'Cliente al día']);
 
     expect(notifiedUserIds(SalesOrderApproved::class))->toContain($this->production->id)
         ->not->toContain($planner->id);
@@ -340,7 +340,7 @@ it('aprueba un retenido: conserva la retención, avisa a la planta y le dice al 
     ]);
 
     $this->actingAs($this->coordinator)
-        ->post(route('sales-orders.approve', $order), ['note' => 'Abonó'])
+        ->post(route('sales-orders.approve', $order), ['lines_version' => $order->linesVersion(), 'note' => 'Abonó'])
         ->assertRedirect();
 
     $order->refresh();

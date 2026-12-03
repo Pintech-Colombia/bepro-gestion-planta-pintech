@@ -1,6 +1,7 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 
 import { FormActions } from '@/components/form-actions';
+import { FormError } from '@/components/form-field';
 import { FormPage } from '@/components/form-page';
 import { PageHeader } from '@/components/page-header';
 import {
@@ -26,6 +27,8 @@ import {
 type Props = {
     order: {
         id: number;
+        /** La huella de las líneas (`SalesOrder::linesVersion`): el servidor rechaza si cambiaron desde que se abrió. */
+        lines_version: string;
         items: {
             product_id: number;
             product_variant_id: number | null;
@@ -39,30 +42,47 @@ type Props = {
     returnTo?: string | null;
 };
 
-export default function SalesOrdersEditItems({
+export default function SalesOrdersEditItems(props: Props) {
+    // Si el servidor rechazó porque el pedido cambió, la página vuelve con las líneas nuevas y otra huella: el formulario
+    // se arma de nuevo con ellas, en vez de seguir con las que se estaban editando.
+    return <EditItemsForm key={props.order.lines_version} {...props} />;
+}
+
+function EditItemsForm({
     order,
     products,
     returnsToApproval,
     returnTo,
 }: Props) {
-    const { data, setData, put, processing, errors, clearErrors, transform } =
-        useForm({
-            items: order.items.map((item) =>
-                newSalesOrderItemRow({
-                    product_id: String(item.product_id),
-                    product_variant_id:
-                        item.product_variant_id === null
-                            ? ''
-                            : String(item.product_variant_id),
-                    quantity: String(item.quantity),
-                    color: item.color ?? '',
-                }),
-            ) as SalesOrderItemRow[],
-        });
+    // Aviso del bloqueo (`SalesOrderDecisionLock`): lo recibe la página, porque el formulario que lo provocó se desmontó.
+    const { errors: pageErrors } = usePage().props;
+    const {
+        data,
+        setData,
+        put,
+        processing,
+        errors,
+        clearErrors,
+        transform,
+        isDirty,
+    } = useForm({
+        items: order.items.map((item) =>
+            newSalesOrderItemRow({
+                product_id: String(item.product_id),
+                product_variant_id:
+                    item.product_variant_id === null
+                        ? ''
+                        : String(item.product_variant_id),
+                quantity: String(item.quantity),
+                color: item.color ?? '',
+            }),
+        ) as SalesOrderItemRow[],
+    });
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         transform((formData) => ({
+            lines_version: order.lines_version,
             items: toSalesOrderItemsPayload(formData.items),
         }));
         put(salesOrderItemsUpdate(order.id, returnToQuery(returnTo)).url);
@@ -94,6 +114,17 @@ export default function SalesOrdersEditItems({
                         errors={errors}
                         onItemsChange={(items) => setData('items', items)}
                         clearErrors={clearErrors}
+                    />
+
+                    {/* El del formulario si no se rearmó (el pedido cambió de estado); el de la página si se rearmó con las
+                        líneas nuevas, hasta que se empieza a corregir. */}
+                    <FormError
+                        id="sales_order"
+                        message={
+                            (errors as Partial<Record<string, string>>)
+                                .sales_order ??
+                            (isDirty ? undefined : pageErrors.sales_order)
+                        }
                     />
 
                     <FormActions

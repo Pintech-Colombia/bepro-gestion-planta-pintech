@@ -160,7 +160,7 @@ export default function ProductionOrderShow({
 
     const updateBatchUsage = (
         index: number,
-        patch: Partial<Omit<ProductionOrderBatchUsageRow, 'id'>>,
+        patch: Partial<Omit<ProductionOrderBatchUsageRow, 'id' | 'units'>>,
     ) =>
         setData(
             'batch_consumptions',

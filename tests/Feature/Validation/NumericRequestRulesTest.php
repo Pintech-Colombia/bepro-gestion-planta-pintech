@@ -73,6 +73,8 @@ function numericRequestFields(): array
             'spillage_quantity' => 'production_orders.spillage_quantity',
             // Lo gastado de cada producto va por línea, no por lote.
             'product_lines.*.actual_kg' => 'production_order_product_lines.actual_kg',
+            // Las unidades que mostraba la pantalla de cada lote: se comparan con las de la orden.
+            'batch_consumptions.*.units' => 'production_order_batch_consumptions.units',
         ],
         'PlanBatchConsumptionRequest|UpdateBatchConsumptionRequest' => [
             'units' => 'production_order_batch_consumptions.units',

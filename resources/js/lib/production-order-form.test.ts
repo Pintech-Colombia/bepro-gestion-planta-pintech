@@ -31,14 +31,14 @@ describe('normalizeProductionOrderFormData', () => {
         const payload = normalizeProductionOrderFormData({
             ...baseData,
             batch_consumptions: [
-                { id: 1, has_leftover: true, leftover_kg: '1,2' },
-                { id: 2, has_leftover: false, leftover_kg: '4' },
+                { id: 1, units: 3, has_leftover: true, leftover_kg: '1,2' },
+                { id: 2, units: 1, has_leftover: false, leftover_kg: '4' },
             ],
         });
 
         expect(payload.batch_consumptions).toEqual([
-            { id: 1, has_leftover: true, leftover_kg: '1.2' },
-            { id: 2, has_leftover: false, leftover_kg: null },
+            { id: 1, units: 3, has_leftover: true, leftover_kg: '1.2' },
+            { id: 2, units: 1, has_leftover: false, leftover_kg: null },
         ]);
     });
 

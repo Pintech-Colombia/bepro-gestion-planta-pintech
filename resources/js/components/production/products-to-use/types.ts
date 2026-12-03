@@ -18,7 +18,7 @@ export type ProductsToUseCardProps = {
     lineUsageRows: ProductionOrderProductLineUsageRow[];
     onUsageChange: (
         index: number,
-        patch: Partial<Omit<ProductionOrderBatchUsageRow, 'id'>>,
+        patch: Partial<Omit<ProductionOrderBatchUsageRow, 'id' | 'units'>>,
     ) => void;
     /** Los errores del formulario de la orden (enviar o completar). */
     errors: Record<string, string | undefined>;

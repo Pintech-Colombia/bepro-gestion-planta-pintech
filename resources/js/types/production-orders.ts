@@ -263,6 +263,8 @@ export type ProductionOrderAvailableBatch = {
 /** Lo que se escribe de un lote al enviar a revisión o completar. */
 export type ProductionOrderBatchUsageRow = {
     id: number;
+    /** Las unidades del lote que muestra la pantalla: el servidor rechaza si cambiaron desde entonces. */
+    units: number;
     /** «¿Quedó producto en un cuñete abierto?»: por defecto no. */
     has_leftover: boolean;
     /** Lo que quedó, pesado; solo con «sí». */

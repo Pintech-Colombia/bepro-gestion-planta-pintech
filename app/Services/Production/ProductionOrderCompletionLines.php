@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ProductionOrderCompletionLines
 {
-    public const ORDER_CHANGED_MESSAGE = 'La orden cambió mientras la tenías abierta: se agregó o quitó una presentación, un ajuste de línea, un saldo o un lote. La pantalla ya muestra la lista actual: revisa los datos y vuelve a confirmar.';
+    public const ORDER_CHANGED_MESSAGE = 'La orden cambió mientras la tenías abierta: se agregó o quitó una presentación, un ajuste de línea, un saldo o un lote, o cambiaron las unidades de un lote. La pantalla ya muestra la lista actual: revisa los datos y vuelve a confirmar.';
 
     public const MISSING_INGREDIENTS_MESSAGE = 'Registra el consumo real de todos los ingredientes de la orden (0 si alguno no se usó).';
 
@@ -28,7 +28,7 @@ class ProductionOrderCompletionLines
 
     /**
      * Con la OP ya bloqueada (nadie puede agregar ni quitar líneas mientras tanto), 422 si lo enviado no es exactamente
-     * lo de la orden: ingredientes, presentaciones, productos usados y sus lotes con sus datos reales, y los IDs de los
+     * lo de la orden: ingredientes, presentaciones, productos usados y sus lotes con sus unidades, y los IDs de los
      * ajustes y los saldos consumidos que mostraba la pantalla (quien aprueba firma el costo que vio). Los productos y los
      * lotes pueden no venir: entonces la orden no puede tener ninguno.
      *
@@ -42,7 +42,6 @@ class ProductionOrderCompletionLines
             'line_adjustment_ids' => [$lockedOrder->lineAdjustments()->pluck('id'), collect($data['line_adjustment_ids']), self::ORDER_CHANGED_MESSAGE],
             'remnant_consumption_ids' => [$lockedOrder->remnantConsumptions()->pluck('id'), collect($data['remnant_consumption_ids']), self::ORDER_CHANGED_MESSAGE],
             'product_lines' => [$lockedOrder->productLines()->pluck('id'), collect($data['product_lines'] ?? [])->pluck('id'), self::ORDER_CHANGED_MESSAGE],
-            'batch_consumptions' => [$lockedOrder->batchConsumptions()->pluck('id'), collect($data['batch_consumptions'] ?? [])->pluck('id'), self::ORDER_CHANGED_MESSAGE],
         ];
 
         $errors = [];
@@ -51,6 +50,17 @@ class ProductionOrderCompletionLines
             if (! $this->sameIds($expected, $sent)) {
                 $errors[$key] = __($message);
             }
+        }
+
+        // Los lotes con sus unidades: se cambian en la OP abierta, y quien completa firma el costo de las que vio.
+        $expectedUnits = $lockedOrder->batchConsumptions()->pluck('units', 'id')->map(fn (mixed $units): int => (int) $units)->sortKeys()->all();
+        $sentUnits = collect($data['batch_consumptions'] ?? [])
+            ->mapWithKeys(fn (array $row): array => [(int) $row['id'] => (int) $row['units']])
+            ->sortKeys()
+            ->all();
+
+        if ($expectedUnits !== $sentUnits) {
+            $errors['batch_consumptions'] = __(self::ORDER_CHANGED_MESSAGE);
         }
 
         if ($errors !== []) {

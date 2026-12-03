@@ -54,6 +54,8 @@ type SalesOrderDetail = {
     };
     status: string;
     status_label: string;
+    /** La huella de las líneas que se muestran (`SalesOrder::linesVersion`); aprobar la devuelve. */
+    lines_version: string;
     priority: string;
     priority_label: string;
     required_date: string | null;
@@ -199,6 +201,7 @@ export default function SalesOrdersShow({
                                         orderId={order.id}
                                         returnTo={returnTo}
                                         items={order.items}
+                                        linesVersion={order.lines_version}
                                         canApprovePartially={
                                             can.approvePartially
                                         }
