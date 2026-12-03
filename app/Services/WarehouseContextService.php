@@ -54,7 +54,7 @@ class WarehouseContextService
     }
 
     /**
-     * Resolves the most appropriate warehouse for raw material movements: only the factory receives them.
+     * La bodega sugerida para un movimiento de materia prima: solo la fábrica la recibe.
      */
     public function resolveMovementWarehouse(?Warehouse $currentWarehouse): ?Warehouse
     {

@@ -421,8 +421,8 @@ export default function FinishedMovementsIndex({
                         <SheetBody>
                             <Alert variant="warning">
                                 <AlertDescription>
-                                    No tienes bodegas asignadas. Pide a un
-                                    administrador que te asigne una para
+                                    No tienes bodegas activas asignadas. Pide a
+                                    un administrador que te asigne una para
                                     registrar movimientos.
                                 </AlertDescription>
                             </Alert>
