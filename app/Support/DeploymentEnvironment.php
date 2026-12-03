@@ -30,7 +30,7 @@ final class DeploymentEnvironment
     }
 
     /**
-     * Datos de demostración (lotes y pedidos de prueba): también en staging, donde se siembran una sola vez y a mano.
+     * Datos de demostración (`DemoDataSeeder`): también en staging, donde se siembran una sola vez y a mano.
      * Nunca en producción. Los usuarios de prueba no cuentan aquí: solo se siembran donde el entorno no está protegido.
      */
     public static function allowsDemoData(): bool

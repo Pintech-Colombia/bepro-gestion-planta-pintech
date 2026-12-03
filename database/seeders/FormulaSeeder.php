@@ -10,9 +10,8 @@ use App\Models\Product;
 use App\Models\RawMaterial;
 use App\Models\User;
 use App\Services\ProductionCostRecalculationService;
-use Illuminate\Database\Seeder;
 
-class FormulaSeeder extends Seeder
+class FormulaSeeder extends DemoDataSeeder
 {
     /**
      * Run the database seeds.

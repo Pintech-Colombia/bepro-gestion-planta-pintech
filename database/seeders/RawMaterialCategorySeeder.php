@@ -7,10 +7,9 @@ namespace Database\Seeders;
 use App\Enums\RawMaterialType;
 use App\Models\RawMaterialCategory;
 use App\Models\RawMaterialFamily;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-class RawMaterialCategorySeeder extends Seeder
+class RawMaterialCategorySeeder extends DemoDataSeeder
 {
     /**
      * Run the database seeds.

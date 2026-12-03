@@ -12,23 +12,17 @@ use App\Models\ProductVariant;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\User;
-use App\Support\DeploymentEnvironment;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Seeder;
 
 /**
  * Pedidos de demostración: tres clientes ficticios con dos pedidos cada uno, más uno «Por aprobar» y uno «Retenido».
  * Datos fijos, sin factories: las factories usan Faker, que es una dependencia de desarrollo y no está en la imagen del
  * servidor, y estos datos también se siembran en staging.
  */
-class SalesOrderSeeder extends Seeder
+class SalesOrderSeeder extends DemoDataSeeder
 {
     public function run(): void
     {
-        if (! DeploymentEnvironment::allowsDemoData()) {
-            return;
-        }
-
         // En staging no hay usuarios sembrados: el primero es el superadministrador creado con `users:create-admin`.
         $creator = User::query()->role(SystemRole::Commercial->value)->first()
             ?? User::query()->role(SystemRole::Admin->value)->first()

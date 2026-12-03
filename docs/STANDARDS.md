@@ -181,13 +181,13 @@ Los seeders deben ser seguros para ejecución repetida y protegidos contra entor
     Con producción, un dato base se cambia desde la pantalla (queda auditado) o con una migración de datos, nunca
     volviendo a correr un seeder. La única excepción es `RolePermissionSeeder`, que en cada despliegue sincroniza los
     roles del sistema con el código.
-*   **Seguridad**: los datos de demostración (lotes, pedidos) se siembran solo donde `DeploymentEnvironment` lo
-    permite: `allowsDemoData()` vale en `local`, `testing` y `staging`, nunca en producción. Los usuarios de prueba,
-    solo donde el entorno no está protegido (`local` y `testing`): su contraseña de respaldo está en el repositorio.
+*   **Seguridad**: base (unidades, bodegas, roles) en todos los entornos. Los datos de demostración (catálogos de MP,
+    MP, categorías de producto, productos, presentaciones, fórmulas, lotes y pedidos) extienden `DemoDataSeeder`, que
+    solo los corre donde `DeploymentEnvironment::allowsDemoData()` lo permite: `local`, `testing` y `staging`, nunca en
+    producción. Los usuarios de prueba y sus bodegas (`UserSeeder`, `WarehouseUserSeeder`), solo donde el entorno no
+    está protegido (`local` y `testing`): su contraseña de respaldo está en el repositorio.
 ```php
-if (! DeploymentEnvironment::allowsDemoData()) {
-    return;
-}
+class ProductSeeder extends DemoDataSeeder
 ```
 *   **Sin Faker ni factories**: la imagen del servidor se compila sin dependencias de desarrollo, y los datos de
     demostración también se siembran en staging. Los seeders usan datos fijos (lo comprueba `DatabaseSeederTest`).

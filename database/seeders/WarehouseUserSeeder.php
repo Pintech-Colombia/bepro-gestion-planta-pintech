@@ -8,15 +8,23 @@ use App\Enums\SystemRole;
 use App\Enums\WarehouseType;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\DeploymentEnvironment;
 use Illuminate\Database\Seeder;
 
 class WarehouseUserSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * Bodegas de los usuarios de prueba: solo donde `UserSeeder` los crea (local y testing). En staging y producción los
+     * usuarios son reales y sus bodegas se asignan desde la pantalla.
      */
     public function run(): void
     {
+        if (DeploymentEnvironment::isProtected()) {
+            $this->command?->warn('WarehouseUserSeeder omitido: las bodegas de cada usuario se asignan desde la pantalla.');
+
+            return;
+        }
+
         $warehouses = Warehouse::query()->orderBy('name')->get();
 
         // Debe coincidir con WarehouseSeeder (antes se usaba "Planta Neiva", que no existe).

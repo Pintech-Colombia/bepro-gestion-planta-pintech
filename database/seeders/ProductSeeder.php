@@ -8,14 +8,13 @@ use App\Enums\TextFormat;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\UnitOfMeasure;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
 
 /**
  * Seeder for Product model.
  * Crea productos terminados (pinturas) para Pintech.
  */
-class ProductSeeder extends Seeder
+class ProductSeeder extends DemoDataSeeder
 {
     /**
      * Run the database seeds.
