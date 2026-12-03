@@ -314,7 +314,10 @@ advertencia en su salida y como `ok-con-avisos` en `deploys.log`. Instalación, 
 - Es idempotente y nunca toca los roles creados desde la UI. Si un cambio de reglas deja alguno inválido (permisos
   reservados, obligatorios o dependencias), lo avisa en la salida; el detalle se ve con `php artisan roles:audit`, que
   termina con error mientras quede alguno. Se corrigen a mano desde la pantalla de roles.
-- **Nunca** ejecutar `php artisan db:seed` sin `--class` en producción: `DatabaseSeeder` también carga datos de negocio.
+- En producción, `php artisan db:seed --force` solo siembra la base: unidades y bodegas (solo con la tabla vacía, así
+  que volver a correrlo no deshace lo editado) y los roles (sincronizados, como en cada despliegue). Los datos de prueba
+  (`DemoDataSeeder`) y los usuarios de prueba con sus bodegas se saltan solos. Los datos reales entran por el importador
+  (`import:base-data`) o por pantalla.
 - **Primer usuario** de un entorno nuevo: `php artisan users:create-admin`. Pide nombre, correo y contraseña (la
   contraseña no queda en el historial de la consola), la valida con las reglas exigentes y crea un SuperAdmin. Los
   demás usuarios se crean desde la pantalla de usuarios. En staging y producción los usuarios **no** se siembran.

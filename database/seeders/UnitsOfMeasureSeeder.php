@@ -14,6 +14,14 @@ class UnitsOfMeasureSeeder extends Seeder
      */
     public function run(): void
     {
+        // Solo la primera vez, con la tabla vacía: después las unidades se editan desde la aplicación (o con una migración de
+        // datos), y buscarlas otra vez volvería a crear una renombrada con su nombre viejo.
+        if (UnitOfMeasure::query()->exists()) {
+            $this->command?->info('UnitOfMeasure: ya hay registros, se omite.');
+
+            return;
+        }
+
         $units = [
             // Peso - Solo las unidades que usa la empresa
             [

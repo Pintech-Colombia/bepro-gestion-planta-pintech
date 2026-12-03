@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\ProductCategory;
-use Illuminate\Database\Seeder;
 
-class ProductCategorySeeder extends Seeder
+class ProductCategorySeeder extends DemoDataSeeder
 {
     /**
      * Categorías del negocio Pintech para PRODUCTOS TERMINADOS (Pinturas).

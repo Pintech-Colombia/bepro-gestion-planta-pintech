@@ -144,6 +144,18 @@ test('volver a sembrar no deshace lo editado desde la aplicación', function () 
         ->and($formula->details()->count())->toBe($lines);
 });
 
+// Unidades y bodegas se buscan por código y nombre: con datos, una renombrada o quitada desde la aplicación no vuelve.
+test('volver a sembrar la base no recrea una bodega renombrada ni una unidad quitada', function () {
+    $this->seed([UnitsOfMeasureSeeder::class, WarehouseSeeder::class]);
+    Warehouse::query()->where('name', 'Planta Cali')->sole()->update(['name' => 'Planta Cali Yumbo']);
+    UnitOfMeasure::query()->where('code', 'u')->sole()->delete();
+
+    $this->seed([UnitsOfMeasureSeeder::class, WarehouseSeeder::class]);
+
+    expect(Warehouse::query()->where('name', 'Planta Cali')->exists())->toBeFalse()
+        ->and(UnitOfMeasure::query()->where('code', 'u')->exists())->toBeFalse();
+});
+
 test('volver a sembrar no choca con una categoría a la que le cambiaron las mayúsculas', function () {
     $this->seed(DatabaseSeeder::class);
     RawMaterialCategory::query()->where('name', 'Etiquetas')->sole()->update(['name' => 'ETIQUETAS']);
@@ -245,13 +257,23 @@ test('siembra un pedido por aprobar y uno retenido, también en una base que ya 
         ->and(SalesOrder::query()->where('status', SalesOrderStatus::PendingApproval->value)->count())->toBe(1);
 });
 
-test('los pedidos de demostración no se siembran en producción', function () {
-    userWithRole(SystemRole::SuperAdmin);
+// Producción solo recibe la base: los datos reales llegan por el importador o por pantalla, y las bodegas de cada usuario
+// se asignan a mano.
+test('en producción la siembra completa deja solo la base', function () {
+    $users = [userWithRole(SystemRole::SuperAdmin), userWithRole(SystemRole::Admin), userWithRole(SystemRole::Commercial)];
     app()->detectEnvironment(fn () => 'production');
 
-    $this->artisan('db:seed', ['--class' => SalesOrderSeeder::class, '--force' => true])->assertSuccessful();
+    $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
 
-    expect(SalesOrder::query()->exists())->toBeFalse();
+    expect(UnitOfMeasure::query()->exists())->toBeTrue()
+        ->and(Warehouse::query()->exists())->toBeTrue()
+        ->and(User::query()->count())->toBe(3)
+        ->and(collect($users)->contains(fn (User $user): bool => $user->warehouses()->exists()))->toBeFalse();
+
+    foreach ([RawMaterialFamily::class, RawMaterialCategory::class, RawMaterial::class, ProductCategory::class, Product::class,
+        InventoryBatch::class, ProductVariant::class, Formula::class, SalesOrder::class] as $model) {
+        expect($model::query()->exists())->toBeFalse("{$model} no debe sembrarse en producción");
+    }
 });
 
 // La imagen del servidor se compila sin dependencias de desarrollo: Faker no está, y las factories lo usan. Un seeder

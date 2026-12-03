@@ -14,6 +14,14 @@ class WarehouseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Solo la primera vez, con la tabla vacía: después las bodegas se editan desde la aplicación (o con una migración de
+        // datos), y buscarlas otra vez volvería a crear una renombrada con su nombre viejo.
+        if (Warehouse::query()->exists()) {
+            $this->command?->info('Warehouse: ya hay registros, se omite.');
+
+            return;
+        }
+
         $warehouses = [
             [
                 'name' => 'Planta Cali',

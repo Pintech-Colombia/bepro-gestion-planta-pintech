@@ -16,20 +16,24 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Seeders de configuración base (requeridos)
+        // Base: en todos los entornos.
         $this->call([
-            UnitsOfMeasureSeeder::class,      // Unidades: gr, kg, l, gl, u
-            RawMaterialCategorySeeder::class, // Categorías materia prima
-            RawMaterialSeeder::class,         // Materias primas
-            ProductCategorySeeder::class,      // Categorías productos
-            WarehouseSeeder::class,            // Bodegas
+            UnitsOfMeasureSeeder::class,
+            WarehouseSeeder::class,
+            RolePermissionSeeder::class,
         ]);
 
-        // Seeders de datos de negocio y operación
+        // Usuarios de prueba y sus bodegas: solo en local y testing.
         $this->call([
-            RolePermissionSeeder::class,
             UserSeeder::class,
             WarehouseUserSeeder::class,
+        ]);
+
+        // Datos de prueba (`DemoDataSeeder`): local, testing y staging; nunca producción.
+        $this->call([
+            RawMaterialCategorySeeder::class,
+            RawMaterialSeeder::class,
+            ProductCategorySeeder::class,
             ProductSeeder::class,
             InventoryBatchSeeder::class,
             ProductVariantSeeder::class,

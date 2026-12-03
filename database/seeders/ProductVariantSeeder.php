@@ -9,9 +9,8 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
-use Illuminate\Database\Seeder;
 
-class ProductVariantSeeder extends Seeder
+class ProductVariantSeeder extends DemoDataSeeder
 {
     /**
      * Run the database seeds.

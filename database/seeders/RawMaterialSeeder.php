@@ -7,13 +7,12 @@ namespace Database\Seeders;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\UnitOfMeasure;
-use Illuminate\Database\Seeder;
 
 /**
  * Seeder for RawMaterial model.
  * Organizado por categorías: Químicos, Envases Metálicos, Envases Plásticos.
  */
-class RawMaterialSeeder extends Seeder
+class RawMaterialSeeder extends DemoDataSeeder
 {
     /**
      * Run the database seeds.

@@ -10,19 +10,12 @@ use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\RawMaterialLotNumberGenerator;
 use App\Services\RawMaterialReferencePriceService;
-use App\Support\DeploymentEnvironment;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-class InventoryBatchSeeder extends Seeder
+class InventoryBatchSeeder extends DemoDataSeeder
 {
     public function run(): void
     {
-        // Lotes de prueba (proveedor ficticio): en desarrollo, pruebas y staging. Nunca en producción.
-        if (! DeploymentEnvironment::allowsDemoData()) {
-            return;
-        }
-
         $cali = Warehouse::where('name', 'Planta Cali')->first();
 
         if (! $cali) {
