@@ -46,7 +46,7 @@ class StoreProductVariantRequest extends FormRequest
         return [
             'code' => ['bail', 'required', 'string', 'max:80', ...TextFormat::Code->rules(), Rule::unique('product_variants', 'code')->ignore($current?->id)],
             'unit_of_measure_id' => $this->activeOrCurrentRules('unit_of_measures', 'unit_of_measure_id', $current?->unit_of_measure_id),
-            'presentation_value' => ['bail', 'nullable', ...NumberType::Quantity->rules(ProductVariant::MAX_PRESENTATION_VALUE), 'gt:0'],
+            'presentation_value' => ['bail', 'required', ...NumberType::Quantity->rules(ProductVariant::MAX_PRESENTATION_VALUE), 'gt:0'],
             // La presentación identifica la variante: única dentro del producto sin distinguir mayúsculas, contando las
             // desactivadas (esas se reactivan, no se repiten). La cuida también el índice de la base.
             'presentation_label' => [
@@ -86,7 +86,7 @@ class StoreProductVariantRequest extends FormRequest
     {
         $this->merge($this->normalizedText(['code' => TextFormat::Code, 'presentation_label' => TextFormat::Name]));
 
-        foreach (['presentation_value', 'package_raw_material_id', 'label_raw_material_id'] as $key) {
+        foreach (['package_raw_material_id', 'label_raw_material_id'] as $key) {
             if ($this->has($key) && ($this->input($key) === '' || $this->input($key) === null)) {
                 $this->merge([$key => null]);
             }

@@ -55,7 +55,7 @@ export type ClientOption = {
 export type VariantOption = {
     id: number;
     presentation_label: string;
-    presentation_value: number | null;
+    presentation_value: number;
     sales_price: number | null;
 };
 

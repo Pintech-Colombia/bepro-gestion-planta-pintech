@@ -58,6 +58,7 @@ function approvalTestVariant(): ProductVariant
         'product_id' => $product->id,
         'code' => 'APR-001',
         'presentation_label' => 'Galón',
+        'presentation_value' => 1,
         'unit_of_measure_id' => $unit->id,
         'is_active' => true,
     ]);

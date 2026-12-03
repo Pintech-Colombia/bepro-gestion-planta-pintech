@@ -67,6 +67,19 @@ test('crear una presentación la exige', function (?string $label): void {
     'solo espacios' => ['   '],
 ]);
 
+test('crear o editar una presentación exige su contenido en galones', function (?string $value): void {
+    $this->post(route('products.variants.store', $this->product), variantPresentationPayload($this, ['presentation_value' => $value]))
+        ->assertSessionHasErrors('presentation_value');
+    $this->patch(route('products.variants.update', [$this->product, $this->galon]), variantPresentationPayload($this, ['code' => $this->galon->code, 'presentation_label' => 'Galón', 'presentation_value' => $value]))
+        ->assertSessionHasErrors('presentation_value');
+
+    expect(ProductVariant::query()->count())->toBe(1)
+        ->and($this->galon->fresh()->presentation_value)->toBe('1.0000');
+})->with([
+    'sin contenido' => [null],
+    'vacío' => [''],
+]);
+
 test('crear una presentación que el producto ya tiene da el mensaje, sin distinguir mayúsculas', function (string $label): void {
     $this->post(route('products.variants.store', $this->product), variantPresentationPayload($this, ['presentation_label' => $label]))
         // El mensaje repite lo escrito, ya sin los espacios de los extremos.
@@ -129,6 +142,7 @@ test('el índice de la base rechaza la misma presentación en un producto, sin d
         'code' => $code,
         'unit_of_measure_id' => $this->unit->id,
         'presentation_label' => $label,
+        'presentation_value' => 1,
         'is_active' => true,
     ]));
 
@@ -140,6 +154,7 @@ test('el índice de la base rechaza la misma presentación en un producto, sin d
         'code' => 'VAR-DIRECTA-3',
         'unit_of_measure_id' => $this->unit->id,
         'presentation_label' => 'Galón',
+        'presentation_value' => 1,
         'is_active' => true,
     ]);
 

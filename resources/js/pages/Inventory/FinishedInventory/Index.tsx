@@ -49,7 +49,7 @@ type InventoryRow = {
         id: number;
         code: string | null;
         presentation_label: string;
-        presentation_value: number | null;
+        presentation_value: number;
     } | null;
     warehouse: {
         id: number;

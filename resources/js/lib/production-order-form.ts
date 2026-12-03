@@ -44,8 +44,8 @@ export function mapPackagingPlanToFormRow(
 ): ProductionOrderPackagingFormRow {
     return {
         id: pack.id,
-        presentation: pack.product_variant?.presentation_label ?? 'Unidad',
-        presentation_value: pack.product_variant?.presentation_value ?? 1,
+        presentation: pack.product_variant.presentation_label,
+        presentation_value: pack.product_variant.presentation_value,
         planned_units: pack.planned_units,
         actual_units: edited
             ? edited.actual_units

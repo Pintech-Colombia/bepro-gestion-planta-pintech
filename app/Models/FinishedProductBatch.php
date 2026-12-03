@@ -112,8 +112,7 @@ class FinishedProductBatch extends Model
     /**
      * Los kilos de una unidad del lote: galones de su presentación × peso por galón real de la OP que lo fabricó. La
      * única cuenta de kilos por unidad de un lote: la usan la pantalla, la cantidad que propone el buscador y el consumo al
-     * completar (que la fija en la fuente). Sin valor de presentación cuenta 1 galón (la regla de
-     * `VariantPricingService`). Nulo si la OP no tiene peso por galón.
+     * completar (que la fija en la fuente). Nulo si la OP no tiene peso por galón.
      */
     public function kgPerUnit(): ?string
     {
@@ -126,7 +125,7 @@ class FinishedProductBatch extends Model
             return null;
         }
 
-        $gallons = (string) ($this->productVariant?->presentation_value ?? '1');
+        $gallons = (string) $this->productVariant->presentation_value;
 
         return $calculator->round($calculator->mul($gallons, (string) $density, 8), 4);
     }

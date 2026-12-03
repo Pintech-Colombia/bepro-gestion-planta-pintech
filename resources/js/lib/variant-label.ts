@@ -6,11 +6,7 @@ import { formatKind } from '@/lib/formatters';
  */
 export function variantPresentationLabel(variant: {
     presentation_label: string;
-    presentation_value: number | string | null;
+    presentation_value: number | string;
 }): string {
-    if (variant.presentation_value === null) {
-        return variant.presentation_label;
-    }
-
     return `${variant.presentation_label} (${formatKind(variant.presentation_value, 'quantity')} gal)`;
 }

@@ -40,6 +40,7 @@ function createTestProduct(): array
         'product_id' => $product->id,
         'code' => 'VAR-001',
         'presentation_label' => 'Test Variant',
+        'presentation_value' => 1,
         'unit_of_measure_id' => $uom->id,
         'is_active' => true,
     ]);

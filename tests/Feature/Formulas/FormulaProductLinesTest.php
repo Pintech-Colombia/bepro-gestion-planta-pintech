@@ -404,18 +404,6 @@ it('la ficha costea una línea «con presentación» aunque la pantalla cargue l
         );
 });
 
-it('una presentación sin valor cuenta como 1 galón, como en la lista de precios', function () {
-    DB::table('product_variants')->where('id', $this->whiteGallon->id)->update(['presentation_value' => null]);
-    $line = new FormulaDetail([
-        'product_id' => $this->white->id,
-        'costing_basis' => FormulaLineCostingBasis::Presentation,
-        'costing_variant_id' => $this->whiteGallon->id,
-    ]);
-    $line->id = 998;
-
-    expect(app(ProductLineTheoreticalCost::class)->forLines([$line])[998]['cost_per_kg'])->toBe('11400.0000');
-});
-
 it('no encola la cadena para un producto que no es ingrediente de nadie', function () {
     Queue::fake();
 

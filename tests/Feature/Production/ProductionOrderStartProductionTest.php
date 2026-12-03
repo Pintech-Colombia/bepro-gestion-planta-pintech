@@ -73,6 +73,7 @@ beforeEach(function () {
         'code' => 'VAR-START',
         'unit_of_measure_id' => $uom->id,
         'presentation_label' => 'Galón',
+        'presentation_value' => 1,
         'is_active' => true,
     ]);
 });

@@ -19,10 +19,11 @@ test('el esquema incluye tabla de variantes de producto', function () {
         'presentation_label',
     ]))->toBeTrue();
 
-    // Portable entre SQLite (tests) y PostgreSQL (dev y producción). La presentación identifica la variante: la columna
-    // `name` ya no existe y el índice único de la presentación sigue en su lugar.
+    // Portable entre SQLite (tests) y PostgreSQL (dev y producción). La presentación identifica la variante y su contenido
+    // es obligatorio: la columna `name` ya no existe y el índice único de la presentación sigue en su lugar.
     $columns = collect(Schema::getColumns('product_variants'))->keyBy('name');
     expect($columns['presentation_label']['nullable'])->toBeFalse()
+        ->and($columns['presentation_value']['nullable'])->toBeFalse()
         ->and($columns->has('name'))->toBeFalse()
         ->and(collect(Schema::getIndexes('product_variants'))->pluck('name'))
         ->toContain('product_variants_product_presentation_lower_unique');

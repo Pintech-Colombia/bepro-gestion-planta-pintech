@@ -282,7 +282,7 @@ se ve el producto, se nombra «Producto · Presentación» (`ProductVariant::dis
 | `product_id` | BIGINT |  | FK → `products` (RESTRICT) |
 | `code` | VARCHAR(80) |  | UNIQUE. En mayúsculas (`TextFormat::Code`) |
 | `unit_of_measure_id` | BIGINT |  | FK → `unit_of_measures` (RESTRICT) |
-| `presentation_value` | DECIMAL(12,4) | sí |  |
+| `presentation_value` | DECIMAL(12,4) |  | Contenido en galones, obligatorio (antes vacío contaba como 1) |
 | `presentation_label` | VARCHAR(50) |  | UNIQUE por producto sin distinguir mayúsculas, contando las inactivas (`product_variants_product_presentation_lower_unique` sobre `(product_id, LOWER(presentation_label))`) |
 | `current_cost` | DECIMAL(16,4) | sí |  |
 | `current_price` | DECIMAL(16,4) | sí |  |

@@ -14,7 +14,7 @@ import { newRowKey } from '@/lib/row-key';
 export type SalesOrderVariantOption = {
     id: number;
     presentation_label: string;
-    presentation_value: number | null;
+    presentation_value: number;
 };
 
 export type SalesOrderProductOption = {

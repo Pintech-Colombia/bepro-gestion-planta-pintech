@@ -145,8 +145,7 @@ class ProductLineTheoreticalCost
             return [...$result, 'reason' => $variant->unpricedMaterialCodes() !== [] ? self::REASON_UNPRICED_PACKAGING : self::REASON_MISSING_SOURCE_COST];
         }
 
-        // Sin valor de presentación, 1 galón: la misma regla que `VariantPricingService`.
-        $kilosPerUnit = $this->calculator->mul((string) ($variant->presentation_value ?? 1), $density, self::SCALE);
+        $kilosPerUnit = $this->calculator->mul((string) $variant->presentation_value, $density, self::SCALE);
 
         if (! $this->calculator->isPositive($kilosPerUnit)) {
             return [...$result, 'reason' => self::REASON_MISSING_DENSITY];

@@ -37,7 +37,7 @@ class VariantPricingService
         bool $forceRefresh = false
     ): void {
         $bulkCostStr = (string) $bulkCost;
-        $presentationValue = (string) ($variant->presentation_value ?? 1);
+        $presentationValue = (string) $variant->presentation_value;
         $packageUnitCostStr = (string) $packageUnitCost;
 
         $variantCostProduct = $this->calculator->mul($bulkCostStr, $presentationValue, 4);

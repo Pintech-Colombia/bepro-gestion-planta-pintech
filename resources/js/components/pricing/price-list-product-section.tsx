@@ -23,7 +23,7 @@ export type PriceListVariantRow = {
     id: number;
     code: string | null;
     presentation_label: string;
-    presentation_value: number | null;
+    presentation_value: number;
     current_price?: string | number | null;
     sales_price: number | null;
     available_stock: number;

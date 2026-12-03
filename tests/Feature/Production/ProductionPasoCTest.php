@@ -84,6 +84,7 @@ beforeEach(function () {
         'code' => 'VAR-001',
         'unit_of_measure_id' => $uom->id,
         'presentation_label' => 'Galón',
+        'presentation_value' => 1,
         'is_active' => true,
     ]);
 });
@@ -667,6 +668,7 @@ test('it creates separate finished inventory records per variant when packaging 
         'code' => 'VAR-002',
         'unit_of_measure_id' => $firstVariant->unit_of_measure_id,
         'presentation_label' => 'Cuarto',
+        'presentation_value' => 0.25,
         'is_active' => true,
     ]);
 

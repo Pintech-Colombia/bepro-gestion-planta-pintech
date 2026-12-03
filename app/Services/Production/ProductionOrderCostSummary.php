@@ -189,7 +189,7 @@ class ProductionOrderCostSummary
                 'id' => (int) $plan->id,
                 'units' => (string) $plan->actual_units,
                 'bulk_unit_cost' => $costPerGallon !== null
-                    ? $this->calculator->mul($costPerGallon, (string) ($plan->productVariant?->presentation_value ?? '1'), 4)
+                    ? $this->calculator->mul($costPerGallon, (string) $plan->productVariant->presentation_value, 4)
                     : '0',
                 'unit_cost' => (string) ($entryCostByVariant->get($plan->product_variant_id)?->cost_price ?? '0'),
             ])
