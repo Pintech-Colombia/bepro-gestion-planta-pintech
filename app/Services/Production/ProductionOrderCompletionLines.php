@@ -28,7 +28,7 @@ class ProductionOrderCompletionLines
 
     /**
      * Con la OP ya bloqueada (nadie puede agregar ni quitar líneas mientras tanto), 422 si lo enviado no es exactamente
-     * lo de la orden: ingredientes, presentaciones, productos usados y sus lotes con sus datos reales, y los IDs de los
+     * lo de la orden: ingredientes, presentaciones, productos usados y sus lotes con sus unidades, y los IDs de los
      * ajustes y los saldos consumidos que mostraba la pantalla (quien aprueba firma el costo que vio). Los productos y los
      * lotes pueden no venir: entonces la orden no puede tener ninguno.
      *

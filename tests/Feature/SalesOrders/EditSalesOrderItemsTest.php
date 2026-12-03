@@ -408,6 +408,29 @@ it('no aprueba un pedido cuyos productos cambiaron después de abrir la pantalla
         ->and($order->fresh()->approved_by)->toBeNull();
 });
 
+it('avisa que el pedido cambió, y no un error de cantidad, en una aprobación parcial de una pantalla vieja', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    // La coordinadora abrió con 10 y escribe 8; mientras tanto el comercial bajó la línea a 5.
+    $seen = $order->linesVersion();
+    $lines = $order->items()->get();
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 5;
+    $this->actingAs($this->commercial)
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $seen, 'items' => $payload])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'lines_version' => $seen,
+        'is_partial' => true,
+        'note' => 'Falta cupo',
+        'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => $line->id === $lines[0]->id ? 8 : 2])->all(),
+    ])
+        ->assertSessionHasErrors(['sales_order' => SalesOrderDecisionLock::LINES_CHANGED])
+        ->assertSessionDoesntHaveErrors(['items.0.approved_quantity']);
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval);
+});
+
 it('no guarda un formulario de productos abierto antes de una aprobación parcial', function () {
     $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
     // El formulario se abrió con 10; mientras tanto se aprobaron 4 y las otras 6 pasaron a un pedido retenido.

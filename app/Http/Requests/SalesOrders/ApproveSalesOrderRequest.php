@@ -6,6 +6,7 @@ namespace App\Http\Requests\SalesOrders;
 
 use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Enums\NumberType;
+use App\Http\Requests\Concerns\ChecksSeenSalesOrderLines;
 use App\Http\Requests\Concerns\ReadsIdInput;
 use App\Models\SalesOrder;
 use App\Support\NumberFormat;
@@ -14,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 class ApproveSalesOrderRequest extends FormRequest
 {
-    use ReadsIdInput;
+    use ChecksSeenSalesOrderLines, ReadsIdInput;
 
     /** @var array<int, int>|null Cantidad pedida por id de línea, leída una vez. */
     private ?array $orderLines = null;

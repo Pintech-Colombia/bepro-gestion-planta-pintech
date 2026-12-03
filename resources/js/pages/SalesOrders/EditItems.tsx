@@ -56,20 +56,28 @@ function EditItemsForm({
 }: Props) {
     // Aviso del bloqueo (`SalesOrderDecisionLock`): lo recibe la página, porque el formulario que lo provocó se desmontó.
     const { errors: pageErrors } = usePage().props;
-    const { data, setData, put, processing, errors, clearErrors, transform } =
-        useForm({
-            items: order.items.map((item) =>
-                newSalesOrderItemRow({
-                    product_id: String(item.product_id),
-                    product_variant_id:
-                        item.product_variant_id === null
-                            ? ''
-                            : String(item.product_variant_id),
-                    quantity: String(item.quantity),
-                    color: item.color ?? '',
-                }),
-            ) as SalesOrderItemRow[],
-        });
+    const {
+        data,
+        setData,
+        put,
+        processing,
+        errors,
+        clearErrors,
+        transform,
+        isDirty,
+    } = useForm({
+        items: order.items.map((item) =>
+            newSalesOrderItemRow({
+                product_id: String(item.product_id),
+                product_variant_id:
+                    item.product_variant_id === null
+                        ? ''
+                        : String(item.product_variant_id),
+                quantity: String(item.quantity),
+                color: item.color ?? '',
+            }),
+        ) as SalesOrderItemRow[],
+    });
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -108,9 +116,15 @@ function EditItemsForm({
                         clearErrors={clearErrors}
                     />
 
+                    {/* El del formulario si no se rearmó (el pedido cambió de estado); el de la página si se rearmó con las
+                        líneas nuevas, hasta que se empieza a corregir. */}
                     <FormError
                         id="sales_order"
-                        message={pageErrors.sales_order}
+                        message={
+                            (errors as Partial<Record<string, string>>)
+                                .sales_order ??
+                            (isDirty ? undefined : pageErrors.sales_order)
+                        }
                     />
 
                     <FormActions

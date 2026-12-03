@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\SalesOrders;
 
+use App\Http\Requests\Concerns\ChecksSeenSalesOrderLines;
 use App\Http\Requests\Concerns\SalesOrderItemRules;
 use App\Models\SalesOrder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,7 +16,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class UpdateSalesOrderItemsRequest extends FormRequest
 {
-    use SalesOrderItemRules;
+    use ChecksSeenSalesOrderLines, SalesOrderItemRules;
 
     public function authorize(): bool
     {

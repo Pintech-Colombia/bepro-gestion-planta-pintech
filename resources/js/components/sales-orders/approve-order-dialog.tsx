@@ -113,11 +113,12 @@ function ApproveOrderForm({
     staleError?: string;
     onClose: () => void;
 }) {
-    const { data, setData, post, transform, processing, errors } = useForm({
-        is_partial: false,
-        note: '',
-        items: initialLines(items),
-    });
+    const { data, setData, post, transform, processing, errors, isDirty } =
+        useForm({
+            is_partial: false,
+            note: '',
+            items: initialLines(items),
+        });
     const fieldErrors = errors as Partial<Record<string, string>>;
 
     const setApproved = (index: number, value: string) =>
@@ -274,7 +275,10 @@ function ApproveOrderForm({
                 {/* El pedido cambió de estado o de productos mientras se escribía (SalesOrderDecisionLock). */}
                 <FormError
                     id="sales_order"
-                    message={fieldErrors.sales_order ?? staleError}
+                    message={
+                        fieldErrors.sales_order ??
+                        (isDirty ? undefined : staleError)
+                    }
                 />
             </DialogBody>
 

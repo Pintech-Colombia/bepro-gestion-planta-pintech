@@ -113,7 +113,8 @@ trait ProductionConsumptionRules
     /**
      * «Productos a usar» al entregar: lo real gastado de cada línea de producto, en kilos (como lo real de cada materia
      * prima), y, por cada lote, si quedó producto en un envase abierto y cuánto pesó (por defecto no quedó). Las unidades
-     * que salen son las de la fuente, no se piden aquí. Que lo que quedó no pase de una unidad lo revisa la acción, con el
+     * que salen son siempre las de la fuente: `units` viaja solo para compararlo con la orden
+     * (`ProductionOrderCompletionLines::ensureMatches`), nunca como lo que se descuenta. Que lo que quedó no pase de una unidad lo revisa la acción, con el
      * lote.
      *
      * @return array<string, mixed>

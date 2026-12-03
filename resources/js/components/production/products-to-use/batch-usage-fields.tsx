@@ -134,7 +134,7 @@ export function BatchUsageFields({
     usage: ProductionOrderBatchUsageRow;
     lineActualKg: ProductionOrderProductLineUsageRow['actual_kg'] | null;
     onChange: (
-        patch: Partial<Omit<ProductionOrderBatchUsageRow, 'id'>>,
+        patch: Partial<Omit<ProductionOrderBatchUsageRow, 'id' | 'units'>>,
     ) => void;
     fieldId: (field: string) => string;
     errors: Record<string, string | undefined>;

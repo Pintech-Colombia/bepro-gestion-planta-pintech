@@ -53,7 +53,7 @@ class BatchSourceDrawdown
      * quedó no pasa de una unidad. 422 si una línea de la fórmula no tiene ninguna fuente: lo normal es un olvido y la
      * orden quedaría sin ese costo.
      *
-     * @param  list<array<string, mixed>>  $rows  `batch_consumptions` validado: id, has_leftover, leftover_kg
+     * @param  list<array<string, mixed>>  $rows  `batch_consumptions` validado: id, units (solo para comparar, ya hecho), has_leftover, leftover_kg
      * @param  list<array<string, mixed>>  $lineRows  `product_lines` validado: id, actual_kg
      */
     public function recordUsage(ProductionOrder $lockedOrder, array $rows, array $lineRows = []): void
