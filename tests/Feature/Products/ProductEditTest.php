@@ -10,6 +10,7 @@ use App\Models\Formula;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
+use App\Models\QuotationItem;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -245,4 +246,22 @@ test('a product editor without products.deactivate cannot change is_active', fun
         ->assertForbidden();
 
     expect((bool) $this->product->fresh()->is_active)->toBe($originalActive);
+});
+
+test('the product description has the same limit as the quotation line it fills', function (): void {
+    $payload = [
+        'name' => 'Producto con descripción',
+        'category_id' => $this->category->id,
+        'unit_of_measure_id' => $this->uom->id,
+        'cif_percentage' => 25,
+        'price_threshold' => 3,
+    ];
+
+    // Una línea nueva de cotización nace con esta descripción: más larga no cabría en ella.
+    actingAs($this->admin)
+        ->post(route('products.store'), [...$payload, 'description' => str_repeat('a', QuotationItem::DESCRIPTION_MAX_LENGTH + 1)])
+        ->assertSessionHasErrors('description');
+    actingAs($this->admin)
+        ->post(route('products.store'), [...$payload, 'description' => str_repeat('a', QuotationItem::DESCRIPTION_MAX_LENGTH)])
+        ->assertSessionDoesntHaveErrors('description');
 });

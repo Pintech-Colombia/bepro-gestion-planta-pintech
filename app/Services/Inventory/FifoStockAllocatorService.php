@@ -31,10 +31,30 @@ class FifoStockAllocatorService
     }
 
     /**
+     * El costo por unidad de cada requerimiento: su costo total (`estimateMaterialCostsForPlanning`) entre la cantidad.
+     *
      * @param  array<int, float|int|string>  $requirementsByMaterialId
      * @return array<int, string>
      */
     public function estimateMaterialUnitCostsForPlanning(int $warehouseId, array $requirementsByMaterialId): array
+    {
+        $unitCosts = [];
+
+        foreach ($this->estimateMaterialCostsForPlanning($warehouseId, $requirementsByMaterialId) as $materialId => $cost) {
+            $unitCosts[$materialId] = $this->calculator->div($cost, $this->calculator->round((string) $requirementsByMaterialId[$materialId], 4), 4);
+        }
+
+        return $unitCosts;
+    }
+
+    /**
+     * El costo total de cada requerimiento, sin pasar por el promedio redondeado: quien resta dos estimaciones de la misma
+     * MP (la vista previa de la OP) obtiene la diferencia exacta.
+     *
+     * @param  array<int, float|int|string>  $requirementsByMaterialId
+     * @return array<int, string>
+     */
+    public function estimateMaterialCostsForPlanning(int $warehouseId, array $requirementsByMaterialId): array
     {
         if ($requirementsByMaterialId === []) {
             return [];
@@ -62,29 +82,27 @@ class FifoStockAllocatorService
             ->get(['id', 'current_price', 'tracks_inventory'])
             ->keyBy('id');
 
-        $estimatedUnitCosts = [];
+        $estimatedCosts = [];
 
         foreach ($requirements as $materialId => $requiredQuantity) {
             /** @var RawMaterial|null $rawMaterial */
             $rawMaterial = $rawMaterials->get($materialId);
+            $referencePrice = (string) ($rawMaterial?->current_price ?? '0');
+            $required = $this->calculator->round($requiredQuantity, 4);
+            $atReferencePrice = $this->calculator->mul($required, $referencePrice, 4);
 
             if ($rawMaterial !== null && ! $rawMaterial->tracks_inventory) {
-                $estimatedUnitCosts[(int) $materialId] = (string) ($rawMaterial->current_price ?? '0');
+                $estimatedCosts[(int) $materialId] = $atReferencePrice;
 
                 continue;
             }
 
-            $batches = $batchesByMaterial->get($materialId, collect());
-            $estimatedUnitCost = $this->estimateUnitCostFromBatches($requiredQuantity, $batches, (string) ($rawMaterial?->current_price ?? '0'));
+            $estimatedCost = $this->estimateCostFromBatches($required, $batchesByMaterial->get($materialId, collect()), $referencePrice);
 
-            if ($this->calculator->cmp($estimatedUnitCost, '0') <= 0) {
-                $estimatedUnitCost = (string) ($rawMaterial?->current_price ?? '0');
-            }
-
-            $estimatedUnitCosts[(int) $materialId] = $estimatedUnitCost;
+            $estimatedCosts[(int) $materialId] = $this->calculator->cmp($estimatedCost, '0') <= 0 ? $atReferencePrice : $estimatedCost;
         }
 
-        return $estimatedUnitCosts;
+        return $estimatedCosts;
     }
 
     /**
@@ -280,16 +298,14 @@ class FifoStockAllocatorService
     }
 
     /**
-     * El costo por unidad de esa cantidad: los lotes en orden FIFO, cada uno a su precio, y lo que no alcancen, al precio de
+     * El costo de esa cantidad: los lotes en orden FIFO, cada uno a su precio, y lo que no alcancen, al precio de
      * referencia. Si solo se promediaran los lotes, 1 kg barato costearía los 20 kg que pide la orden. Sin precio de
      * referencia, lo que falta no suma, y el formulario de la orden lo avisa.
      *
      * @param  iterable<int, InventoryBatch>  $batches
      */
-    private function estimateUnitCostFromBatches(string|float $requiredQuantity, iterable $batches, string $referencePrice): string
+    private function estimateCostFromBatches(string $required, iterable $batches, string $referencePrice): string
     {
-        $required = $this->calculator->round((string) $requiredQuantity, 4);
-
         if ($this->calculator->cmp($required, '0') <= 0) {
             return '0';
         }
@@ -313,8 +329,6 @@ class FifoStockAllocatorService
             $remainingToEstimate = $this->calculator->sub($remainingToEstimate, $quantityToEstimate, 4);
         }
 
-        $estimatedCost = $this->calculator->add($estimatedCost, $this->calculator->mul($remainingToEstimate, $referencePrice, 4), 4);
-
-        return $this->calculator->div($estimatedCost, $required, 4);
+        return $this->calculator->add($estimatedCost, $this->calculator->mul($remainingToEstimate, $referencePrice, 4), 4);
     }
 }

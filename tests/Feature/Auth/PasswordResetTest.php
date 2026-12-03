@@ -134,3 +134,16 @@ test('a failed login with an invalid user agent is audited', function () {
 
     expect(Activity::query()->where('event', 'failed_login')->sole()->properties['user_agent'])->toBe('x?');
 });
+
+test('asking twice for an existing email answers the same as for an unknown one', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+
+    $this->post(route('password.email'), ['email' => $user->email])->assertSessionHas('status');
+    // El segundo pedido antes del minuto no envía otro correo, pero no dice «espera»: eso solo pasa si el correo existe.
+    $this->post(route('password.email'), ['email' => $user->email])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status');
+
+    Notification::assertSentToTimes($user, ResetPasswordNotification::class, 1);
+});

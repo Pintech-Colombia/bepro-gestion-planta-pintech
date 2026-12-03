@@ -58,7 +58,8 @@ class SaveProductionOrderOperationalDataAction
             'remnant_quantity_gallons' => $remnantGallons,
             'remnant_notes' => $data['remnant_notes'] ?? null,
             'density_kg_per_gallon' => $density,
-            'notes' => $data['notes'] ?? $order->notes,
+            // Vacía también se guarda: si el formulario la manda, es lo que quedó escrito (borrarla es válido).
+            'notes' => array_key_exists('notes', $data) ? $data['notes'] : $order->notes,
         ]);
 
         $order->loadMissing(['details', 'packagingPlans']);

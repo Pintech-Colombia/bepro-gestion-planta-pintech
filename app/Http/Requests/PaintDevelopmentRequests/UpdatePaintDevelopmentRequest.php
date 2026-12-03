@@ -15,8 +15,10 @@ class UpdatePaintDevelopmentRequest extends FormRequest
     {
         $request = $this->route('paintDevelopmentRequest');
 
+        // «Guardar y enviar» también envía: exige poder enviarla (`submit`), no solo editarla.
         return $request instanceof PaintDevelopmentRequest
-            && $this->user()?->can('update', $request);
+            && $this->user()?->can('update', $request)
+            && ($this->boolean('_draft', true) || $this->user()->can('submit', $request));
     }
 
     /**

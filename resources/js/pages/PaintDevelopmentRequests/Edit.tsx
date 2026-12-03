@@ -11,9 +11,13 @@ import {
 
 type Props = {
     request: RawPaintDevFormData & { id: number; request_number: number };
+    canSubmit: boolean;
 };
 
-export default function PaintDevelopmentRequestEdit({ request }: Props) {
+export default function PaintDevelopmentRequestEdit({
+    request,
+    canSubmit,
+}: Props) {
     return (
         <>
             <Head title={`Editar solicitud ${request.request_number}`} />
@@ -25,6 +29,7 @@ export default function PaintDevelopmentRequestEdit({ request }: Props) {
                 title="Editar solicitud de desarrollo"
                 saveLabel="Guardar cambios"
                 submitLabel="Guardar y enviar"
+                canSubmit={canSubmit}
             />
         </>
     );

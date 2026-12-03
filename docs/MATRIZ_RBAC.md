@@ -147,7 +147,7 @@ combinación, se crea un rol nuevo.
 | | `paint_development_requests.view_all` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ |
 | | `paint_development_requests.create` | [x] | [x] | [ ] | [ ] | [x] | [x] | |
 | | `paint_development_requests.edit` | [x] | [x] | [ ] | [ ] | [x] | [x] | Solo en borrador. |
-| | `paint_development_requests.submit` | [x] | [x] | [ ] | [ ] | [x] | [x] | |
+| | `paint_development_requests.submit` | [x] | [x] | [ ] | [ ] | [x] | [x] | También «Guardar y enviar» al crear o editar: sin él, solo se guarda en borrador. |
 | | `paint_development_requests.update_status` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | En revisión → aprobada/rechazada. ⚠️ hoy lo hace Producción; pasa a solo Admin. |
 | | `paint_development_requests.export_pdf` | [x] | [x] | [ ] | [ ] | [x] | [x] | |
 | **Alertas** | `alerts.view` | [x] | [x] | [x] | [ ] | [ ] | [x] | Incluye la campana de notificaciones de la cabecera. |

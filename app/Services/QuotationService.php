@@ -90,7 +90,9 @@ class QuotationService
                 $lockedQuotation->keptRecords()['variant_ids'],
             );
 
-            $quotation->update([
+            // Sobre la copia bloqueada: la del controlador se leyó antes de esperar el bloqueo, y con ella una edición
+            // simultánea dejaba los totales de una y las líneas de la otra.
+            $lockedQuotation->update([
                 'client_id' => $data['client_id'],
                 'client_business_name' => $data['client_business_name'] ?? null,
                 'client_nit' => $data['client_nit'] ?? null,
@@ -100,7 +102,7 @@ class QuotationService
                 'line' => $data['line'] ?? null,
                 'thickness_mils' => $data['thickness_mils'] ?? null,
                 'application_method' => $data['application_method'] ?? null,
-                'quotation_date' => $data['quotation_date'] ?? $quotation->quotation_date,
+                'quotation_date' => $data['quotation_date'] ?? $lockedQuotation->quotation_date,
                 'validity_days' => $data['validity_days'] ?? null,
                 'payment_method' => $data['payment_method'] ?? null,
                 'delivery_time' => $data['delivery_time'] ?? null,
@@ -112,9 +114,9 @@ class QuotationService
                 'total' => $totals['total'],
             ]);
 
-            $this->syncItems($quotation, $preparedItems);
+            $this->syncItems($lockedQuotation, $preparedItems);
 
-            return $quotation->fresh(['client', 'creator', 'items.product', 'items.productVariant']);
+            return $lockedQuotation->fresh(['client', 'creator', 'items.product', 'items.productVariant']);
         });
     }
 

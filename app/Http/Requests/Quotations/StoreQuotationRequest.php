@@ -11,6 +11,7 @@ use App\Enums\QuotationValidity;
 use App\Http\Requests\Concerns\ClientContactRules;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
+use App\Models\QuotationItem;
 use App\Rules\PlantDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Collection;
@@ -130,7 +131,7 @@ class StoreQuotationRequest extends FormRequest
                 },
             ],
             'items.*.type' => ['nullable', Rule::enum(QuotationItemType::class)],
-            'items.*.description' => ['nullable', 'string', 'max:255'],
+            'items.*.description' => ['nullable', 'string', 'max:'.QuotationItem::DESCRIPTION_MAX_LENGTH],
             'items.*.color' => ['nullable', 'string', 'max:100'],
             'items.*.quantity' => ['required', ...NumberType::Units->rules(), 'min:1'],
             'items.*.price_adjustment_pct' => ['nullable', ...NumberType::Percentage->rules('99.99'), 'min:-100'],
