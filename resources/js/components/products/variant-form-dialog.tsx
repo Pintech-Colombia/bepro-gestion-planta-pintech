@@ -31,7 +31,7 @@ export type ProductVariantItem = {
     id: number;
     code: string;
     unit_of_measure_id: number;
-    presentation_value: string | number | null;
+    presentation_value: string | number;
     presentation_label: string;
     current_cost?: string | number | null;
     current_price?: string | null;
@@ -95,10 +95,7 @@ function variantFormData(variant: ProductVariantItem) {
     return {
         code: variant.code,
         unit_of_measure_id: String(variant.unit_of_measure_id),
-        presentation_value:
-            variant.presentation_value != null
-                ? String(variant.presentation_value)
-                : '',
+        presentation_value: String(variant.presentation_value),
         presentation_label: variant.presentation_label,
         package_raw_material_id:
             variant.package_raw_material_id != null
@@ -298,6 +295,12 @@ export function VariantFormDialog({
                         <div className="space-y-2">
                             <Label htmlFor="presentation_value">
                                 Valor Presentación (en galones)
+                                <span
+                                    className="ml-0.5 text-destructive"
+                                    aria-hidden="true"
+                                >
+                                    *
+                                </span>
                             </Label>
                             <DecimalInput
                                 id="presentation_value"
@@ -307,6 +310,8 @@ export function VariantFormDialog({
                                     form.setData('presentation_value', value)
                                 }
                                 placeholder="Ej: 1, 3, 5 o 0,25"
+                                aria-required
+                                aria-invalid={!!form.errors.presentation_value}
                                 disabled={variant?.content_locked}
                             />
                             <p className="text-xs text-muted-foreground">

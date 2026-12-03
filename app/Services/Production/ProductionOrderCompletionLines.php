@@ -126,7 +126,7 @@ class ProductionOrderCompletionLines
                 continue;
             }
 
-            $presentationValue = (string) ($plan->productVariant->presentation_value ?? '1');
+            $presentationValue = (string) $plan->productVariant->presentation_value;
             $total = $this->calculator->add($total, $this->calculator->mul($units, $presentationValue, 4), 4);
         }
 

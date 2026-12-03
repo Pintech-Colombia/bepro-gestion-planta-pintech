@@ -26,7 +26,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int $product_id
  * @property string $code
  * @property int $unit_of_measure_id
- * @property string|null $presentation_value
+ * @property string $presentation_value
  * @property string $presentation_label
  * @property string|null $current_cost
  * @property string|null $current_price
@@ -218,17 +218,17 @@ class ProductVariant extends Model
     }
 
     /**
-     * Si la pantalla no deja tocar el contenido. Vacío sí: escribir el 1 galón que ya cuenta no lo cambia.
+     * Si la pantalla no deja tocar el contenido.
      */
     public function contentLocked(): bool
     {
-        return $this->presentation_value !== null && $this->hasHistory();
+        return $this->hasHistory();
     }
 
     /**
      * Si ese contenido cambia el actual y la presentación ya tiene historial.
      */
-    public function contentChangeBlocked(string|int|float|null $presentationValue): bool
+    public function contentChangeBlocked(string|int|float $presentationValue): bool
     {
         return $this->contentDiffers($presentationValue, $this->presentation_value) && $this->hasHistory();
     }
@@ -239,15 +239,15 @@ class ProductVariant extends Model
     public function contentChanged(): bool
     {
         return $this->wasChanged('presentation_value')
-            && $this->contentDiffers($this->getPrevious()['presentation_value'] ?? null, $this->presentation_value);
+            && $this->contentDiffers($this->getPrevious()['presentation_value'], $this->presentation_value);
     }
 
     /**
-     * Sin valor cuenta 1 galón (la regla de `VariantPricingService`): vacío y 1 son el mismo contenido.
+     * Compara como número: «5» y «5.0000» son el mismo contenido.
      */
-    private function contentDiffers(string|int|float|null $a, string|int|float|null $b): bool
+    private function contentDiffers(string|int|float $a, string|int|float $b): bool
     {
-        return app(DecimalCalculator::class)->cmp($a ?? '1', $b ?? '1') !== 0;
+        return app(DecimalCalculator::class)->cmp($a, $b) !== 0;
     }
 
     /**

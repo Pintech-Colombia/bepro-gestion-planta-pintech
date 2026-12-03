@@ -20,13 +20,4 @@ describe('variantPresentationLabel', () => {
             }),
         ).toBe('Cuarto (0,25 gal)');
     });
-
-    it('sin contenido, solo la presentación', () => {
-        expect(
-            variantPresentationLabel({
-                presentation_label: 'Unidad',
-                presentation_value: null,
-            }),
-        ).toBe('Unidad');
-    });
 });

@@ -280,12 +280,11 @@ class BuildProductionOrderShowDataAction
                 return $row;
             })->values(),
             'packaging_plans' => $productionOrder->packagingPlans->map(function (ProductionOrderPackagingPlan $plan) use ($productionOrder) {
-                $presentationValue = (float) ($plan->productVariant?->presentation_value ?? 1);
                 // Completada, vale solo el envase guardado al completar (vacío si la presentación no tenía): el documento
                 // cerrado no cambia si después se cambia el de la presentación. Antes de completar, el de la presentación.
                 $packageCode = $productionOrder->status === ProductionOrderStatus::Completed
                     ? $plan->packageRawMaterial?->code
-                    : $plan->productVariant?->packageRawMaterial?->code;
+                    : $plan->productVariant->packageRawMaterial?->code;
 
                 $row = [
                     'id' => $plan->id,
@@ -298,11 +297,11 @@ class BuildProductionOrderShowDataAction
                     'label_raw_material_id' => $plan->label_raw_material_id,
                     'label_code' => $plan->labelRawMaterial?->code,
                     'labels_used' => $plan->labels_used,
-                    'product_variant' => $plan->productVariant ? [
+                    'product_variant' => [
                         'id' => $plan->productVariant->id,
                         'presentation_label' => $plan->productVariant->presentation_label,
-                        'presentation_value' => $presentationValue,
-                    ] : null,
+                        'presentation_value' => (float) $plan->productVariant->presentation_value,
+                    ],
                 ];
 
                 // El costo de cada presentación va en `cost_summary.packaging`, con la misma cuenta que la tarjeta.

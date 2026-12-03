@@ -102,7 +102,7 @@ class ProductionCostCalculatorService
                 continue;
             }
 
-            $presentationValue = (string) ($variant->presentation_value ?? 1);
+            $presentationValue = (string) $variant->presentation_value;
             $distributedCost = $this->calculator->mul($bulkCostPerEquivalentUnit, $presentationValue, 4);
             $distributedCosts[(int) $variant->id] = $distributedCost;
         }

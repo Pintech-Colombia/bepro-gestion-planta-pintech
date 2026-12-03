@@ -247,7 +247,7 @@ class PreviewProductionOrderCostsAction
                 'id' => $planId,
                 'actual_units' => $actualUnits,
                 'product_variant_id' => (int) $plan->product_variant_id,
-                'presentation_value' => (string) ($plan->productVariant?->presentation_value ?? '1'),
+                'presentation_value' => (string) $plan->productVariant->presentation_value,
                 'package_raw_material_id' => $consumption['package_id'],
                 'new_containers' => $consumption['new_containers'] ?? '0',
                 'label_raw_material_id' => $consumption['label_id'],

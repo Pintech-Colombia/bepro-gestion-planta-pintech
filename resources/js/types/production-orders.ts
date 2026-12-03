@@ -33,8 +33,8 @@ export type ProductShortage = {
 export type VariantOption = {
     id: number;
     presentation_label: string;
-    /** Galones de la presentación, como string decimal; null si no tiene. */
-    presentation_value: string | null;
+    /** Galones de la presentación, como string decimal. */
+    presentation_value: string;
 };
 
 export type RawMaterialOption = {
@@ -116,12 +116,12 @@ export type ProductionOrderProductConsumptionReason = {
 
 export type ProductionOrderProductVariant = {
     presentation_label: string;
-    presentation_value?: number | null;
+    presentation_value: number;
 };
 
 export type ProductionOrderPackagingPlan = {
     id: number;
-    product_variant?: ProductionOrderProductVariant | null;
+    product_variant: ProductionOrderProductVariant;
     planned_units: FormNumberValue;
     actual_units?: FormNumberValue | null;
     /** Envase de la presentación: el que se descuenta al completar. */

@@ -37,7 +37,7 @@ type FinishedInventoryItem = {
         id: number;
         code: string | null;
         presentation_label: string;
-        presentation_value: number | null;
+        presentation_value: number;
     } | null;
 };
 
