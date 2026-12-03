@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Inventory;
 
 use App\Actions\Shared\DeleteUnusedRecordAction;
 use App\Actions\Warehouses\AssignWarehouseUsersAction;
-use App\Enums\Permission;
 use App\Filters\WarehouseFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\IndexWarehouseRequest;
@@ -38,12 +37,9 @@ class WarehouseController extends Controller
         $user = $request->user();
 
         $query = Warehouse::query()
+            ->visibleTo($user)
             ->withCount('users')
             ->latest('id');
-
-        if (! $user->can(Permission::WarehousesViewAll->value)) {
-            $query->whereHas('users', fn ($usersQuery) => $usersQuery->where('users.id', $user->id));
-        }
 
         $warehouses = (new WarehouseFilter($request))
             ->apply($query)

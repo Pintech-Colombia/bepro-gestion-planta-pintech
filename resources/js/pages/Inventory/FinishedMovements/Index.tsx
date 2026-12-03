@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/page-header';
 import Pagination from '@/components/pagination';
 import { RetryableError } from '@/components/retryable-error';
 import { StatusBadge } from '@/components/status-badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -40,7 +41,12 @@ import type {
 
 type DrawerMode = 'entry' | 'exit' | 'transfer';
 
-const DRAWER_FORM_PROPS = ['batches', 'warehouses', 'currentWarehouseId'];
+const DRAWER_FORM_PROPS = [
+    'batches',
+    'warehouses',
+    'destinationWarehouses',
+    'currentWarehouseId',
+];
 
 const drawerCopy: Record<
     DrawerMode,
@@ -78,6 +84,7 @@ export default function FinishedMovementsIndex({
     movements,
     batches,
     warehouses,
+    destinationWarehouses,
     warehouseOptions,
     typeOptions,
     reasonOptions,
@@ -410,7 +417,17 @@ export default function FinishedMovementsIndex({
                                 onRetry={() => openDrawer(drawerState.mode)}
                             />
                         </SheetBody>
-                    ) : batches && warehouses ? (
+                    ) : warehouses?.length === 0 ? (
+                        <SheetBody>
+                            <Alert variant="warning">
+                                <AlertDescription>
+                                    No tienes bodegas activas asignadas. Pide a
+                                    un administrador que te asigne una para
+                                    registrar movimientos.
+                                </AlertDescription>
+                            </Alert>
+                        </SheetBody>
+                    ) : batches && warehouses && destinationWarehouses ? (
                         drawerState.mode === 'entry' ? (
                             <FinishedEntryMovementForm
                                 batches={batches}
@@ -433,6 +450,7 @@ export default function FinishedMovementsIndex({
                             <FinishedTransferMovementForm
                                 batches={batches}
                                 warehouses={warehouses}
+                                destinationWarehouses={destinationWarehouses}
                                 defaultWarehouseId={currentWarehouseId}
                                 onSuccess={closeDrawerAfterSuccess}
                                 onCancel={closeDrawer}

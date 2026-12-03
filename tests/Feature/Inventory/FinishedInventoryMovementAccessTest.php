@@ -15,6 +15,7 @@ use App\Models\ProductVariant;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\FinishedInventory\FinishedInventoryMovementService;
 use Database\Seeders\RolePermissionSeeder;
 use Inertia\Testing\AssertableInertia;
 
@@ -137,6 +138,7 @@ it('shows finished inventory movement costs only to users with costs.view', func
     $admin = User::factory()->create()->assignRole('admin');
     $produccion = User::factory()->create()->assignRole(SystemRole::Production->value);
     $warehouse = Warehouse::factory()->create();
+    $produccion->warehouses()->attach($warehouse->id);
     $unit = UnitOfMeasure::factory()->create();
     $category = ProductCategory::create(['name' => 'PT costos']);
     $product = Product::create([
@@ -184,4 +186,79 @@ it('shows finished inventory movement costs only to users with costs.view', func
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('movement.cost_price')
             ->where('can.viewCosts', true));
+});
+
+/**
+ * Un lote con 20 unidades en la fábrica y 20 en el almacén, y el usuario de Producción con solo la fábrica asignada.
+ *
+ * @return array{0: User, 1: Warehouse, 2: Warehouse, 3: FinishedProductBatch}
+ */
+function assignedWarehouseFixture(): array
+{
+    $own = Warehouse::factory()->factory()->create();
+    $other = Warehouse::factory()->storage()->create();
+    $production = User::factory()->create()->assignRole(SystemRole::Production->value);
+    $production->warehouses()->attach($own->id);
+    $product = Product::factory()->create();
+    $batch = FinishedProductBatch::create([
+        'product_id' => $product->id,
+        'production_order_id' => ProductionOrder::factory()->create(['product_id' => $product->id])->id,
+        'product_variant_id' => ProductVariant::factory()->create(['product_id' => $product->id])->id,
+        'initial_quantity' => '40',
+        'entry_date' => '2026-09-01',
+    ]);
+
+    foreach ([$own, $other] as $warehouse) {
+        app(FinishedInventoryMovementService::class)->registerEntry($batch->id, $warehouse->id, '20', FinishedInventoryMovementReason::Production, $production->id);
+    }
+
+    return [$production, $own, $other, $batch];
+}
+
+it('shows only the movements of the assigned warehouses, also the inactive ones', function () {
+    [$production, $own, $other] = assignedWarehouseFixture();
+    $foreign = FinishedInventoryMovement::query()->where('warehouse_id', $other->id)->firstOrFail();
+    $mine = FinishedInventoryMovement::query()->where('warehouse_id', $own->id)->firstOrFail();
+
+    actingAs($production)->get(route('finished-inventory-movements.show', $foreign))->assertForbidden();
+    actingAs($production)->get(route('finished-inventory-movements.show', $mine))->assertOk();
+    actingAs($production)->get(route('finished-inventory-movements.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('movements.data', 1)
+            ->where('movements.data.0.id', $mine->id)
+            ->has('warehouseOptions', 1)
+            ->where('currentWarehouseId', $own->id)
+            ->reloadOnly(['batches', 'warehouses', 'destinationWarehouses'], fn (AssertableInertia $reload) => $reload
+                ->has('batches.0.stocks', 1)
+                ->where('batches.0.stocks.0.warehouse_id', $own->id)
+                ->has('warehouses', 1)
+                ->has('destinationWarehouses', Warehouse::query()->active()->count())));
+
+    // Desactivada, conserva su historial, pero ya no se registra en ella.
+    $own->update(['is_active' => false]);
+    actingAs($production)->get(route('finished-inventory-movements.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('movements.data', 1)
+            ->where('currentWarehouseId', null)
+            ->reloadOnly('warehouses', fn (AssertableInertia $reload) => $reload->has('warehouses', 0)));
+});
+
+it('registers only in the assigned warehouses, with any active warehouse as the transfer destination', function () {
+    [$production, $own, $other, $batch] = assignedWarehouseFixture();
+    $send = fn (Warehouse $warehouse, array $data) => actingAs($production)->post(route('finished-inventory-movements.store'), [
+        'finished_product_batch_id' => $batch->id,
+        'warehouse_id' => $warehouse->id,
+        'quantity' => '5',
+        'movement_date' => now()->subDay()->toDateString(),
+        ...$data,
+    ]);
+    $message = ['warehouse_id' => 'Solo puedes registrar movimientos en tus bodegas asignadas.'];
+
+    $send($other, ['type' => 'exit', 'reason' => 'sale'])->assertSessionHasErrors($message);
+    $send($other, ['type' => 'entry', 'reason' => 'adjustment'])->assertSessionHasErrors($message);
+    $send($other, ['type' => 'exit', 'reason' => 'transfer', 'destination_warehouse_id' => $own->id])->assertSessionHasErrors($message);
+    expect(FinishedInventoryMovement::query()->count())->toBe(2);
+
+    $send($own, ['type' => 'exit', 'reason' => 'transfer', 'destination_warehouse_id' => $other->id])->assertSessionHasNoErrors();
+    expect(FinishedProductBatchStock::query()->where('warehouse_id', $other->id)->value('quantity'))->toBe(25);
 });

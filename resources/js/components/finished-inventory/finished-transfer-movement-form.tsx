@@ -16,6 +16,7 @@ import type { FinishedMovementFormData } from './finished-movement-form-fields';
 type Props = {
     batches: FinishedBatchOption[];
     warehouses: FinishedWarehouseOption[];
+    destinationWarehouses: FinishedWarehouseOption[];
     defaultWarehouseId?: number | null;
     onSuccess?: () => void;
     onCancel: () => void;
@@ -24,6 +25,7 @@ type Props = {
 export function FinishedTransferMovementForm({
     batches,
     warehouses,
+    destinationWarehouses,
     defaultWarehouseId,
     onSuccess,
     onCancel,
@@ -72,7 +74,7 @@ export function FinishedTransferMovementForm({
                     form={form}
                     batches={batches}
                     warehouses={warehouses}
-                    showDestinationWarehouse
+                    destinationWarehouses={destinationWarehouses}
                 />
             </SheetBody>
 

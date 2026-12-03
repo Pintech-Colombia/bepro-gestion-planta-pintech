@@ -17,7 +17,8 @@ class FinishedInventoryMovementPolicy
 
     public function view(User $user, FinishedInventoryMovement $movement): bool
     {
-        return $user->can(Permission::FinishedInventoryMovementsView->value);
+        return $user->can(Permission::FinishedInventoryMovementsView->value)
+            && FinishedInventoryMovement::query()->visibleTo($user)->whereKey($movement->id)->exists();
     }
 
     public function create(User $user): bool

@@ -119,9 +119,9 @@ combinación, se crea un rol nuevo.
 | | `shrink_wrap_types.manage` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | 🆕 (3.8) Crear, editar, desactivar y eliminar los tipos de termoencogido y su receta, en Configuración → Catálogos (la pestaña se ve con `catalogs.view`, del que depende). No es reservado: a diferencia de `catalogs.*`, también lo tiene Admin. |
 | **Movimientos MP** | `inventory_movements.view` | [x] | [x] | [x] | [x] | [ ] | [ ] | ⚠️ hoy Operador no los ve. |
 | | `inventory_movements.create` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ hoy Producción puede crear. Inmutables: no existen `edit` ni `delete` (principio 5). |
-| **Inventario PT** | `finished_inventory.view` | [x] | [x] | [x] | [x] | [x] | [x] | ⚠️ hoy Operador no lo ve. Sin precios; el costo de traslado de cada lote solo con `costs.view` (principio 1) y la OP del lote enlaza solo con `production_orders.view`. |
-| | `finished_inventory_movements.view` | [x] | [x] | [x] | [ ] | [ ] | [x] | 🔁 key renombrada (`finished_inventory.movements.view` → dos segmentos, como el resto). |
-| | `finished_inventory_movements.create` | [x] | [x] | [x] | [ ] | [ ] | [x] | Inmutables (ya lo son hoy). |
+| **Inventario PT** | `finished_inventory.view` | [x] | [x] | [x] | [x] | [x] | [x] | ⚠️ hoy Operador no lo ve. Sin precios; el costo de traslado de cada lote solo con `costs.view` (principio 1) y la OP del lote enlaza solo con `production_orders.view`. Muestra todas las bodegas activas, como el stock de la lista de precios: las asignadas solo limitan los movimientos. |
+| | `finished_inventory_movements.view` | [x] | [x] | [x] | [ ] | [ ] | [x] | 🔁 key renombrada (`finished_inventory.movements.view` → dos segmentos, como el resto). Solo los de sus bodegas asignadas, también las inactivas (§4). |
+| | `finished_inventory_movements.create` | [x] | [x] | [x] | [ ] | [ ] | [x] | Inmutables (ya lo son hoy). Solo en sus bodegas asignadas activas; el destino de un traslado es cualquiera activa (§4). |
 | **Cotizaciones** | `quotations.view_own` | [x] | [x] | [ ] | [ ] | [x] | [x] | Solo las propias (`created_by`). |
 | | `quotations.view_all` | [x] | [x] | [ ] | [ ] | [ ] | [x] | |
 | | `quotations.create` | [x] | [x] | [ ] | [ ] | [x] | [x] | |
@@ -195,6 +195,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 | Pedido: aprobar en «Por aprobar» o «Retenido»; retener solo en «Por aprobar» (con motivo). Aprobar un retenido conserva los datos de la retención | `SalesOrderPolicy::approve/hold` |
 | Pedido: aprobar parcial parte el pedido: lo no aprobado pasa a un pedido nuevo retenido, enlazado al original (mismo cliente y creador, la nota como motivo). Exige al menos una unidad aprobada y al menos una que pase al resto | `ApproveSalesOrderAction`, `SplitSalesOrderRemainder` |
 | Pedido: aprobar y retener bloquean la fila y vuelven a evaluar la habilidad con el estado bloqueado; si cambió, error «El pedido ya cambió de estado» | `SalesOrderDecisionLock` |
+| Movimientos de PT: sin `warehouses.view_all`, solo se ven los de las bodegas asignadas y solo se registra en las activas; el destino de un traslado es libre. Completar una OP no pasa por aquí | `Warehouse::scopeVisibleTo`, `FinishedInventoryMovement::scopeVisibleTo`, `FinishedInventoryMovementPolicy`, `StoreFinishedInventoryMovementRequest` |
 | Movimiento MP generado por una orden (`production_order_id`) no se toca | `InventoryMovementPolicy` |
 | Desactivar materia prima: se niega si hay lotes con stock | `RawMaterialController::destroy` |
 

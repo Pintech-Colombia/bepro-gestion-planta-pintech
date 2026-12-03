@@ -39,9 +39,10 @@ class WarehouseUserSeeder extends Seeder
             $admin->warehouses()->syncWithoutDetaching($sync);
         }
 
-        foreach (User::query()->role(SystemRole::Production->value)->get() as $productionUser) {
+        // Producción y Coordinación comercial trabajan en la fábrica: ahí entra el PT y desde ahí se despacha.
+        foreach (User::query()->role([SystemRole::Production->value, SystemRole::CommercialCoordination->value])->get() as $plantUser) {
             if ($factoryWarehouse !== null) {
-                $productionUser->warehouses()->syncWithoutDetaching([
+                $plantUser->warehouses()->syncWithoutDetaching([
                     $factoryWarehouse->id => ['is_default' => true],
                 ]);
             }

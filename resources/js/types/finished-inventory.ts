@@ -96,7 +96,10 @@ export type FinishedInventoryMovement = {
 export type FinishedMovementsPage = {
     movements: Paginated<FinishedInventoryMovement>;
     batches?: FinishedBatchOption[];
+    /** Donde puede registrar: sus bodegas activas. */
     warehouses?: FinishedWarehouseOption[];
+    /** Destinos de un traslado: todas las activas. */
+    destinationWarehouses?: FinishedWarehouseOption[];
     warehouseOptions: { value: string; label: string }[];
     typeOptions: { value: string; label: string }[];
     reasonOptions: { value: string; label: string }[];
