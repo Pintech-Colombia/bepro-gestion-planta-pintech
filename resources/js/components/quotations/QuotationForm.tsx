@@ -31,6 +31,7 @@ import { useQuotationPricingPreview } from '@/hooks/use-quotation-pricing-previe
 import { clearListErrors } from '@/lib/form-errors';
 import { NUMBER_TYPES, UNITS_MAX_DIGITS } from '@/lib/number-types';
 import { toDecimalPayload } from '@/lib/numeric-input';
+import { QUOTATION_ITEM_DESCRIPTION_MAX_LENGTH } from '@/lib/quotation-item';
 import {
     lineHasSecondaryError,
     quotationLineSummary,
@@ -672,6 +673,9 @@ export default function QuotationForm({
                                                         className="md:col-span-4"
                                                     >
                                                         <Input
+                                                            maxLength={
+                                                                QUOTATION_ITEM_DESCRIPTION_MAX_LENGTH
+                                                            }
                                                             value={
                                                                 item.description
                                                             }

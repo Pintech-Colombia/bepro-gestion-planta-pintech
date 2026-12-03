@@ -10,6 +10,7 @@ use App\Enums\TextFormat;
 use App\Http\Requests\Concerns\CatalogSelectionRules;
 use App\Http\Requests\Concerns\NormalizesText;
 use App\Models\Product;
+use App\Models\QuotationItem;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -41,7 +42,8 @@ class StoreProductRequest extends FormRequest
             // Desde que se borró `products.code` (PR 4), el nombre es lo único que identifica al producto: se guarda en
             // mayúsculas y no se repite (PR 8).
             'name' => ['bail', 'required', 'string', 'min:3', 'max:150', ...TextFormat::ProductName->rules(), Rule::unique('products', 'name')->ignore($this->route('product')?->id)],
-            'description' => ['nullable', 'string', 'max:10000'],
+            // Es la descripción con que nace cada línea de cotización: el mismo tope que ella.
+            'description' => ['nullable', 'string', 'max:'.QuotationItem::DESCRIPTION_MAX_LENGTH],
             'category_id' => $this->activeOrCurrentRules('product_categories', 'category_id', $this->route('product')?->category_id),
             'unit_of_measure_id' => $this->activeOrCurrentRules('unit_of_measures', 'unit_of_measure_id', $this->route('product')?->unit_of_measure_id),
             // El CIF es un recargo sobre el costo (costo × (1 + CIF)): puede pasar de 100 %, hasta el tope de su columna.

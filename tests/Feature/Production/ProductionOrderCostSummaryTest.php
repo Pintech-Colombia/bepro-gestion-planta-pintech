@@ -487,3 +487,40 @@ it('the completed entry is the unit cost of each presentation, with and without 
         'total_cost' => bcmul('10', $entry->cost_price, 4),
     ]]);
 });
+
+it('the preview costs a line adjustment from the lots the formula leaves, as completing does', function () {
+    // La fórmula gasta los 30 kg del lote a $5; el ajuste de 4 kg sale del siguiente, a $10.
+    InventoryBatch::query()->where('raw_material_id', $this->material->id)
+        ->update(['initial_quantity' => 30, 'remaining_quantity' => 30, 'entry_date' => now()->subDays(2)]);
+    InventoryBatch::create([
+        'raw_material_id' => $this->material->id,
+        'warehouse_id' => $this->warehouse->id,
+        'initial_quantity' => 50,
+        'remaining_quantity' => 50,
+        'unit_price' => 10,
+        'entry_date' => now()->subDay(),
+    ]);
+    summaryOrderWithAdjustmentAndRemnant($this);
+
+    $preview = $this->postJson(route('production-orders.preview-costs', $this->order), summaryTypedData($this))
+        ->assertOk()
+        ->json('summary.bulk');
+    completeSummaryOrder($this)->assertSessionHasNoErrors();
+
+    expect($preview['line_adjustments'])->toBe('40.0000')
+        ->and(shownCostSummary($this)['bulk']['line_adjustments'])->toBe('40.0000');
+});
+
+it('a lot without price costs the formula and the adjustment at the reference price, never a negative adjustment', function () {
+    // Un lote viejo sin precio (antes de D3) que alcanza solo para la fórmula; la MP vale $5 de referencia.
+    InventoryBatch::query()->where('raw_material_id', $this->material->id)
+        ->update(['initial_quantity' => 30, 'remaining_quantity' => 30, 'unit_price' => 0]);
+    summaryOrderWithAdjustmentAndRemnant($this);
+
+    $bulk = $this->postJson(route('production-orders.preview-costs', $this->order), summaryTypedData($this))
+        ->assertOk()
+        ->json('summary.bulk');
+
+    expect($bulk['raw_materials'])->toBe('150.0000')
+        ->and($bulk['line_adjustments'])->toBe('20.0000');
+});

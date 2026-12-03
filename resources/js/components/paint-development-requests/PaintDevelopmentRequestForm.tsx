@@ -257,6 +257,8 @@ type Props = {
     title: string;
     saveLabel: string;
     submitLabel: string;
+    /** Con el permiso de enviar: sin él, solo se guarda en borrador (el servidor lo exige igual). */
+    canSubmit: boolean;
 };
 
 const STEPS = [
@@ -278,6 +280,7 @@ export default function PaintDevelopmentRequestForm({
     title,
     saveLabel,
     submitLabel,
+    canSubmit,
 }: Props) {
     const { data, setData, post, put, processing, errors, transform } =
         useForm<PaintDevFormData>(toFormData(initialData));
@@ -837,19 +840,21 @@ export default function PaintDevelopmentRequestForm({
                                     )}
                                     {saveLabel}
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="default"
-                                    disabled={processing}
-                                    onClick={() => setConfirmOpen(true)}
-                                >
-                                    {processing ? (
-                                        <Spinner />
-                                    ) : (
-                                        <Send className="mr-2 h-4 w-4" />
-                                    )}
-                                    {submitLabel}
-                                </Button>
+                                {canSubmit && (
+                                    <Button
+                                        type="button"
+                                        variant="default"
+                                        disabled={processing}
+                                        onClick={() => setConfirmOpen(true)}
+                                    >
+                                        {processing ? (
+                                            <Spinner />
+                                        ) : (
+                                            <Send className="mr-2 h-4 w-4" />
+                                        )}
+                                        {submitLabel}
+                                    </Button>
+                                )}
                             </>
                         )}
                     </FormActions>

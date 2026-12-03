@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use App\Enums\AlertType;
 use App\Enums\PaintDevelopmentRequestStatus;
+use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\PaintDevelopmentRequest;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -345,3 +348,28 @@ it('reports a non numeric minimum only once', function (string $group, string $m
     'temperatura' => ['context_payload', 'temp_min', 'temp_max', '-5'],
     'espesor' => ['application_payload', 'dft_min', 'dft_max', '0.5'],
 ]);
+
+it('does not send a request from create or edit without the submit permission', function () {
+    // Un rol a la medida que crea y edita, pero no envía.
+    $role = Role::create(['name' => 'Comercial sin enviar']);
+    $role->givePermissionTo([
+        Permission::PaintDevelopmentRequestsViewOwn->value,
+        Permission::PaintDevelopmentRequestsCreate->value,
+        Permission::PaintDevelopmentRequestsEdit->value,
+    ]);
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $user->assignRole($role);
+
+    $this->actingAs($user)->get(route('paint-development-requests.create'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('canSubmit', false));
+    $this->actingAs($user)->post(route('paint-development-requests.store'), paintDevPayload(['_draft' => false]))
+        ->assertForbidden();
+    $this->actingAs($user)->post(route('paint-development-requests.store'), paintDevPayload())
+        ->assertRedirect();
+
+    $draft = PaintDevelopmentRequest::query()->sole();
+    $this->actingAs($user)->put(route('paint-development-requests.update', $draft), paintDevPayload(['_draft' => false]))
+        ->assertForbidden();
+
+    expect($draft->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Draft);
+});

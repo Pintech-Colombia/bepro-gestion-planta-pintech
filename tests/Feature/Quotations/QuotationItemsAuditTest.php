@@ -180,3 +180,19 @@ test('un desempate más importante gana a los que siguen', function (): void {
 
     expect(LinePairing::pair($old, $new))->toBe([0 => 1]);
 });
+
+test('una edición leída antes del bloqueo deja los totales de sus propias líneas', function (): void {
+    $service = app(QuotationService::class);
+    $quotation = $service->create(quotationData($this->client, [quotationLine($this->blanco, 2)]), $this->user);
+    $total = $quotation->fresh()->total;
+    // Las dos ediciones leyeron la cotización antes de que la primera la bloqueara.
+    $stale = Quotation::query()->findOrFail($quotation->id);
+
+    $service->update($quotation->fresh(), quotationData($this->client, [quotationLine($this->blanco, 5)]));
+    $service->update($stale, quotationData($this->client, [quotationLine($this->blanco, 2)]));
+
+    // La segunda dejó 2 unidades: el total es el de 2, no el de 5 que dejó la primera.
+    $saved = $quotation->fresh();
+    expect((int) $saved->items()->sole()->quantity)->toBe(2)
+        ->and($saved->total)->toBe($total);
+});

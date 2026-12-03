@@ -73,11 +73,14 @@ class PaintDevelopmentRequestController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         $this->authorize('create', PaintDevelopmentRequest::class);
 
-        return Inertia::render('PaintDevelopmentRequests/Create');
+        return Inertia::render('PaintDevelopmentRequests/Create', [
+            // «Guardar y enviar» solo con el permiso de enviar; sin él, se guarda en borrador.
+            'canSubmit' => $request->user()?->can(Permission::PaintDevelopmentRequestsSubmit->value) ?? false,
+        ]);
     }
 
     public function store(StorePaintDevelopmentRequest $request): RedirectResponse
@@ -115,7 +118,7 @@ class PaintDevelopmentRequestController extends Controller
         ]);
     }
 
-    public function edit(PaintDevelopmentRequest $paintDevelopmentRequest): Response
+    public function edit(Request $request, PaintDevelopmentRequest $paintDevelopmentRequest): Response
     {
         $this->authorize('update', $paintDevelopmentRequest);
 
@@ -123,6 +126,7 @@ class PaintDevelopmentRequestController extends Controller
 
         return Inertia::render('PaintDevelopmentRequests/Edit', [
             'request' => $this->buildRequestData($paintDevelopmentRequest),
+            'canSubmit' => $request->user()?->can('submit', $paintDevelopmentRequest) ?? false,
         ]);
     }
 

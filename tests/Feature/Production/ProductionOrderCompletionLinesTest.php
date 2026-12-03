@@ -323,6 +323,15 @@ it('envía a revisión con todas las líneas', function () {
     expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
+it('al enviar a revisión con la observación vacía, la borra', function () {
+    $this->order->update(['notes' => 'Revisar tapa del tanque']);
+
+    $this->post(route('production-orders.submit-for-review', $this->order), completionLinesBody($this, ['notes' => '']))
+        ->assertSessionHasNoErrors();
+
+    expect($this->order->fresh()->notes)->toBeNull();
+});
+
 it('el saldo que informa la planta al enviar a revisión llega a quien aprueba, y la orden se puede cerrar', function () {
     $body = completionLinesBody($this, [
         'packaging' => [

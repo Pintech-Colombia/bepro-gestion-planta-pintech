@@ -7,7 +7,11 @@ import {
     store as requestsStore,
 } from '@/routes/paint-development-requests';
 
-export default function PaintDevelopmentRequestCreate() {
+export default function PaintDevelopmentRequestCreate({
+    canSubmit,
+}: {
+    canSubmit: boolean;
+}) {
     return (
         <>
             <Head title="Nueva solicitud de desarrollo" />
@@ -19,6 +23,7 @@ export default function PaintDevelopmentRequestCreate() {
                 title="Nueva solicitud de desarrollo"
                 saveLabel="Guardar borrador"
                 submitLabel="Guardar y enviar"
+                canSubmit={canSubmit}
             />
         </>
     );

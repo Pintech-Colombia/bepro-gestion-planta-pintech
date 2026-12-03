@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { PRODUCT_DECIMAL_LIMITS } from '@/lib/product-form';
+import { QUOTATION_ITEM_DESCRIPTION_MAX_LENGTH } from '@/lib/quotation-item';
 
 type Option = { id: number; name: string; symbol?: string };
 
@@ -212,6 +213,9 @@ export function ProductForm({
                         >
                             <Textarea
                                 rows={4}
+                                maxLength={
+                                    QUOTATION_ITEM_DESCRIPTION_MAX_LENGTH
+                                }
                                 value={data.description}
                                 onChange={(e) =>
                                     setData('description', e.target.value)

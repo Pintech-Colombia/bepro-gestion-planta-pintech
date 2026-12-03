@@ -56,6 +56,12 @@ class QuotationItem extends Model
     /** @use HasFactory<QuotationItemFactory> */
     use HasAuditDescription, HasFactory, LogsActivity;
 
+    /**
+     * Largo de la descripción comercial de la línea: `varchar(255)`. Una línea nueva toma la descripción del producto, así
+     * que el producto tiene el mismo tope (`StoreProductRequest`); más larga tampoco cabría bien en el PDF.
+     */
+    public const DESCRIPTION_MAX_LENGTH = 255;
+
     protected string $auditLabel = 'Línea de cotización';
 
     protected string $auditIdentifierAttribute = 'audit_identifier';

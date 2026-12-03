@@ -142,14 +142,25 @@ class PreviewProductionOrderCostsAction
         }
 
         if ($adjustmentRequirements !== []) {
-            $adjustmentUnitCosts = $this->fifoStockAllocator->estimateMaterialUnitCostsForPlanning(
-                warehouseId: (int) $order->warehouse_id,
-                requirementsByMaterialId: $adjustmentRequirements
-            );
+            // Al completar, los ajustes salen después de la fórmula: de una MP que está en las dos, los lotes que la fórmula
+            // gasta ya no están. Se estima lo de las dos juntas y el ajuste es lo que suma sobre lo de la fórmula sola.
+            $combinedRequirements = $ingredientRequirements;
 
             foreach ($adjustmentRequirements as $materialId => $quantity) {
-                $unitCost = (string) ($adjustmentUnitCosts[$materialId] ?? '0');
-                $adjustmentCostStr = $this->calculator->mul((string) $quantity, $unitCost, 4);
+                $combinedRequirements[$materialId] = $this->calculator->add($combinedRequirements[$materialId] ?? '0', (string) $quantity, 4);
+            }
+
+            $combinedCosts = $this->fifoStockAllocator->estimateMaterialCostsForPlanning(
+                warehouseId: (int) $order->warehouse_id,
+                requirementsByMaterialId: $combinedRequirements
+            );
+            $ingredientCosts = $this->fifoStockAllocator->estimateMaterialCostsForPlanning(
+                warehouseId: (int) $order->warehouse_id,
+                requirementsByMaterialId: array_intersect_key($ingredientRequirements, $adjustmentRequirements)
+            );
+
+            foreach (array_keys($adjustmentRequirements) as $materialId) {
+                $adjustmentCostStr = $this->calculator->sub($combinedCosts[$materialId] ?? '0', $ingredientCosts[$materialId] ?? '0', 4);
                 $totalBulkCost = $this->calculator->add($totalBulkCost, $adjustmentCostStr, 4);
                 $lineAdjustmentsCost = $this->calculator->add($lineAdjustmentsCost, $adjustmentCostStr, 4);
             }

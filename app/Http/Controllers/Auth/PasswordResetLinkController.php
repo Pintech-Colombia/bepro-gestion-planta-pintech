@@ -8,7 +8,6 @@ use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController as FortifyController;
@@ -32,10 +31,8 @@ class PasswordResetLinkController extends FortifyController
             Password::RESET_LINK_SENT => app(SuccessfulPasswordResetLinkRequestResponse::class, [
                 'status' => $status,
             ]),
-            Password::RESET_THROTTLED => throw ValidationException::withMessages([
-                Fortify::email() => __('auth.reset_throttled'),
-            ]),
-            // Email no existe en la BD → respondemos como si sí existiera (no revelar info)
+            // Correo inexistente, o uno que existe y ya pidió enlace hace poco (RESET_THROTTLED: no se envía otro) → se
+            // responde como si se hubiera enviado. Avisar «espera» solo a los correos que existen revelaría cuáles son.
             // tap() ejecuta applyTimingDefense() como efecto secundario ANTES de retornar,
             // simulando el tiempo que tomaría enviar el correo real.
             default => tap(
