@@ -140,6 +140,8 @@ trait ProductionConsumptionRules
                 'distinct',
                 Rule::exists('production_order_batch_consumptions', 'id')->where('production_order_id', $scopedOrderId),
             ],
+            // Las unidades que mostraba la pantalla: `ProductionOrderCompletionLines::ensureMatches` las compara.
+            'batch_consumptions.*.units' => ['bail', 'required', ...NumberType::Units->rules(), 'min:1'],
             'batch_consumptions.*.has_leftover' => ['sometimes', 'boolean'],
             'batch_consumptions.*.leftover_kg' => [
                 'bail',
@@ -377,6 +379,7 @@ trait ProductionConsumptionRules
             'product_lines.*.actual_kg' => 'kilos gastados del producto',
             'batch_consumptions' => 'lotes usados',
             'batch_consumptions.*.id' => 'lote usado',
+            'batch_consumptions.*.units' => 'unidades del lote',
             'batch_consumptions.*.has_leftover' => 'quedó producto en un envase abierto',
             'batch_consumptions.*.leftover_kg' => 'kilos que quedaron',
             'overconsumption_reasons' => 'motivos del sobreconsumo',

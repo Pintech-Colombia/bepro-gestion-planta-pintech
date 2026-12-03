@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\SalesOrders\SalesOrderDecisionLock;
 use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
 use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
@@ -122,7 +123,7 @@ it('edita cantidad, color y presentación, agrega y quita líneas sin cambiar el
     [$gallonLine, $bucketLine] = $order->items()->get()->all();
 
     $this->actingAs($this->coordinator)
-        ->put(route('sales-orders.items.update', $order), ['items' => [
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => [
             // Misma presentación: cambia cantidad y color.
             ['product_id' => $this->paint->id, 'product_variant_id' => $this->gallon->id, 'quantity' => 12, 'color' => 'RAL 7016'],
             // Línea nueva; la de cuñetes se quita.
@@ -158,7 +159,7 @@ it('cambia la presentación de una línea sin perderla de la auditoría', functi
     $payload[1]['color'] = 'RAL 9010';
 
     $this->actingAs($this->coordinator)
-        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload])
         ->assertRedirect();
 
     expect(editItemsLines($order))->toBe([
@@ -177,7 +178,7 @@ it('devuelve a aprobación un pedido pendiente que cambia, sin los datos de la a
     $payload[0]['quantity'] = 100;
 
     $this->actingAs($this->admin)
-        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload])
         ->assertRedirect(route('sales-orders.show', $order))
         ->assertInertiaFlash('success', 'Productos del pedido actualizados. El pedido volvió a aprobación.');
 
@@ -213,7 +214,7 @@ it('no devuelve a aprobación ni avisa si las líneas quedan igual', function ()
     $payload[0]['color'] = 'RAL 3020 ';
 
     $this->actingAs($this->admin)
-        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload])
         ->assertRedirect()
         ->assertInertiaFlash('success', 'No hubo cambios en los productos del pedido.');
 
@@ -230,7 +231,7 @@ it('no deja editar las líneas de un pedido que ya arrancó', function (SalesOrd
     $payload[0]['quantity'] = 1;
 
     $this->actingAs($this->admin)->get(route('sales-orders.items.edit', $order))->assertForbidden();
-    $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['items' => $payload])->assertForbidden();
+    $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload])->assertForbidden();
 
     $this->actingAs($this->admin)
         ->get(route('sales-orders.show', $order))
@@ -243,19 +244,19 @@ it('deja al comercial editar solo sus pedidos y antes de la aprobación', functi
     // Con `sales_orders.edit_own`: el suyo «Por aprobar», sí.
     $own = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
     $this->actingAs($this->commercial)
-        ->put(route('sales-orders.items.update', $own), ['items' => editItemsPayload($own)])
+        ->put(route('sales-orders.items.update', $own), ['lines_version' => $own->linesVersion(), 'items' => editItemsPayload($own)])
         ->assertRedirect();
 
     // El suyo ya aprobado («Pendiente»), no: lo aprobado no cambia sin coordinación.
     $approved = editItemsOrder($this->commercial, SalesOrderStatus::Pending);
     $this->actingAs($this->commercial)
-        ->put(route('sales-orders.items.update', $approved), ['items' => editItemsPayload($approved)])
+        ->put(route('sales-orders.items.update', $approved), ['lines_version' => $approved->linesVersion(), 'items' => editItemsPayload($approved)])
         ->assertForbidden();
 
     // El de otro comercial, no.
     $other = editItemsOrder(userWithRole(SystemRole::Commercial), SalesOrderStatus::PendingApproval);
     $this->actingAs($this->commercial)
-        ->put(route('sales-orders.items.update', $other), ['items' => editItemsPayload($other)])
+        ->put(route('sales-orders.items.update', $other), ['lines_version' => $other->linesVersion(), 'items' => editItemsPayload($other)])
         ->assertForbidden();
 });
 
@@ -267,7 +268,7 @@ it('no deja editar las líneas de un pedido ajeno a quien solo ve los propios', 
 
     $this->actingAs($user)->get(route('sales-orders.items.edit', $order))->assertForbidden();
     $this->actingAs($user)
-        ->put(route('sales-orders.items.update', $order), ['items' => editItemsPayload($order)])
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => editItemsPayload($order)])
         ->assertForbidden();
 });
 
@@ -276,7 +277,7 @@ it('valida las líneas igual que al crear', function (Closure $mutate, string $e
     $before = editItemsLines($order);
 
     $this->actingAs($this->coordinator)
-        ->put(route('sales-orders.items.update', $order), ['items' => $mutate(editItemsPayload($order))])
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $mutate(editItemsPayload($order))])
         ->assertSessionHasErrors($errorKey);
 
     expect(editItemsLines($order))->toBe($before);
@@ -318,7 +319,7 @@ it('conserva y deja cambiar una línea cuyo producto y presentación se desactiv
             )));
 
     $this->actingAs($this->coordinator)
-        ->put(route('sales-orders.items.update', $order), ['items' => $payload])
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload])
         ->assertSessionHasNoErrors();
 
     expect(editItemsLines($order)[0])->toBe("{$this->paint->id}|{$this->gallon->id}|15|RAL 3020");
@@ -365,7 +366,7 @@ it('avisa en el detalle cuando las líneas ya no son las de la cotización', fun
 
     $payload = editItemsPayload($order);
     $payload[0]['color'] = 'RAL 1015';
-    $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['items' => $payload]);
+    $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload]);
 
     $showDiffers(true);
 });
@@ -378,7 +379,7 @@ it('rechaza editar un pedido que otra petición hizo arrancar mientras tanto', f
     $payload = editItemsPayload($order);
     $payload[0]['quantity'] = 99;
 
-    expect(fn () => app(UpdateSalesOrderItemsAction::class)->execute($stale, $this->admin, array_map(fn (array $item): array => [
+    expect(fn () => app(UpdateSalesOrderItemsAction::class)->execute($stale, $this->admin, $stale->linesVersion(), array_map(fn (array $item): array => [
         'product_id' => (int) $item['product_id'],
         'product_variant_id' => $item['product_variant_id'] !== null ? (int) $item['product_variant_id'] : null,
         'quantity' => (int) $item['quantity'],
@@ -389,11 +390,55 @@ it('rechaza editar un pedido que otra petición hizo arrancar mientras tanto', f
         ->and($order->items()->first()->quantity)->toBe(10);
 });
 
+it('no aprueba un pedido cuyos productos cambiaron después de abrir la pantalla', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    // La coordinadora abrió el pedido con 10; el comercial lo subió a 100 sin cambiar el estado.
+    $seen = $order->linesVersion();
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 100;
+    $this->actingAs($this->commercial)
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $seen, 'items' => $payload])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->coordinator)
+        ->post(route('sales-orders.approve', $order), ['lines_version' => $seen, 'note' => 'Cliente al día'])
+        ->assertSessionHasErrors(['sales_order' => SalesOrderDecisionLock::LINES_CHANGED]);
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
+        ->and($order->fresh()->approved_by)->toBeNull();
+});
+
+it('no guarda un formulario de productos abierto antes de una aprobación parcial', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    // El formulario se abrió con 10; mientras tanto se aprobaron 4 y las otras 6 pasaron a un pedido retenido.
+    $seen = $order->linesVersion();
+    $lines = $order->items()->get();
+    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'lines_version' => $seen,
+        'is_partial' => true,
+        'note' => 'Falta cupo',
+        'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => $line->id === $lines[0]->id ? 4 : 2])->all(),
+    ])->assertSessionHasNoErrors();
+
+    $payload = editItemsPayload($order);
+    $payload[0]['quantity'] = 10;
+    $payload[0]['color'] = 'RAL 1015';
+    $this->actingAs($this->admin)
+        ->put(route('sales-orders.items.update', $order), ['lines_version' => $seen, 'items' => $payload])
+        ->assertSessionHasErrors(['sales_order' => SalesOrderDecisionLock::LINES_CHANGED]);
+
+    // Siguen 4 aprobadas y 6 retenidas: no 10 más 6.
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::Pending)
+        ->and($order->items()->first()->quantity)->toBe(4)
+        ->and(SalesOrder::query()->where('parent_sales_order_id', $order->id)->sole()->items()->first()->quantity)->toBe(6);
+});
+
 it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a aprobación', function () {
     $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
     $lines = $order->items()->get();
 
     $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'lines_version' => $order->linesVersion(),
         'is_partial' => true,
         'note' => 'Falta cupo',
         'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => $line->id === $lines[0]->id ? 5 : 2])->all(),
@@ -402,7 +447,7 @@ it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a a
 
     $payload = editItemsPayload($order);
     $payload[0]['quantity'] = 8;
-    $this->actingAs($this->coordinator)->put(route('sales-orders.items.update', $order), ['items' => $payload]);
+    $this->actingAs($this->coordinator)->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload]);
     expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval);
 
     // Sin aprobación vigente, el detalle sigue enlazando el resto (la tarjeta «Aprobación» se muestra por él).
@@ -417,6 +462,7 @@ it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a a
 
     $lines = $order->items()->get();
     $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'lines_version' => $order->linesVersion(),
         'is_partial' => true,
         'note' => 'Otra vez parcial',
         'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => 1])->all(),

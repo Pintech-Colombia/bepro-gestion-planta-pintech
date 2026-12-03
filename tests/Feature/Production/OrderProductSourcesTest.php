@@ -315,7 +315,7 @@ function opsLineRows(ProductionOrder $order, string $actualKg = '462.3'): array
         ->all();
 }
 
-/** La fila de la pantalla de cada lote de la OP: si se da, lo que quedó pesado en un envase abierto. */
+/** La fila de la pantalla de cada lote de la OP, con sus unidades: si se da, lo que quedó pesado en un envase abierto. */
 function opsRows(ProductionOrder $order, ?string $leftoverKg = null): array
 {
     return ProductionOrderBatchConsumption::query()
@@ -324,6 +324,7 @@ function opsRows(ProductionOrder $order, ?string $leftoverKg = null): array
         ->get()
         ->map(fn (ProductionOrderBatchConsumption $source): array => array_filter([
             'id' => $source->id,
+            'units' => (int) $source->units,
             'has_leftover' => $leftoverKg !== null,
             'leftover_kg' => $leftoverKg,
         ], fn ($value) => $value !== null))
@@ -743,6 +744,20 @@ it('warns that the order changed when a lot was added after the screen loaded', 
 
     expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
 });
+
+it('warns that the order changed when the units of a lot changed after the screen loaded', function (string $route) {
+    $order = opsRalOrder($this);
+    $source = ProductionOrderBatchConsumption::query()->where('production_order_id', $order->id)->sole();
+    // La pantalla cargó con estas unidades; otra persona las cambió antes de confirmar.
+    $rows = opsRows($order);
+    $source->update(['units' => (int) $source->units - 1]);
+
+    opsComplete($this, $order, $rows, $route)
+        ->assertSessionHasErrors(['batch_consumptions' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
+
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+        ->and($source->fresh()->isApplied())->toBeFalse();
+})->with(['completar' => 'production-orders.complete', 'enviar a revisión' => 'production-orders.submit-for-review']);
 
 it('warns that the order changed when the screen did not send what was spent of a product line', function (string $route) {
     $order = opsRalOrder($this);
@@ -1307,7 +1322,7 @@ it('runs the second plant case: matte black into 2-in-1 matte, 10 whole buckets 
         'packaging' => [['id' => $plan->id, 'actual_units' => 10, 'new_containers_used' => 0, 'labels_used' => 10, 'label_raw_material_id' => $label->id]],
         // Lo gastado del negro, como una MP; «¿Quedó producto?» No.
         'product_lines' => [['id' => $line->id, 'actual_kg' => '205']],
-        'batch_consumptions' => [['id' => $lotSource->id, 'has_leftover' => false]],
+        'batch_consumptions' => [['id' => $lotSource->id, 'units' => (int) $lotSource->units, 'has_leftover' => false]],
     ])->assertSessionHasNoErrors();
 
     $exit = FinishedInventoryMovement::query()

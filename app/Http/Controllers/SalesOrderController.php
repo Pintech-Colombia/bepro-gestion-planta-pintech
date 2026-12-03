@@ -192,6 +192,7 @@ class SalesOrderController extends Controller
         return Inertia::render('SalesOrders/EditItems', [
             'order' => [
                 'id' => $salesOrder->id,
+                'lines_version' => SalesOrder::linesVersionOf($salesOrder->items),
                 'items' => $salesOrder->items->map(fn ($item) => [
                     'product_id' => $item->product_id,
                     'product_variant_id' => $item->product_variant_id,
@@ -208,7 +209,12 @@ class SalesOrderController extends Controller
 
     public function updateItems(UpdateSalesOrderItemsRequest $request, SalesOrder $salesOrder): RedirectResponse
     {
-        $result = $this->updateSalesOrderItems->execute($salesOrder, $request->user(), $request->items());
+        $result = $this->updateSalesOrderItems->execute(
+            $salesOrder,
+            $request->user(),
+            $request->validated('lines_version'),
+            $request->items(),
+        );
 
         Inertia::flash('success', match ($result) {
             SalesOrderItemsUpdateResult::Unchanged => 'No hubo cambios en los productos del pedido.',
@@ -239,6 +245,7 @@ class SalesOrderController extends Controller
         $this->approveSalesOrder->execute(
             $salesOrder,
             $request->user(),
+            $request->validated('lines_version'),
             $isPartial,
             $request->validated('note'),
             $request->approvedQuantities(),
@@ -327,6 +334,8 @@ class SalesOrderController extends Controller
                 'quantity' => $item->quantity,
                 'color' => $item->color,
             ]),
+            // Las líneas que se muestran: aprobar la devuelve (`SalesOrderDecisionLock::lockSeen`).
+            'lines_version' => SalesOrder::linesVersionOf($salesOrder->items),
             'created_at' => $salesOrder->created_at?->toIso8601String(),
             // Límite inferior de la fecha estimada de entrega (D-PV3), el mismo que valida UpdateSalesOrderRequest.
             'created_on' => $salesOrder->createdOnPlantDay(),

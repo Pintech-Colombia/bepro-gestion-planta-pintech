@@ -183,6 +183,36 @@ class SalesOrder extends Model
     }
 
     /**
+     * La huella de las líneas: cambia si alguna se agrega, se quita o cambia de producto, presentación, cantidad o color.
+     * La pantalla la recibe con las líneas que muestra y la devuelve al aprobar o editar productos: así se sabe si el
+     * pedido cambió mientras estaba abierta (`SalesOrderDecisionLock::lockSeen`). Se lee de la base, no de la relación
+     * cargada: con el pedido bloqueado tiene que ser la de ahora.
+     */
+    public function linesVersion(): string
+    {
+        return self::linesVersionOf($this->items()->get());
+    }
+
+    /**
+     * La huella de unas líneas ya cargadas: las que muestra la pantalla.
+     *
+     * @param  Collection<int, SalesOrderItem>  $items
+     */
+    public static function linesVersionOf(Collection $items): string
+    {
+        return hash('sha256', $items
+            ->sortBy('id')
+            ->map(fn (SalesOrderItem $item): string => implode('|', [
+                $item->id,
+                $item->product_id,
+                $item->product_variant_id ?? '',
+                (int) $item->quantity,
+                $item->color ?? '',
+            ]))
+            ->implode("\n"));
+    }
+
+    /**
      * Pedido del que salió este como resto de una aprobación parcial.
      */
     public function parent(): BelongsTo

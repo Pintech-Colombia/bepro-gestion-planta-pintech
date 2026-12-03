@@ -73,12 +73,14 @@ export function mapBatchSourceToUsageRow(
     source: ProductionOrderBatchConsumption,
     edited?: ProductionOrderBatchUsageRow,
 ): ProductionOrderBatchUsageRow {
+    // Las unidades siempre de la orden: si cambiaron (en esta pantalla), las nuevas son las que se van a confirmar.
     if (edited) {
-        return edited;
+        return { ...edited, units: source.units };
     }
 
     return {
         id: source.id,
+        units: source.units,
         has_leftover: source.leftover_kg !== null,
         leftover_kg: formatForInput(source.leftover_kg),
     };
@@ -174,6 +176,7 @@ export function normalizeProductionOrderFormData(
         // Lo que quedó solo viaja con «sí»; con «no», nada (el servidor lo toma como que no quedó producto).
         batch_consumptions: data.batch_consumptions.map((row) => ({
             id: row.id,
+            units: row.units,
             has_leftover: row.has_leftover,
             leftover_kg: row.has_leftover
                 ? toDecimalPayload(row.leftover_kg)

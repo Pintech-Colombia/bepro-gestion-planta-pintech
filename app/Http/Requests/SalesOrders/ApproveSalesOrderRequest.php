@@ -38,6 +38,8 @@ class ApproveSalesOrderRequest extends FormRequest
         $notPartial = Rule::excludeIf(! $isPartial);
 
         return [
+            // La huella de las líneas que se veían: se compara con el pedido bloqueado (`SalesOrderDecisionLock::lockSeen`).
+            'lines_version' => ['required', 'string', 'max:64'],
             'is_partial' => ['sometimes', 'boolean'],
             'note' => ['nullable', Rule::requiredIf($isPartial), 'string', 'max:2000'],
             'items' => [$notPartial, 'required', 'array', 'min:1'],
@@ -91,6 +93,7 @@ class ApproveSalesOrderRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'lines_version' => 'versión del pedido',
             'is_partial' => 'aprobación parcial',
             'note' => 'nota',
             'items' => 'productos',

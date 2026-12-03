@@ -26,11 +26,13 @@ class ApproveSalesOrderAction
     ) {}
 
     /**
+     * @param  string  $seenLinesVersion  La huella de las líneas que mostraba la pantalla (`SalesOrder::linesVersion`).
      * @param  array<int, int>  $approvedQuantities  Solo si es parcial: unidades que salen ahora, por id de línea.
      */
     public function execute(
         SalesOrder $order,
         User $user,
+        string $seenLinesVersion,
         bool $isPartial,
         ?string $note,
         array $approvedQuantities = [],
@@ -42,8 +44,8 @@ class ApproveSalesOrderAction
             throw new \LogicException('Una aprobación parcial necesita la nota.');
         }
 
-        return DB::transaction(function () use ($order, $user, $isPartial, $note, $approvedQuantities): SalesOrder {
-            $lockedOrder = $this->lock->lockFor($order, $user, 'approve');
+        return DB::transaction(function () use ($order, $user, $seenLinesVersion, $isPartial, $note, $approvedQuantities): SalesOrder {
+            $lockedOrder = $this->lock->lockSeen($order, $user, 'approve', $seenLinesVersion);
             $wasOnHold = $lockedOrder->status === SalesOrderStatus::OnHold;
 
             $remainder = $isPartial

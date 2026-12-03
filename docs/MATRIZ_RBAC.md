@@ -195,6 +195,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 | Pedido: aprobar en «Por aprobar» o «Retenido»; retener solo en «Por aprobar» (con motivo). Aprobar un retenido conserva los datos de la retención | `SalesOrderPolicy::approve/hold` |
 | Pedido: aprobar parcial parte el pedido: lo no aprobado pasa a un pedido nuevo retenido, enlazado al original (mismo cliente y creador, la nota como motivo). Exige al menos una unidad aprobada y al menos una que pase al resto | `ApproveSalesOrderAction`, `SplitSalesOrderRemainder` |
 | Pedido: aprobar y retener bloquean la fila y vuelven a evaluar la habilidad con el estado bloqueado; si cambió, error «El pedido ya cambió de estado» | `SalesOrderDecisionLock` |
+| Pedido: aprobar y editar productos llevan la huella de las líneas que se veían; si cambiaron (otra edición o una aprobación parcial), error «El pedido cambió mientras lo tenías abierto» y no se guarda nada | `SalesOrder::linesVersion`, `SalesOrderDecisionLock::lockSeen` |
 | Movimientos de PT: sin `warehouses.view_all`, solo se ven los de las bodegas asignadas y solo se registra en las activas; el destino de un traslado es libre. Completar una OP no pasa por aquí | `Warehouse::scopeVisibleTo`, `FinishedInventoryMovement::scopeVisibleTo`, `FinishedInventoryMovementPolicy`, `StoreFinishedInventoryMovementRequest` |
 | Movimiento MP generado por una orden (`production_order_id`) no se toca | `InventoryMovementPolicy` |
 | Desactivar materia prima: se niega si hay lotes con stock | `RawMaterialController::destroy` |

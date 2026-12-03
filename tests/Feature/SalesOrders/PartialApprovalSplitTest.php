@@ -82,7 +82,8 @@ function splitPayload(SalesOrder $order, array $approved, string $note = 'Falta 
         ->map(fn (SalesOrderItem $item, int $index): array => ['id' => $item->id, 'approved_quantity' => $approved[$index]])
         ->all();
 
-    return ['is_partial' => true, 'note' => $note, 'items' => $items];
+    // La huella de las líneas que se ven: el formulario la devuelve (`SalesOrderDecisionLock::lockSeen`).
+    return ['lines_version' => $order->linesVersion(), 'is_partial' => true, 'note' => $note, 'items' => $items];
 }
 
 /**
@@ -215,7 +216,7 @@ it('rechaza una aprobación parcial inválida sin tocar el pedido', function (Cl
     $order = splitOrder($this->commercial, [10, 20]);
 
     $this->actingAs($this->coordinator)
-        ->post(route('sales-orders.approve', $order), $payload($order))
+        ->post(route('sales-orders.approve', $order), [...$payload($order), 'lines_version' => $order->linesVersion()])
         ->assertSessionHasErrors([$errorKey => $message]);
 
     expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
@@ -254,9 +255,9 @@ it('vuelve a validar las líneas en la acción, con el pedido bloqueado', functi
     $order = splitOrder($this->commercial, [10, 20]);
     $lineIds = $order->items()->orderBy('id')->pluck('id')->all();
 
-    expect(fn () => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, true, 'Falta cupo', [$lineIds[0] => 10]))
+    expect(fn () => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, $order->linesVersion(), true, 'Falta cupo', [$lineIds[0] => 10]))
         ->toThrow(ValidationException::class, SplitSalesOrderRemainder::LINES_MISMATCH);
-    expect(fn () => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, true, 'Falta cupo', [$lineIds[0] => 11, $lineIds[1] => 0]))
+    expect(fn () => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, $order->linesVersion(), true, 'Falta cupo', [$lineIds[0] => 11, $lineIds[1] => 0]))
         ->toThrow(ValidationException::class, SplitSalesOrderRemainder::LINES_MISMATCH);
 
     expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
@@ -273,7 +274,7 @@ it('aprueba el resto completo: avisa a la planta y le dice al creador que se lib
     DatabaseNotification::query()->delete();
 
     $this->actingAs($this->coordinator)
-        ->post(route('sales-orders.approve', $remainder), ['note' => 'Abonó'])
+        ->post(route('sales-orders.approve', $remainder), ['lines_version' => $remainder->linesVersion(), 'note' => 'Abonó'])
         ->assertSessionHasNoErrors()
         ->assertInertiaFlash('success', 'Pedido aprobado.');
 
@@ -317,10 +318,12 @@ it('deja ganar solo una de dos aprobaciones parciales del mismo pedido', functio
     $stale = SalesOrder::query()->findOrFail($order->id);
     [$first, $second] = $order->items()->orderBy('id')->pluck('id')->all();
     $action = app(ApproveSalesOrderAction::class);
+    // La huella que vieron las dos, antes de que la primera partiera el pedido.
+    $seen = $order->linesVersion();
 
-    $action->execute($order, $this->coordinator, true, 'Falta cupo', [$first => 10, $second => 0]);
+    $action->execute($order, $this->coordinator, $seen, true, 'Falta cupo', [$first => 10, $second => 0]);
 
-    expect(fn () => $action->execute($stale, $this->admin, true, 'Otra nota', [$first => 5, $second => 20]))
+    expect(fn () => $action->execute($stale, $this->admin, $seen, true, 'Otra nota', [$first => 5, $second => 20]))
         ->toThrow(ValidationException::class, 'El pedido ya cambió de estado.');
 
     expect(SalesOrder::query()->where('parent_sales_order_id', $order->id)->count())->toBe(1)

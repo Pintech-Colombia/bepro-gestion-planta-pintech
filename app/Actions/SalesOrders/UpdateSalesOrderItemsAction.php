@@ -30,12 +30,13 @@ class UpdateSalesOrderItemsAction
     ) {}
 
     /**
+     * @param  string  $seenLinesVersion  La huella de las líneas con que se abrió el formulario (`SalesOrder::linesVersion`).
      * @param  list<array{product_id: int, product_variant_id: int|null, quantity: int, color: string|null}>  $items
      */
-    public function execute(SalesOrder $order, User $user, array $items): SalesOrderItemsUpdateResult
+    public function execute(SalesOrder $order, User $user, string $seenLinesVersion, array $items): SalesOrderItemsUpdateResult
     {
-        return DB::transaction(function () use ($order, $user, $items): SalesOrderItemsUpdateResult {
-            $lockedOrder = $this->lock->lockFor($order, $user, 'update');
+        return DB::transaction(function () use ($order, $user, $seenLinesVersion, $items): SalesOrderItemsUpdateResult {
+            $lockedOrder = $this->lock->lockSeen($order, $user, 'update', $seenLinesVersion);
 
             if (! $this->syncItems($lockedOrder, $items)) {
                 return SalesOrderItemsUpdateResult::Unchanged;

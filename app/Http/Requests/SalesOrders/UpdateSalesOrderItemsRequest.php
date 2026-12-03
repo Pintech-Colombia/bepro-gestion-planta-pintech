@@ -34,7 +34,11 @@ class UpdateSalesOrderItemsRequest extends FormRequest
             ? $salesOrder->keptItemRecords()
             : ['product_ids' => [], 'variant_ids' => []];
 
-        return $this->itemRules($kept['product_ids'], $kept['variant_ids']);
+        return [
+            // La huella de las líneas con que se abrió el formulario (`SalesOrderDecisionLock::lockSeen`).
+            'lines_version' => ['required', 'string', 'max:64'],
+            ...$this->itemRules($kept['product_ids'], $kept['variant_ids']),
+        ];
     }
 
     /**
@@ -50,7 +54,7 @@ class UpdateSalesOrderItemsRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return $this->itemAttributes();
+        return [...$this->itemAttributes(), 'lines_version' => 'versión del pedido'];
     }
 
     /**
