@@ -157,7 +157,7 @@ it('no despliega los lotes de otra bodega ni los que ya no tienen stock', functi
     }
 });
 
-it('no despliega lotes de una bodega que el usuario no ve', function (): void {
+it('despliega los lotes de una bodega que no tiene asignada', function (): void {
     finishedLot($this->gallon, $this->warehouse, 10, '2026-10-01');
     finishedLot($this->gallon, $this->otherWarehouse, 4, '2026-10-02');
     finishedRow($this->gallon, $this->warehouse, 10);
@@ -170,10 +170,11 @@ it('no despliega lotes de una bodega que el usuario no ve', function (): void {
         ->get(route('finished-inventory.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->has('inventory.data', 1)
-            ->where('inventory.data.0.warehouse.id', $this->warehouse->id)
+            ->has('inventory.data', 2)
+            ->where('inventory.data.0.warehouse.id', $this->otherWarehouse->id)
             ->has('inventory.data.0.lots', 1)
-            ->where('inventory.data.0.lots.0.quantity', 10)
+            ->where('inventory.data.0.lots.0.quantity', 4)
+            ->where('inventory.data.1.lots.0.quantity', 10)
         );
 });
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\Permission;
 use App\Enums\WarehouseType;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -13,22 +12,17 @@ use Illuminate\Database\Eloquent\Collection;
 class WarehouseContextService
 {
     /**
+     * Las bodegas activas en las que trabaja: donde puede registrar movimientos de PT y las de su selector.
+     *
      * @return Collection<int, Warehouse>
      */
     public function availableWarehouses(User $user): Collection
     {
-        if ($user->can(Permission::WarehousesViewAll->value)) {
-            return Warehouse::query()
-                ->select('id', 'name', 'city', 'is_active')
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get();
-        }
-
-        return $user->warehouses()
-            ->select('warehouses.id', 'warehouses.name', 'warehouses.city', 'warehouses.is_active')
-            ->where('warehouses.is_active', true)
-            ->orderBy('warehouses.name')
+        return Warehouse::query()
+            ->visibleTo($user)
+            ->active()
+            ->select('id', 'name', 'city', 'type', 'is_active')
+            ->orderBy('name')
             ->get();
     }
 
@@ -60,7 +54,7 @@ class WarehouseContextService
     }
 
     /**
-     * Resolves the most appropriate warehouse for inventory movements (prefers factories).
+     * Resolves the most appropriate warehouse for raw material movements: only the factory receives them.
      */
     public function resolveMovementWarehouse(?Warehouse $currentWarehouse): ?Warehouse
     {

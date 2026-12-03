@@ -12,6 +12,7 @@ use App\Http\Requests\Concerns\ValidatesBatchEntryDate;
 use App\Models\FinishedInventoryMovement;
 use App\Models\FinishedProductBatch;
 use App\Rules\PlantDate;
+use App\Services\WarehouseContextService;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,14 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
                 'integer',
                 Rule::exists('finished_product_batches', 'id'),
             ],
-            'warehouse_id' => ['bail', 'required', 'integer', Rule::exists('warehouses', 'id')->where('is_active', true)],
+            // Solo se registra en las bodegas propias; el destino de un traslado es cualquiera activa.
+            'warehouse_id' => [
+                'bail',
+                'required',
+                'integer',
+                Rule::exists('warehouses', 'id')->where('is_active', true),
+                Rule::in(app(WarehouseContextService::class)->availableWarehouses($this->user())->modelKeys()),
+            ],
             'type' => [
                 'bail',
                 Rule::requiredIf(fn () => $this->input('reason') !== FinishedInventoryMovementReason::Transfer->value),
@@ -55,6 +63,16 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:2000'],
             'production_order_id' => ['prohibited'],
             'created_by' => ['prohibited'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'warehouse_id.in' => __('Solo puedes registrar movimientos en tus bodegas asignadas.'),
         ];
     }
 

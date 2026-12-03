@@ -83,13 +83,13 @@ it('allows admin to view finished inventory index with all stock rows', function
         );
 });
 
-it('scopes finished inventory to assigned warehouses for comercial', function (): void {
+it('shows the stock of every active warehouse, also the ones not assigned', function (): void {
     $this->actingAs($this->comercial)
         ->get(route('finished-inventory.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->has('inventory.data', 1)
-            ->where('inventory.data.0.quantity', 120)
+            ->has('inventory.data', 2)
+            ->has('warehouseOptions', 2)
         );
 });
 
@@ -109,25 +109,26 @@ it('no longer sends finished inventory rows on product show, only the permission
         );
 });
 
-it('includes available stock on price list for comercial', function (): void {
+it('shows the stock of every warehouse on the price list for comercial', function (): void {
     $this->actingAs($this->comercial)
         ->get(route('prices.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Prices/Index')
             ->has('products.data.0.variants', 1)
-            ->where('products.data.0.variants.0.available_stock', 120)
+            ->where('products.data.0.variants.0.available_stock', 170)
         );
 });
 
-it('scopes warehouse filter to accessible warehouses for comercial', function (): void {
+it('filters the stock by a warehouse that is not assigned', function (): void {
     $this->actingAs($this->comercial)
         ->get(route('finished-inventory.index', [
             'warehouse_id' => $this->warehouseHidden->id,
         ]))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->has('inventory.data', 0)
+            ->has('inventory.data', 1)
+            ->where('inventory.data.0.quantity', 50)
         );
 });
 

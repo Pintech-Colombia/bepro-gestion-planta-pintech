@@ -11,46 +11,28 @@ use App\Models\FinishedInventory;
 use App\Models\FinishedProductBatch;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class FinishedInventoryQueryService
 {
-    public function __construct(
-        private readonly WarehouseContextService $warehouseContextService,
-    ) {}
-
     /**
-     * @return list<int>
+     * Las existencias de todas las bodegas activas: cuánto hay y dónde no depende de las bodegas asignadas, que solo limitan
+     * los movimientos (docs/MATRIZ_RBAC.md §4).
      */
-    public function accessibleWarehouseIds(User $user): array
+    private function stockQuery(): Builder
     {
-        return $this->warehouseContextService
-            ->availableWarehouses($user)
-            ->pluck('id')
-            ->map(fn ($id): int => (int) $id)
-            ->values()
-            ->all();
-    }
-
-    public function scopedQuery(User $user): Builder
-    {
-        $warehouseIds = $this->accessibleWarehouseIds($user);
-
-        if ($warehouseIds === []) {
-            return FinishedInventory::query()->whereRaw('1 = 0');
-        }
-
-        return FinishedInventory::query()->whereIn('warehouse_id', $warehouseIds);
+        return FinishedInventory::query()->whereIn('warehouse_id', Warehouse::query()->active()->select('id'));
     }
 
     /**
      * @param  list<int>|null  $variantIds
      * @return Collection<int, string|float>
      */
-    public function sumQuantityByVariant(User $user, ?array $variantIds = null): Collection
+    public function sumQuantityByVariant(?array $variantIds = null): Collection
     {
-        $query = $this->scopedQuery($user)
+        $query = $this->stockQuery()
             ->selectRaw('product_variant_id, SUM(quantity) as total_quantity')
             ->whereNotNull('product_variant_id')
             ->groupBy('product_variant_id');
@@ -71,7 +53,7 @@ class FinishedInventoryQueryService
      */
     public function buildIndexData(User $user, IndexFinishedInventoryRequest $request): array
     {
-        $baseQuery = $this->scopedQuery($user)
+        $baseQuery = $this->stockQuery()
             ->where('quantity', '>', 0)
             ->with([
                 'product:id,name,category_id',
@@ -119,19 +101,13 @@ class FinishedInventoryQueryService
             ] : null,
         ]);
 
-        $warehouses = $this->warehouseContextService
-            ->availableWarehouses($user)
-            ->map(fn ($warehouse): array => [
-                'id' => $warehouse->id,
-                'name' => $warehouse->name,
-                'city' => $warehouse->city,
-            ])
-            ->values();
-
-        $warehouseOptions = $warehouses->map(fn ($w) => [
-            'value' => (string) $w['id'],
-            'label' => $w['name'],
-        ])->all();
+        $warehouseOptions = Warehouse::query()
+            ->active()
+            ->select('id', 'name')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Warehouse $warehouse): array => ['value' => (string) $warehouse->id, 'label' => $warehouse->name])
+            ->all();
 
         $productId = $request->validated('product_id');
 
@@ -152,7 +128,7 @@ class FinishedInventoryQueryService
 
     /**
      * Lotes con stock de las filas de la página (presentación y bodega), en una sola consulta (stock → lote → OP),
-     * del más antiguo al más nuevo. Las filas ya vienen limitadas a las bodegas del usuario.
+     * del más antiguo al más nuevo.
      *
      * @param  Collection<int, FinishedInventory>  $rows
      * @return array<string, list<array<string, mixed>>>

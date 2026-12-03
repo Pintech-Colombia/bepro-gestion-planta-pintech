@@ -43,7 +43,8 @@ type Props = {
     batches: FinishedBatchOption[];
     warehouses: FinishedWarehouseOption[];
     reasons?: FinishedReasonOption[];
-    showDestinationWarehouse?: boolean;
+    /** Solo en un traslado: cualquiera activa, aunque no sea suya. */
+    destinationWarehouses?: FinishedWarehouseOption[];
 };
 
 function batchLabel(batch: FinishedBatchOption): string {
@@ -133,7 +134,7 @@ export function FinishedMovementFormFields({
     batches,
     warehouses,
     reasons,
-    showDestinationWarehouse = false,
+    destinationWarehouses,
 }: Props) {
     const selectedOriginWarehouseId = Number(form.data.warehouse_id);
     const selectedOriginWarehouse =
@@ -144,7 +145,7 @@ export function FinishedMovementFormFields({
     const shouldRequireWarehouseStock = form.data.type === 'exit';
     const [selectedProductKey, setSelectedProductKey] = useState('');
     const [selectedVariantKey, setSelectedVariantKey] = useState('');
-    const destinationWarehouses = warehouses.filter(
+    const destinationOptions = destinationWarehouses?.filter(
         (warehouse) => warehouse.id !== selectedOriginWarehouseId,
     );
     const warehouseFilteredBatches = useMemo(
@@ -279,7 +280,7 @@ export function FinishedMovementFormFields({
 
             <FormField
                 id="warehouse_id"
-                label={showDestinationWarehouse ? 'Bodega origen' : 'Bodega'}
+                label={destinationOptions ? 'Bodega origen' : 'Bodega'}
                 required
                 error={form.errors.warehouse_id}
             >
@@ -307,7 +308,7 @@ export function FinishedMovementFormFields({
                 )}
             </FormField>
 
-            {showDestinationWarehouse && (
+            {destinationOptions && (
                 <FormField
                     id="destination_warehouse_id"
                     label="Bodega destino"
@@ -325,7 +326,7 @@ export function FinishedMovementFormFields({
                                 <SelectValue placeholder="Selecciona destino" />
                             </SelectTrigger>
                             <SelectContent>
-                                {warehouseItems(destinationWarehouses)}
+                                {warehouseItems(destinationOptions)}
                             </SelectContent>
                         </Select>
                     )}

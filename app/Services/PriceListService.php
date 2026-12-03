@@ -61,7 +61,7 @@ class PriceListService
             ->flatMap(fn (Product $p) => $p->variants->pluck('id'))
             ->all();
 
-        $variantStockTotals = $this->finishedInventoryQueryService->sumQuantityByVariant($user, $variantIds);
+        $variantStockTotals = $this->finishedInventoryQueryService->sumQuantityByVariant($variantIds);
 
         $products->through(function (Product $product) use ($canViewCosts, $variantStockTotals) {
             $resolvedProductPrice = $this->salesPriceService->resolveForProduct($product);

@@ -11,6 +11,7 @@ use App\Models\Concerns\HasAuditDescription;
 use App\Models\Concerns\ValidatesProductVariant;
 use Database\Factories\FinishedInventoryMovementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -83,6 +84,14 @@ class FinishedInventoryMovement extends Model
             'cost_price' => 'decimal:4',
             'movement_date' => 'date:Y-m-d',
         ];
+    }
+
+    /**
+     * Los movimientos de sus bodegas (`Warehouse::visibleTo`).
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        return $query->whereIn('warehouse_id', Warehouse::query()->visibleTo($user)->select('id'));
     }
 
     public function product(): BelongsTo

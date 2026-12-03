@@ -42,11 +42,9 @@ class FinishedInventoryMovementController extends Controller
             )
             : null;
 
-        $movementWarehouse = $this->warehouseContextService->resolveMovementWarehouse($currentWarehouse);
-
         $movements = (new FinishedInventoryMovementFilter($request))
             ->apply(
-                FinishedInventoryMovement::query()->with([
+                FinishedInventoryMovement::query()->visibleTo($user)->with([
                     'product:id,name',
                     'productVariant:id,code,presentation_label',
                     'batch:id,product_id,production_order_id,entry_date',
@@ -73,7 +71,8 @@ class FinishedInventoryMovementController extends Controller
                     'product:id,name',
                     'productVariant:id,code,presentation_label',
                     'productionOrder:id,lot_number,color',
-                    'stocks',
+                    // Solo el stock de sus bodegas. Los lotes van todos: una entrada puede ser de uno que hoy no está en ellas.
+                    'stocks' => fn ($query) => $query->whereIn('warehouse_id', Warehouse::query()->visibleTo($user)->select('id')),
                 ])
                 ->select('id', 'product_id', 'product_variant_id', 'production_order_id', 'entry_date', 'initial_quantity')
                 ->fifoOrder()
@@ -91,16 +90,20 @@ class FinishedInventoryMovementController extends Controller
                     'stocks' => $batch->stocks->map(fn ($stock) => ['warehouse_id' => $stock->warehouse_id, 'quantity' => $stock->quantity]),
                 ]))
                 ->once(as: 'finished-inventory-movements:batches'),
-            // Formulario de alta: solo bodegas activas. `warehouseOptions` es el filtro del historial y muestra todas.
-            'warehouses' => Inertia::optional(fn () => Warehouse::query()->select('id', 'name', 'city', 'type')->where('is_active', true)->get())
+            // Formulario de alta: registra en sus bodegas activas; el destino de un traslado es cualquiera activa.
+            'warehouses' => Inertia::optional(fn () => $user !== null ? $this->warehouseContextService->availableWarehouses($user) : [])
                 ->once(as: 'finished-inventory-movements:warehouses'),
+            'destinationWarehouses' => Inertia::optional(fn () => Warehouse::query()->active()->select('id', 'name', 'city', 'type')->orderBy('name')->get())
+                ->once(as: 'finished-inventory-movements:destination-warehouses'),
+            // Filtro del historial: sus bodegas, también las inactivas.
             'warehouseOptions' => Warehouse::query()
+                ->visibleTo($user)
                 ->select('id', 'name')
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Warehouse $w) => ['value' => (string) $w->id, 'label' => $w->name])
                 ->all(),
-            'currentWarehouseId' => $movementWarehouse?->id,
+            'currentWarehouseId' => $currentWarehouse?->id,
             'filters' => $request->validated(),
             'typeOptions' => EnumOptions::for(InventoryMovementType::cases()),
             'reasonOptions' => EnumOptions::for(FinishedInventoryMovementReason::cases()),

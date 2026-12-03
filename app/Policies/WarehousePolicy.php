@@ -29,7 +29,7 @@ class WarehousePolicy
         }
 
         // Sin view_all, solo las bodegas asignadas al usuario.
-        return $user->warehouses()->where('warehouses.id', $warehouse->id)->exists();
+        return Warehouse::query()->visibleTo($user)->whereKey($warehouse->id)->exists();
     }
 
     public function create(User $user): bool

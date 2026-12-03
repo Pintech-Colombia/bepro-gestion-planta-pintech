@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Permission;
 use App\Enums\TextFormat;
 use App\Enums\WarehouseType;
 use App\Models\Concerns\HasAuditDescription;
@@ -77,6 +78,23 @@ class Warehouse extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Las bodegas en las que trabaja: todas con `warehouses.view_all`, y si no, las asignadas (activas o no).
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        if ($user === null) {
+            // Fail-safe: sin usuario, no se devuelve ningún registro (nunca "todo").
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->can(Permission::WarehousesViewAll->value)) {
+            return $query;
+        }
+
+        return $query->whereHas('users', fn (Builder $users) => $users->whereKey($user->id));
     }
 
     public function isFactory(): bool
