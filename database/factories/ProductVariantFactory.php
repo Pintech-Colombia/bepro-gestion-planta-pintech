@@ -28,7 +28,7 @@ class ProductVariantFactory extends Factory
         return [
             'product_id' => Product::factory(),
             'code' => $this->faker->unique()->numerify('########'),
-            'unit_of_measure_id' => UnitOfMeasure::where('symbol', 'gl')->first()?->id ?? UnitOfMeasure::factory(),
+            'unit_of_measure_id' => UnitOfMeasure::where('code', 'gl')->first()?->id ?? UnitOfMeasure::factory(),
             'presentation_value' => $this->faker->randomElement([1, 5, 20, 0.25]),
             // Única: la presentación no se repite dentro de un producto (índice único), y dos variantes de la fábrica
             // pueden compartir producto.

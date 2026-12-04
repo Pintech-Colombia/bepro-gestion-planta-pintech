@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\NumberType;
 use App\Enums\TextFormat;
 use App\Models\Concerns\HasAuditDescription;
 use App\Models\Concerns\SelectableWhenActive;
+use App\Services\DecimalCalculator;
 use Database\Factories\UnitOfMeasureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,13 +96,49 @@ class UnitOfMeasure extends Model
     }
 
     /**
-     * Si la unidad entra en alguna conversión: la de una línea de fórmula o la de una materia prima. Cambiar su factor
-     * altera lo que pedirán las OP que se creen después (las ya creadas guardan el suyo). La unidad de un producto o de
-     * una presentación solo se muestra, así que no cuenta.
+     * Si la unidad entra en alguna conversión: la de una línea de fórmula, la de una materia prima o la de un producto
+     * (en una de peso, su equivalencia son los kilos por unidad del producto). Cambiar su factor altera lo que pedirán
+     * y pesarán las OP que se creen o se completen después (las ya creadas guardan el suyo). La de una presentación es
+     * siempre la de su producto, así que no cuenta aparte.
      */
     public function affectsConversions(): bool
     {
-        return $this->formulaDetails()->exists() || $this->rawMaterials()->exists();
+        return $this->formulaDetails()->exists() || $this->rawMaterials()->exists() || $this->products()->exists();
+    }
+
+    /** Si es una unidad de peso (kg, g): tiene equivalencia a kilos. */
+    public function isMass(): bool
+    {
+        return $this->to_kg_conversion !== null;
+    }
+
+    /**
+     * Los kilos de una unidad, con la escala del peso por unidad de la OP y del saldo (`NumberType::Density`): es el peso
+     * por unidad fijo de un producto en esta unidad. `null` si no es de peso o si su equivalencia no cabe en esa escala
+     * (un miligramo daría 0): esa unidad no sirve para un producto.
+     */
+    public function kgPerUnit(): ?string
+    {
+        if (! $this->isMass()) {
+            return null;
+        }
+
+        return self::fitsDensityScale($this->to_kg_conversion)
+            ? app(DecimalCalculator::class)->round((string) $this->to_kg_conversion, NumberType::Density->scale())
+            : null;
+    }
+
+    /** Si una equivalencia a kilos se guarda sin perder nada con la escala del peso por unidad. */
+    public static function fitsDensityScale(mixed $toKg): bool
+    {
+        if (! is_numeric($toKg)) {
+            return false;
+        }
+
+        $calculator = app(DecimalCalculator::class);
+        $rounded = $calculator->round((string) $toKg, NumberType::Density->scale());
+
+        return $calculator->isPositive($rounded) && $calculator->cmp($rounded, (string) $toKg, NumberType::Factor->scale()) === 0;
     }
 
     public function rawMaterials(): HasMany

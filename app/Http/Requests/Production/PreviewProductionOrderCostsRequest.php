@@ -20,6 +20,11 @@ class PreviewProductionOrderCostsRequest extends FormRequest
         return $this->user()?->can('previewCosts', $this->route('production_order')) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->pinFixedKgPerUnit();
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -54,7 +59,7 @@ class PreviewProductionOrderCostsRequest extends FormRequest
             $this->consumptionAttributes(),
             [
                 'remnant_quantity_kg' => 'sobrante pesado (kg)',
-                'density_kg_per_gallon' => 'peso por galón (kg/gal)',
+                'density_kg_per_gallon' => $this->kgPerUnitAttribute(),
             ]
         );
     }

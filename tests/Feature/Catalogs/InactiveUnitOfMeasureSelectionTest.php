@@ -105,19 +105,25 @@ it('rechaza una unidad inactiva al crear un producto y la conserva al editarlo',
         ->assertSessionHasErrors('unit_of_measure_id');
 });
 
-it('rechaza una unidad inactiva al crear una presentación y la conserva al editarla', function () {
+it('la presentación toma la unidad de su producto aunque se mande otra', function () {
     $product = Product::factory()->create(['unit_of_measure_id' => $this->active->id]);
 
     $this->post(route('products.variants.store', $product), inactiveUnitVariantPayload($this->inactive->id, '11111111'))
-        ->assertSessionHasErrors('unit_of_measure_id');
-
-    $variant = ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $this->inactive->id]);
-
-    $this->patch(route('products.variants.update', [$product, $variant]), inactiveUnitVariantPayload($this->inactive->id, $variant->code))
         ->assertSessionHasNoErrors();
 
-    $this->patch(route('products.variants.update', [$product, $variant]), inactiveUnitVariantPayload($this->otherInactive->id, $variant->code))
-        ->assertSessionHasErrors('unit_of_measure_id');
+    expect(ProductVariant::query()->where('code', '11111111')->value('unit_of_measure_id'))->toBe($this->active->id);
+
+    // Una vieja con otra unidad se corrige al editarla.
+    $variant = ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $this->inactive->id]);
+
+    $this->patch(route('products.variants.update', [$product, $variant]), [
+        ...inactiveUnitVariantPayload($this->otherInactive->id, $variant->code),
+        'presentation_label' => $variant->presentation_label,
+        'presentation_value' => $variant->presentation_value,
+    ])
+        ->assertSessionHasNoErrors();
+
+    expect($variant->fresh()->unit_of_measure_id)->toBe($this->active->id);
 });
 
 it('ofrece solo unidades activas al crear y suma la actual al editar', function () {

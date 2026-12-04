@@ -22,7 +22,7 @@ class ProductSeeder extends DemoDataSeeder
     public function run(): void
     {
         $category = ProductCategory::first();
-        $unit = UnitOfMeasure::where('symbol', 'gl')->first();
+        $unit = UnitOfMeasure::where('code', 'gl')->first();
 
         $products = [
             // Ajustador

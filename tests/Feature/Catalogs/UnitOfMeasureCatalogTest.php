@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\SystemRole;
 use App\Jobs\RecalculateUnitDependentCosts;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
@@ -232,6 +233,18 @@ it('deja dar su primera equivalencia a una unidad en uso que no tenía', functio
         ->assertSessionHasNoErrors();
 
     expect($unit->fresh()->to_kg_conversion)->toBe('0.500000');
+});
+
+// Salvo la de peso a la unidad de un producto: sus kilos por unidad dejarían de digitarse en cada OP.
+it('no deja dar equivalencia de peso a la unidad de un producto', function () {
+    actingAsRole(SystemRole::SuperAdmin);
+    $unit = UnitOfMeasure::factory()->create(['code' => 'u', 'to_kg_conversion' => null, 'to_liter_conversion' => null]);
+    Product::factory()->create(['unit_of_measure_id' => $unit->id]);
+
+    $this->put(route('catalogs.units-of-measure.update', $unit), uomPayload(['code' => 'u', 'to_kg_conversion' => '20', 'to_liter_conversion' => null, 'confirm_factor_change' => true]))
+        ->assertSessionHasErrors('to_kg_conversion');
+
+    expect($unit->fresh()->to_kg_conversion)->toBeNull();
 });
 
 it('deja cambiar de base una unidad que nadie usa en conversiones', function () {

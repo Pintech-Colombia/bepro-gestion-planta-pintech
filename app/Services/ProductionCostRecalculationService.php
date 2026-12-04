@@ -223,7 +223,8 @@ class ProductionCostRecalculationService
     }
 
     /**
-     * El costo de una línea de producto en la fórmula: kilos por galón × costo teórico por kilo.
+     * El costo de una línea de producto en la fórmula: kilos por unidad del producto que se fabrica × costo teórico por
+     * kilo.
      *
      * @param  array{cost_per_kg: string|null, reason: string|null}|null  $cost
      *
@@ -234,7 +235,11 @@ class ProductionCostRecalculationService
         $productName = $detail->product?->name ?? '#'.$detail->product_id;
 
         if ($cost === null || $cost['cost_per_kg'] === null) {
-            throw new DomainException($this->productLineCost->reasonLabel($cost['reason'] ?? ProductLineTheoreticalCost::REASON_MISSING_SOURCE_COST, $productName));
+            throw new DomainException($this->productLineCost->reasonLabel(
+                $cost['reason'] ?? ProductLineTheoreticalCost::REASON_MISSING_SOURCE_COST,
+                $productName,
+                $detail->product?->unitName() ?? __('unidad'),
+            ));
         }
 
         $toKg = $detail->unitOfMeasure?->to_kg_conversion;
@@ -274,7 +279,9 @@ class ProductionCostRecalculationService
 
     /**
      * Recalcula los productos cuya fórmula de referencia convierte con esta unidad: una línea escrita en ella o una materia
-     * prima que se mide en ella. Se llama al corregir su equivalencia (RecalculateUnitDependentCosts).
+     * prima que se mide en ella. Se llama al corregir su equivalencia (RecalculateUnitDependentCosts). Si es la unidad de
+     * peso de algún producto, su equivalencia son los kilos por unidad de ese producto (`Product::fixedKgPerUnit`): se
+     * encolan también los productos que lo llevan como ingrediente.
      */
     public function recalculateForUnit(int $unitOfMeasureId): int
     {
@@ -294,6 +301,11 @@ class ProductionCostRecalculationService
                 $recalculated++;
             }
         }
+
+        Product::query()
+            ->where('unit_of_measure_id', $unitOfMeasureId)
+            ->pluck('id')
+            ->each(fn (int $productId) => $this->dispatchDependentsOf($productId));
 
         return $recalculated;
     }

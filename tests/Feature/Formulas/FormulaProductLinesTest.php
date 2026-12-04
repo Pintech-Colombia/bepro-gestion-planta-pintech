@@ -6,6 +6,7 @@ use App\Enums\FormulaLineCostingBasis;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
+use App\Jobs\RecalculateProductDependentCosts;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\Product;
@@ -255,6 +256,15 @@ it('sin peso de referencia usa la densidad de la última OP completada, y sin ni
         ->toMatchArray(['cost_per_kg' => '10125.0000', 'density_source' => 'last_lot', 'density_order_number' => $order->order_number]);
 });
 
+it('un producto en kg como ingrediente pesa 1 kg por unidad: no necesita peso de referencia ni OP', function () {
+    $this->white->update(['unit_of_measure_id' => $this->kg->id, 'reference_density_kg_per_gallon' => null]);
+    $line = ralWithWhite()->details->firstWhere('product_id', $this->white->id);
+
+    // 33.750 por kg × 1,20 ÷ 1 = 40.500.
+    expect(app(ProductLineTheoreticalCost::class)->forLines([$line->fresh()])[$line->id])
+        ->toMatchArray(['cost_per_kg' => '40500.0000', 'density' => '1.0000', 'density_source' => 'unit', 'density_order_number' => null]);
+});
+
 it('una línea sin forma de costeo (carga inicial) no se puede costear y lo dice', function () {
     $formula = ralWithWhite();
     $line = $formula->details->firstWhere('product_id', $this->white->id);
@@ -402,6 +412,16 @@ it('la ficha costea una línea «con presentación» aunque la pantalla cargue l
             ->where("productLineCosts.{$lineId}.cost_per_kg", '11400.0000')
             ->where("productLineCosts.{$lineId}.reason", null)
         );
+});
+
+it('al corregir la equivalencia de la unidad de peso de un producto encola los que lo llevan', function () {
+    $this->white->update(['unit_of_measure_id' => $this->gram->id, 'reference_density_kg_per_gallon' => null]);
+    ralWithWhite();
+    Queue::fake();
+
+    app(ProductionCostRecalculationService::class)->recalculateForUnit($this->gram->id);
+
+    Queue::assertPushed(RecalculateProductDependentCosts::class, fn (RecalculateProductDependentCosts $job) => $job->productId === $this->white->id);
 });
 
 it('no encola la cadena para un producto que no es ingrediente de nadie', function () {

@@ -37,6 +37,37 @@ trait ProductionConsumptionRules
     }
 
     /**
+     * En un producto con unidad de peso los kilos por unidad son los de su unidad (1 en kg): reemplaza lo que mande la
+     * pantalla antes de validar, así las reglas, la vista previa y lo que se guarda usan el mismo valor y nadie puede
+     * dejar una densidad que convertiría kilos en otra cosa. En las demás unidades se digita como siempre.
+     */
+    protected function pinFixedKgPerUnit(): void
+    {
+        $order = $this->route('production_order');
+
+        if (! $order instanceof ProductionOrder) {
+            return;
+        }
+
+        $fixed = $order->loadMissing('product.unitOfMeasure')->product?->fixedKgPerUnit();
+
+        if ($fixed !== null) {
+            $this->merge(['density_kg_per_gallon' => $fixed]);
+        }
+    }
+
+    /** Cómo se nombra el peso por unidad en los errores: «peso por galón (kg/gal)», «peso por litro (kg/L)». */
+    protected function kgPerUnitAttribute(): string
+    {
+        $order = $this->route('production_order');
+        $unit = $order instanceof ProductionOrder ? $order->loadMissing('product.unitOfMeasure')->product?->unitOfMeasure : null;
+
+        return $unit !== null
+            ? __('peso por :unit (kg/:symbol)', ['unit' => mb_strtolower($unit->name), 'symbol' => $unit->symbol])
+            : __('peso por unidad (kg)');
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function consumptionRules(?int $orderId = null): array
@@ -173,8 +204,9 @@ trait ProductionConsumptionRules
     }
 
     /**
-     * Un sobrante pesado necesita su peso por galón, y sus galones tienen que dar algo. Va antes de `somethingPackedCheck`:
-     * si todo quedó como sobrante y falta el peso por galón, el aviso es ese y no «no se envasó nada».
+     * Un sobrante pesado necesita el peso por unidad del producto (por galón en pintura), y sus unidades tienen que dar
+     * algo. Va antes de `somethingPackedCheck`: si todo quedó como sobrante y falta ese peso, el aviso es ese y no «no se
+     * envasó nada». En una unidad de peso nunca falta (`pinFixedKgPerUnit`).
      *
      * @return callable(Validator): void
      */
@@ -195,7 +227,10 @@ trait ProductionConsumptionRules
             $gallons = $lines->remnantGallons($kilos, $this->input('density_kg_per_gallon'));
 
             if ($gallons === null) {
-                $validator->errors()->add('density_kg_per_gallon', __('Digita el peso por galón para registrar el sobrante.'));
+                $order = $this->route('production_order');
+                $validator->errors()->add('density_kg_per_gallon', __('Digita el peso por :unit para registrar el sobrante.', [
+                    'unit' => $order instanceof ProductionOrder ? $order->loadMissing('product.unitOfMeasure')->product?->unitName() : __('unidad'),
+                ]));
             } elseif (! $lines->hasRemnant($gallons)) {
                 $validator->errors()->add('remnant_quantity_kg', __('El sobrante es demasiado pequeño para registrarlo.'));
             }

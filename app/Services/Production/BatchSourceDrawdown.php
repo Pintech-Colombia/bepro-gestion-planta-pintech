@@ -85,8 +85,9 @@ class BatchSourceDrawdown
                 $kgPerUnit = $source->batch->kgPerUnit();
 
                 if ($kgPerUnit === null) {
-                    $errors[self::ERROR_KEY.".{$index}.leftover_kg"] = __('El lote :lot no tiene peso por galón: no se puede saber cuánto cabe en una unidad.', [
+                    $errors[self::ERROR_KEY.".{$index}.leftover_kg"] = __('El lote :lot no tiene peso por :unit: no se puede saber cuánto cabe en un envase.', [
                         'lot' => $source->batch->productionOrder?->lot_number,
+                        'unit' => $source->batch->product?->unitName() ?? __('unidad'),
                     ]);
 
                     continue;
@@ -357,7 +358,10 @@ class BatchSourceDrawdown
 
         if ($originOrder === null || $density === null || ! $this->calculator->isPositive((string) $density)) {
             throw ValidationException::withMessages([
-                self::ERROR_KEY => __('El lote :lot no tiene peso por galón: no se puede devolver al saldo lo que quedó.', ['lot' => $lot]),
+                self::ERROR_KEY => __('El lote :lot no tiene peso por :unit: no se puede devolver al saldo lo que quedó.', [
+                    'lot' => $lot,
+                    'unit' => $lockedBatch->product?->unitName() ?? __('unidad'),
+                ]),
             ]);
         }
 

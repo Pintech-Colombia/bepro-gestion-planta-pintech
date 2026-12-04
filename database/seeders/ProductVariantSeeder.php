@@ -18,7 +18,7 @@ class ProductVariantSeeder extends DemoDataSeeder
     public function run(): void
     {
         $products = Product::all();
-        $unitGl = UnitOfMeasure::where('symbol', 'gl')->first();
+        $unitGl = UnitOfMeasure::where('code', 'gl')->first();
 
         $packagingMaterials = RawMaterial::whereHas('category', function ($query) {
             $query->where('type', RawMaterialType::Container->value);

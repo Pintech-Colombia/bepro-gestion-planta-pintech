@@ -26,6 +26,11 @@ class CompleteProductionOrderRequest extends FormRequest
         return $this->user()?->can('complete', $this->route('production_order')) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->pinFixedKgPerUnit();
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -149,7 +154,7 @@ class CompleteProductionOrderRequest extends FormRequest
                 'responsible_name' => 'responsable',
                 'quality_responsible_user_id' => 'responsable de calidad',
                 'spillage_quantity' => 'derrame (kg)',
-                'density_kg_per_gallon' => 'peso por galón (kg/gal)',
+                'density_kg_per_gallon' => $this->kgPerUnitAttribute(),
                 'remnant_quantity_kg' => 'sobrante pesado (kg)',
                 'remnant_notes' => 'observaciones del saldo',
                 'notes' => 'observaciones',

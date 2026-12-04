@@ -24,12 +24,14 @@ class SaveProductionOrderOperationalDataAction
         $density = $data['density_kg_per_gallon'] ?? $order->density_kg_per_gallon;
         $remnantGallons = $this->completionLines->remnantGallons($data['remnant_quantity_kg'] ?? null, $density);
 
-        // Los kilos y el peso por galón caben cada uno en su columna, los galones que salen de ellos pueden no caber.
+        // Los kilos y el peso por unidad caben cada uno en su columna, las unidades que salen de ellos pueden no caber.
         if ($remnantGallons !== null) {
             NumberType::Quantity->ensureFits(
                 $remnantGallons,
                 'remnant_quantity_kg',
-                __('Los galones del sobrante no caben en el registro. Revisa los kilos y el peso por galón.'),
+                __('El sobrante no cabe en el registro. Revisa los kilos y el peso por :unit.', [
+                    'unit' => $order->loadMissing('product.unitOfMeasure')->product?->unitName() ?? __('unidad'),
+                ]),
             );
         }
 

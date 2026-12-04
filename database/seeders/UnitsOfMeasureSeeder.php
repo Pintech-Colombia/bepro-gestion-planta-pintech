@@ -52,7 +52,7 @@ class UnitsOfMeasureSeeder extends Seeder
             [
                 'code' => 'gl',
                 'name' => 'Galón',
-                'symbol' => 'gl',
+                'symbol' => 'gal',
                 'description' => 'Galón estadounidense (3.785 L) - para compras/importaciones',
                 'to_kg_conversion' => null,
                 'to_liter_conversion' => 3.7854,

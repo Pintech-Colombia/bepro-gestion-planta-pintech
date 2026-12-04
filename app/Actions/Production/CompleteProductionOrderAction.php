@@ -207,8 +207,11 @@ class CompleteProductionOrderAction
             $bulkCostPerUnit = $costDistribution['bulkCostPerUnit'];
 
             // Sin peso de referencia, este lote pasa a ser el «último lote» del producto: su densidad mueve el costo teórico
-            // de los productos que lo llevan en su fórmula (P13). Se encola después de confirmar.
-            if (Product::query()->whereKey($lockedOrder->product_id)->whereNull('reference_density_kg_per_gallon')->exists()) {
+            // de los productos que lo llevan en su fórmula (P13). Se encola después de confirmar. En una unidad de peso los
+            // kilos por unidad son fijos: el lote no mueve nada.
+            $producedProduct = Product::query()->with('unitOfMeasure:id,to_kg_conversion')->find($lockedOrder->product_id, ['id', 'unit_of_measure_id', 'reference_density_kg_per_gallon']);
+
+            if ($producedProduct !== null && $producedProduct->reference_density_kg_per_gallon === null && $producedProduct->fixedKgPerUnit() === null) {
                 app(ProductionCostRecalculationService::class)->dispatchDependentsOf((int) $lockedOrder->product_id);
             }
 
