@@ -112,7 +112,7 @@ function kilogramOrderPayload(object $test, array $overrides = []): array
 }
 
 it('completa en kilos: 4 cuñetes de 25 kg y 5 kg de saldo, aunque se digite otro peso por unidad', function () {
-    $this->post(route('production-orders.complete', $this->order), kilogramOrderPayload($this, ['density_kg_per_gallon' => '1.35']))
+    $this->post(route('production-orders.complete', $this->order), kilogramOrderPayload($this, ['kg_per_product_unit' => '1.35']))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 
@@ -120,11 +120,11 @@ it('completa en kilos: 4 cuñetes de 25 kg y 5 kg de saldo, aunque se digite otr
     $remnant = ProductionRemnant::query()->sole();
 
     expect($order->status)->toBe(ProductionOrderStatus::Completed)
-        ->and($order->density_kg_per_gallon)->toBe('1.0000')
+        ->and($order->kg_per_product_unit)->toBe('1.0000')
         ->and($order->actual_quantity)->toBe('105.0000')
         ->and($remnant->original_quantity_kg)->toBe('5.0000')
-        ->and($remnant->original_quantity_gallons)->toBe('5.0000')
-        ->and($remnant->density_kg_per_gallon)->toBe('1.0000')
+        ->and($remnant->original_quantity)->toBe('5.0000')
+        ->and($remnant->kg_per_product_unit)->toBe('1.0000')
         // Cada cuñete del lote pesa lo que dice su presentación.
         ->and(FinishedProductBatch::query()->sole()->kgPerUnit())->toBe('25.0000');
 });
@@ -134,14 +134,14 @@ it('no pide el peso por unidad para registrar el saldo de un producto en kilos',
         'packaging' => [['id' => $this->plan->id, 'actual_units' => 0]],
     ]))->assertSessionHasNoErrors();
 
-    expect($this->order->fresh()->remnant_quantity_gallons)->toBe('5.0000');
+    expect($this->order->fresh()->remnant_quantity)->toBe('5.0000');
 });
 
 it('la vista previa reparte el costo por kilo con el saldo en kilos', function () {
     $this->postJson(route('production-orders.preview-costs', $this->order), kilogramOrderPayload($this))
         ->assertOk()
-        ->assertJsonPath('summary.yield_gallons', '105.0000')
-        ->assertJsonPath('summary.remnant.gallons', '5.0000');
+        ->assertJsonPath('summary.yield_quantity', '105.0000')
+        ->assertJsonPath('summary.remnant.quantity', '5.0000');
 });
 
 it('en galones sigue usando el peso por galón digitado', function () {
@@ -149,13 +149,13 @@ it('en galones sigue usando el peso por galón digitado', function () {
     $this->bucket->update(['unit_of_measure_id' => $this->gallon->id, 'presentation_value' => 4]);
 
     $this->post(route('production-orders.complete', $this->order), kilogramOrderPayload($this, [
-        'density_kg_per_gallon' => '5',
+        'kg_per_product_unit' => '5',
         'remnant_quantity_kg' => 10,
         'packaging' => [['id' => $this->plan->id, 'actual_units' => 20]],
     ]))->assertSessionHasNoErrors();
 
-    expect($this->order->fresh()->density_kg_per_gallon)->toBe('5.0000')
-        ->and(ProductionRemnant::query()->sole()->original_quantity_gallons)->toBe('2.0000');
+    expect($this->order->fresh()->kg_per_product_unit)->toBe('5.0000')
+        ->and(ProductionRemnant::query()->sole()->original_quantity)->toBe('2.0000');
 });
 
 // --- La unidad del producto ---
@@ -168,14 +168,14 @@ function kilogramProductPayload(Product $product, array $overrides = []): array
         'unit_of_measure_id' => $product->unit_of_measure_id,
         'cif_percentage' => '20',
         'price_threshold' => '3',
-        'reference_density_kg_per_gallon' => null,
+        'reference_kg_per_product_unit' => null,
         'is_active' => true,
     ], $overrides);
 }
 
 it('un producto en kilos no lleva peso de referencia', function () {
-    $this->put(route('products.update', $this->paste), kilogramProductPayload($this->paste, ['reference_density_kg_per_gallon' => '1.3']))
-        ->assertSessionHasErrors('reference_density_kg_per_gallon');
+    $this->put(route('products.update', $this->paste), kilogramProductPayload($this->paste, ['reference_kg_per_product_unit' => '1.3']))
+        ->assertSessionHasErrors('reference_kg_per_product_unit');
 });
 
 it('rechaza una unidad de peso cuya equivalencia no cabe en el peso por unidad', function () {

@@ -228,7 +228,7 @@ class DashboardService
             ->where('status', ProductionOrderStatus::Completed)
             ->whereDate('completion_date', '>=', $from)
             ->whereDate('completion_date', '<=', $to)
-            ->get(['id', 'completion_date', 'yield_real_quantity', 'density_kg_per_gallon', 'yield_percentage'])
+            ->get(['id', 'completion_date', 'yield_real_quantity', 'kg_per_product_unit', 'yield_percentage'])
             ->toBase();
     }
 
@@ -287,7 +287,7 @@ class DashboardService
      */
     private function kilogramsOf(ProductionOrder $order): string
     {
-        return $this->calculator->mul((string) ($order->yield_real_quantity ?? '0'), (string) ($order->density_kg_per_gallon ?? '0'), 4);
+        return $this->calculator->mul((string) ($order->yield_real_quantity ?? '0'), (string) ($order->kg_per_product_unit ?? '0'), 4);
     }
 
     /**

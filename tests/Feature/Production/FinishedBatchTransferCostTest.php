@@ -112,7 +112,7 @@ function completeWithPackaging(ProductionOrder $order, ProductionOrderDetail $de
 {
     test()->post(route('production-orders.complete', $order), [
         'responsible_name' => 'Operario',
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => test()->admin->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
@@ -203,7 +203,7 @@ it('si el costo por unidad con CIF no cabe, el aviso nombra la presentación y l
 
     $this->post(route('production-orders.complete', $this->order), [
         'responsible_name' => 'Operario',
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->admin->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],

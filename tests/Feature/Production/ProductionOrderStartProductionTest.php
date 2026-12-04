@@ -177,7 +177,7 @@ test('operator cannot submit for review while order is still pending', function 
     $this->actingAs($operator)
         ->post(route('production-orders.submit-for-review', $order), [
             'remnant_quantity_kg' => 500,
-            'density_kg_per_gallon' => 5,
+            'kg_per_product_unit' => 5,
             'line_adjustment_ids' => [],
             'remnant_consumption_ids' => [],
             'ingredients' => [
@@ -226,7 +226,7 @@ test('full operator flow start then submit for review', function () {
 
     $payload = [
         'remnant_quantity_kg' => 500,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [

@@ -109,7 +109,7 @@ export function initialProductionOrderFormData(
         responsible_name: order.responsible_name ?? '',
         quality_responsible_user_id: order.quality_responsible_user_id ?? null,
         spillage_quantity: order.spillage_quantity ?? 0,
-        density_kg_per_gallon: order.density_kg_per_gallon ?? '',
+        kg_per_product_unit: order.kg_per_product_unit ?? '',
         // Lo que la planta informó al enviar a revisión: quien aprueba lo ve y lo confirma.
         remnant_quantity_kg: formatForInput(order.remnant_quantity_kg),
         remnant_notes: order.remnant_notes ?? '',
@@ -152,7 +152,7 @@ export function normalizeProductionOrderFormData(
         grinding_hg: toDecimalPayload(data.grinding_hg),
         quality_solids: toDecimalPayload(data.quality_solids),
         spillage_quantity: toDecimalPayload(data.spillage_quantity),
-        density_kg_per_gallon: toDecimalPayload(data.density_kg_per_gallon),
+        kg_per_product_unit: toDecimalPayload(data.kg_per_product_unit),
         remnant_quantity_kg: toDecimalPayload(data.remnant_quantity_kg),
         ingredients: data.ingredients.map((ingredient) => ({
             id: ingredient.id,

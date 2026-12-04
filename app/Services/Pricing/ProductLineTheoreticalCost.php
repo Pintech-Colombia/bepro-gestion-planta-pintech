@@ -62,7 +62,7 @@ class ProductLineTheoreticalCost
 
         $products = Product::query()->with('unitOfMeasure:id,to_kg_conversion')->whereKey($productLines->pluck('product_id')->unique()->all())->get()->keyBy('id');
         $variants = ProductVariant::query()->with(['packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->whereKey($productLines->pluck('costing_variant_id')->filter()->unique()->all())->get()->keyBy('id');
-        $lastLots = $this->lastLotDensities($products->filter(fn (Product $product): bool => $product->fixedKgPerUnit() === null && $product->reference_density_kg_per_gallon === null)->keys()->all());
+        $lastLots = $this->lastLotDensities($products->filter(fn (Product $product): bool => $product->fixedKgPerUnit() === null && $product->reference_kg_per_product_unit === null)->keys()->all());
 
         $costs = [];
 
@@ -103,13 +103,13 @@ class ProductLineTheoreticalCost
         $fixed = $product?->fixedKgPerUnit();
         $source = match (true) {
             $fixed !== null => 'unit',
-            $product?->reference_density_kg_per_gallon !== null => 'reference',
+            $product?->reference_kg_per_product_unit !== null => 'reference',
             $lastLot !== null => 'last_lot',
             default => null,
         };
         $density = match ($source) {
             'unit' => $fixed,
-            'reference' => (string) $product?->reference_density_kg_per_gallon,
+            'reference' => (string) $product?->reference_kg_per_product_unit,
             'last_lot' => $lastLot['density'] ?? null,
             default => null,
         };
@@ -193,14 +193,14 @@ class ProductLineTheoreticalCost
             $order = ProductionOrder::query()
                 ->where('product_id', $productId)
                 ->where('status', ProductionOrderStatus::Completed)
-                ->whereNotNull('density_kg_per_gallon')
+                ->whereNotNull('kg_per_product_unit')
                 ->orderByDesc('completion_date')
                 ->orderByDesc('id')
-                ->first(['id', 'order_number', 'density_kg_per_gallon']);
+                ->first(['id', 'order_number', 'kg_per_product_unit']);
 
             if ($order !== null) {
                 $densities[(int) $productId] = [
-                    'density' => (string) $order->density_kg_per_gallon,
+                    'density' => (string) $order->kg_per_product_unit,
                     'order_number' => (string) $order->order_number,
                 ];
             }

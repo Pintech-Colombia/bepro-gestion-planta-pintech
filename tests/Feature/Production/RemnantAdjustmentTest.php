@@ -37,7 +37,7 @@ beforeEach(function (): void {
         'source_order_id' => $this->sourceOrder->id,
         'product_id' => $this->sourceOrder->product_id,
         'warehouse_id' => $this->sourceOrder->warehouse_id,
-        'cost_per_gallon' => '5.5',
+        'unit_cost' => '5.5',
         'created_by' => $this->admin->id,
     ]);
 });
@@ -55,7 +55,7 @@ function adjustmentPlannedLine(object $test, string $kilos, ProductionOrderStatu
         'remnant_id' => $test->remnant->id,
         'target_order_id' => $order->id,
         'quantity_kg' => $kilos,
-        'quantity_gallons' => app(RemnantDrawdown::class)->gallonsFor($test->remnant, $kilos),
+        'quantity' => app(RemnantDrawdown::class)->quantityFor($test->remnant, $kilos),
         'consumed_by' => $test->admin->id,
         'consumed_at' => now(),
     ]);
@@ -74,10 +74,10 @@ it('da de baja un saldo: queda en 0 kg y consumido, con la nota en su historial'
     $movement = $this->remnant->movements()->sole();
 
     expect($this->remnant->available_quantity_kg)->toBe('0.0000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('0.0000')
+        ->and($this->remnant->available_quantity)->toBe('0.0000')
         ->and($this->remnant->status)->toBe(RemnantStatus::Consumed)
         // El costo por galón no se toca.
-        ->and($this->remnant->cost_per_gallon)->toBe('5.5000')
+        ->and($this->remnant->unit_cost)->toBe('5.5000')
         ->and($movement->type)->toBe(RemnantMovementType::WriteOff)
         ->and($movement->quantity_kg)->toBe('50.0000')
         ->and($movement->decreasesBalance())->toBeTrue()
@@ -130,7 +130,7 @@ it('lo planeado en una orden cancelada o completada no impide la baja', function
 })->with([ProductionOrderStatus::Cancelled, ProductionOrderStatus::Completed]);
 
 it('no da de baja un saldo agotado: responde con el aviso, no con 403', function () {
-    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity_gallons' => 0, 'status' => RemnantStatus::Consumed]);
+    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity' => 0, 'status' => RemnantStatus::Consumed]);
 
     $this->actingAs($this->admin)
         ->post(route('production.remnants.write-off', $this->remnant), ['notes' => 'Se dañó con agua'])
@@ -143,7 +143,7 @@ it('si el saldo se agotó mientras se escribía la nota, responde con el aviso y
     // La política vio el saldo con kilos; antes del bloqueo, otra orden lo agotó.
     $stale = ProductionRemnant::query()->findOrFail($this->remnant->id);
     DB::table('production_remnants')->where('id', $this->remnant->id)
-        ->update(['available_quantity_kg' => 0, 'available_quantity_gallons' => 0, 'status' => RemnantStatus::Consumed->value]);
+        ->update(['available_quantity_kg' => 0, 'available_quantity' => 0, 'status' => RemnantStatus::Consumed->value]);
 
     expect(fn () => app(WriteOffRemnantAction::class)->execute($stale, 'Se dañó con agua', $this->admin))
         ->toThrow(ValidationException::class, 'Este saldo ya está agotado: no hay nada que dar de baja.');
@@ -167,8 +167,8 @@ it('corrige hacia abajo: guarda la diferencia con signo, recalcula los galones y
     $movement = $this->remnant->movements()->sole();
 
     expect($this->remnant->available_quantity_kg)->toBe('32.5000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('6.5000')
-        ->and($this->remnant->cost_per_gallon)->toBe('5.5000')
+        ->and($this->remnant->available_quantity)->toBe('6.5000')
+        ->and($this->remnant->unit_cost)->toBe('5.5000')
         // Pesar de nuevo no es consumir: ninguna orden lo usó.
         ->and($this->remnant->status)->toBe(RemnantStatus::Available)
         // Lo que nació no cambia: es el dato del día de la OP.
@@ -191,7 +191,7 @@ it('corrige hacia arriba un saldo que nunca se usó y sigue disponible', functio
     $this->remnant->refresh();
 
     expect($this->remnant->available_quantity_kg)->toBe('55.0000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('11.0000')
+        ->and($this->remnant->available_quantity)->toBe('11.0000')
         ->and($this->remnant->status)->toBe(RemnantStatus::Available)
         ->and($this->remnant->movements()->sole()->quantity_kg)->toBe('5.0000');
 });
@@ -200,7 +200,7 @@ it('un saldo consumido y corregido hacia arriba vuelve a parcialmente consumido'
     // Se usó entero en una orden: tiene un consumo aplicado.
     $line = adjustmentPlannedLine($this, '50', ProductionOrderStatus::Completed);
     $line->update(['applied_at' => now()]);
-    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity_gallons' => 0, 'status' => RemnantStatus::Consumed]);
+    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity' => 0, 'status' => RemnantStatus::Consumed]);
 
     $this->actingAs($this->admin)
         ->post(route('production.remnants.correct', $this->remnant), [
@@ -212,7 +212,7 @@ it('un saldo consumido y corregido hacia arriba vuelve a parcialmente consumido'
     $this->remnant->refresh();
 
     expect($this->remnant->available_quantity_kg)->toBe('3.0000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('0.6000')
+        ->and($this->remnant->available_quantity)->toBe('0.6000')
         ->and($this->remnant->status)->toBe(RemnantStatus::PartiallyConsumed)
         ->and($this->remnant->movements()->sole()->quantity_kg)->toBe('3.0000');
 });
@@ -391,7 +391,7 @@ it('el detalle muestra el historial, del más nuevo al más viejo, y el costo so
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Production/Remnants/Show')
-            ->where('remnant.cost_per_gallon', $seesCost ? '5.5000' : null)
+            ->where('remnant.unit_cost', $seesCost ? '5.5000' : null)
             ->where('remnant.status', RemnantStatus::Consumed->value)
             ->where('movements.0.type', RemnantMovementType::WriteOff->value)
             ->where('movements.0.direction', 'out')
@@ -430,7 +430,7 @@ it('cada corrección queda una sola vez en la auditoría: en el movimiento, no t
 });
 
 it('no corrige un saldo de una bodega inactiva: le devolvería kilos a una bodega que ya no los recibe', function () {
-    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity_gallons' => 0, 'status' => RemnantStatus::Consumed]);
+    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity' => 0, 'status' => RemnantStatus::Consumed]);
     $this->remnant->warehouse()->update(['is_active' => false]);
 
     $this->actingAs($this->admin)

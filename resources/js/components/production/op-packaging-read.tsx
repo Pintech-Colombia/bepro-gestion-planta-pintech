@@ -223,7 +223,7 @@ export function OpPackagingRead({
         ];
 
     const remnantKg = parseDecimal(order.remnant_quantity_kg ?? null);
-    const remnantGallons = parseDecimal(order.remnant_quantity_gallons ?? null);
+    const remnantQuantity = parseDecimal(order.remnant_quantity ?? null);
 
     return (
         // Las tablas de detalle no van dentro de una tarjeta (DESIGN.md §9): el título encima y, debajo, el sobrante en
@@ -295,11 +295,11 @@ export function OpPackagingRead({
                                             value={remnantKg}
                                             kind="quantity"
                                         />
-                                        {remnantGallons !== null && (
+                                        {remnantQuantity !== null && (
                                             <span className="block text-xs text-muted-foreground">
                                                 ≈{' '}
                                                 <FormattedNumber
-                                                    value={remnantGallons}
+                                                    value={remnantQuantity}
                                                     kind="quantity"
                                                 />{' '}
                                                 gal
@@ -312,11 +312,11 @@ export function OpPackagingRead({
                         <DetailItem
                             label="Peso por galón (kg/gal)"
                             value={
-                                order.density_kg_per_gallon === null ||
-                                order.density_kg_per_gallon ===
+                                order.kg_per_product_unit === null ||
+                                order.kg_per_product_unit ===
                                     undefined ? null : (
                                     <FormattedNumber
-                                        value={order.density_kg_per_gallon}
+                                        value={order.kg_per_product_unit}
                                         kind="quantity"
                                     />
                                 )

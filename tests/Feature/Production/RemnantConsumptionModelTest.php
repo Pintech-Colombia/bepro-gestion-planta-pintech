@@ -60,11 +60,11 @@ beforeEach(function () {
         'source_order_id' => $sourceOrder->id,
         'product_id' => $product->id,
         'warehouse_id' => $warehouse->id,
-        'original_quantity_gallons' => 10,
-        'available_quantity_gallons' => 10,
+        'original_quantity' => 10,
+        'available_quantity' => 10,
         'original_quantity_kg' => 50,
         'available_quantity_kg' => 50,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
@@ -83,7 +83,7 @@ beforeEach(function () {
     $this->consumption = RemnantConsumption::create([
         'remnant_id' => $this->remnant->id,
         'target_order_id' => $this->targetOrder->id,
-        'quantity_gallons' => 5,
+        'quantity' => 5,
         'quantity_kg' => 25,
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
@@ -93,7 +93,7 @@ beforeEach(function () {
 
 it('can create a remnant consumption', function () {
     expect($this->consumption->id)->toBeInt()
-        ->and((float) $this->consumption->quantity_gallons)->toBe(5.0)
+        ->and((float) $this->consumption->quantity)->toBe(5.0)
         ->and((float) $this->consumption->quantity_kg)->toBe(25.0);
 });
 
@@ -111,7 +111,7 @@ it('target order can be null', function () {
     $consumption = RemnantConsumption::create([
         'remnant_id' => $this->remnant->id,
         'target_order_id' => null,
-        'quantity_gallons' => 3,
+        'quantity' => 3,
         'quantity_kg' => 15,
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
@@ -128,7 +128,7 @@ it('belongs to consumed by user', function () {
 it('decimal fields are cast correctly', function () {
     $fresh = $this->consumption->fresh();
 
-    expect((float) $fresh->quantity_gallons)->toBe(5.0)
+    expect((float) $fresh->quantity)->toBe(5.0)
         ->and((float) $fresh->quantity_kg)->toBe(25.0);
 });
 

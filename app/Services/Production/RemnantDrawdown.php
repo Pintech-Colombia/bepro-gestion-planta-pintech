@@ -32,43 +32,43 @@ class RemnantDrawdown
      * Los galones de `$quantityKg` con el peso por galón del saldo: la conversión de todo lo que cambia sus kilos
      * (descontar y corregir). Puede ser 0 si los kilos no alcanzan 0,0001 gal.
      */
-    public function gallonsFor(ProductionRemnant $remnant, string $quantityKg): string
+    public function quantityFor(ProductionRemnant $remnant, string $quantityKg): string
     {
-        return $this->calculator->div($quantityKg, (string) $remnant->density_kg_per_gallon, 4);
+        return $this->calculator->div($quantityKg, (string) $remnant->kg_per_product_unit, 4);
     }
 
     /**
-     * Lo que pasaría si se descontaran `$quantityKg` del saldo tal como está ahora, sin escribir nada. `quantity_gallons`
+     * Lo que pasaría si se descontaran `$quantityKg` del saldo tal como está ahora, sin escribir nada. `quantity`
      * puede ser 0 si la cantidad es tan pequeña que no alcanza 0,0001 gal; quien llama decide qué hacer.
      *
-     * @return array{quantity_kg: string, quantity_gallons: string, consumed_cost: ?string, remaining_kg: string, remaining_gallons: string, exhausted: bool}
+     * @return array{quantity_kg: string, quantity: string, consumed_cost: ?string, remaining_kg: string, remaining_quantity: string, exhausted: bool}
      */
     public function estimate(ProductionRemnant $remnant, string $quantityKg): array
     {
         $availableKg = (string) $remnant->available_quantity_kg;
         $remainingKg = $this->calculator->sub($availableKg, $quantityKg, 4);
-        $remainingGallons = $this->gallonsFor($remnant, $remainingKg);
+        $remainingQuantity = $this->quantityFor($remnant, $remainingKg);
 
-        $exhausted = $this->calculator->isZero($remainingGallons);
+        $exhausted = $this->calculator->isZero($remainingQuantity);
 
         if ($exhausted) {
             $quantityKg = $availableKg;
             $remainingKg = '0';
-            $remainingGallons = '0';
+            $remainingQuantity = '0';
         }
 
-        $consumedGallons = $this->calculator->sub((string) $remnant->available_quantity_gallons, $remainingGallons, 4);
+        $consumedQuantity = $this->calculator->sub((string) $remnant->available_quantity, $remainingQuantity, 4);
 
-        $consumedCost = $remnant->cost_per_gallon !== null
-            ? $this->calculator->mul($consumedGallons, (string) $remnant->cost_per_gallon, 4)
+        $consumedCost = $remnant->unit_cost !== null
+            ? $this->calculator->mul($consumedQuantity, (string) $remnant->unit_cost, 4)
             : null;
 
         return [
             'quantity_kg' => $this->calculator->round($quantityKg, 4),
-            'quantity_gallons' => $consumedGallons,
+            'quantity' => $consumedQuantity,
             'consumed_cost' => $consumedCost,
             'remaining_kg' => $remainingKg,
-            'remaining_gallons' => $remainingGallons,
+            'remaining_quantity' => $remainingQuantity,
             'exhausted' => $exhausted,
         ];
     }
@@ -103,7 +103,7 @@ class RemnantDrawdown
 
         $drawdown = $this->covers($lockedRemnant, $plannedKg) ? $this->estimate($lockedRemnant, $plannedKg) : null;
 
-        if ($drawdown === null || ! $this->calculator->isPositive($drawdown['quantity_gallons'])) {
+        if ($drawdown === null || ! $this->calculator->isPositive($drawdown['quantity'])) {
             throw ValidationException::withMessages([
                 self::APPLY_ERROR_KEY => __('El saldo de :order ya no alcanza: quedan :available kg y la orden planeó :planned kg. Quita la línea y vuelve a agregarla con lo que queda.', [
                     'order' => $lockedRemnant->sourceOrder?->order_number,
@@ -115,7 +115,7 @@ class RemnantDrawdown
 
         $line->update([
             'quantity_kg' => $drawdown['quantity_kg'],
-            'quantity_gallons' => $drawdown['quantity_gallons'],
+            'quantity' => $drawdown['quantity'],
             'consumed_cost' => $drawdown['consumed_cost'],
             'applied_at' => now(),
         ]);
@@ -125,7 +125,7 @@ class RemnantDrawdown
             $line,
             consumedKg: $drawdown['quantity_kg'],
             remainingKg: $drawdown['remaining_kg'],
-            remainingGallons: $drawdown['remaining_gallons'],
+            remainingQuantity: $drawdown['remaining_quantity'],
             exhausted: $drawdown['exhausted'],
             userId: $userId,
         );

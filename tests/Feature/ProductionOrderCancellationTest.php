@@ -176,7 +176,7 @@ it('cancelling an order with planned remnants leaves the remnant untouched, free
     $remnant->refresh();
     expect($order->status)->toBe(ProductionOrderStatus::Cancelled)
         ->and($remnant->available_quantity_kg)->toBe('50.0000')
-        ->and($remnant->available_quantity_gallons)->toBe('10.0000')
+        ->and($remnant->available_quantity)->toBe('10.0000')
         ->and($remnant->status)->toBe(RemnantStatus::Available)
         // La línea queda como historial, sin aplicar y sin reservar: lo libre vuelve a ser todo el saldo.
         ->and($order->remnantConsumptions()->planned()->count())->toBe(1)
@@ -197,7 +197,7 @@ it('lists the remnants already drawn down (before planning existed) in the cance
     $second = cancellationTestRemnant($this, $secondSource);
     // Filas registradas antes de los saldos planeados: ya se habían descontado (la migración les puso `applied_at`).
     $applied = fn (ProductionRemnant $remnant, string $kilos) => RemnantConsumption::create([
-        'remnant_id' => $remnant->id, 'target_order_id' => $order->id, 'quantity_kg' => $kilos, 'quantity_gallons' => '1',
+        'remnant_id' => $remnant->id, 'target_order_id' => $order->id, 'quantity_kg' => $kilos, 'quantity' => '1',
         'consumed_by' => $this->user->id, 'consumed_at' => now(), 'applied_at' => now(),
     ]);
     $firstConsumption = $applied($first, '12.5');
@@ -216,8 +216,8 @@ function cancellationTestRemnant(object $context, ProductionOrder $source): Prod
 {
     return ProductionRemnant::create([
         'source_order_id' => $source->id, 'product_id' => $context->formula->product_id,
-        'warehouse_id' => $context->warehouse->id, 'original_quantity_gallons' => 10, 'original_quantity_kg' => 50,
-        'available_quantity_gallons' => 10, 'available_quantity_kg' => 50, 'density_kg_per_gallon' => 5,
-        'cost_per_gallon' => 5.5, 'status' => RemnantStatus::Available, 'created_by' => $context->user->id,
+        'warehouse_id' => $context->warehouse->id, 'original_quantity' => 10, 'original_quantity_kg' => 50,
+        'available_quantity' => 10, 'available_quantity_kg' => 50, 'kg_per_product_unit' => 5,
+        'unit_cost' => 5.5, 'status' => RemnantStatus::Available, 'created_by' => $context->user->id,
     ]);
 }

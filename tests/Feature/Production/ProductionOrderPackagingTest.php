@@ -119,7 +119,7 @@ function completePackagingPayload(ProductionOrderDetail $detail, array $packagin
 {
     return [
         'responsible_name' => 'Operario',
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $signer->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
@@ -507,12 +507,12 @@ it('rechaza con un mensaje los valores imposibles en las mediciones de la OP', f
     $this->post(route($route, $this->order), $payload)->assertSessionHasErrors($field);
 })->with([
     'derrame al completar' => ['production-orders.complete', 'spillage_quantity', '1e65'],
-    'densidad al completar' => ['production-orders.complete', 'density_kg_per_gallon', '1e20'],
+    'densidad al completar' => ['production-orders.complete', 'kg_per_product_unit', '1e20'],
     'saldo al completar' => ['production-orders.complete', 'remnant_quantity_kg', '1e65'],
     'viscosidad al completar' => ['production-orders.complete', 'viscosity_ku', '1e10'],
     'molienda al completar' => ['production-orders.complete', 'grinding_hg', '1e10'],
     'derrame al enviar a revisión' => ['production-orders.submit-for-review', 'spillage_quantity', '1e65'],
-    'densidad al enviar a revisión' => ['production-orders.submit-for-review', 'density_kg_per_gallon', '1e20'],
+    'densidad al enviar a revisión' => ['production-orders.submit-for-review', 'kg_per_product_unit', '1e20'],
 ]);
 
 it('rechaza un saldo imposible en la vista previa', function () {

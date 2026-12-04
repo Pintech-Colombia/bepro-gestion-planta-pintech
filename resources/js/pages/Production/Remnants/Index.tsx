@@ -30,7 +30,7 @@ type RemnantItem = {
     product_name: string;
     warehouse_id: number;
     warehouse_name: string;
-    available_quantity_gallons: number;
+    available_quantity: number;
     available_quantity_kg: number;
     /** Kilos planeados en órdenes abiertas que todavía no se descontaron; null si no hay. */
     committed_quantity_kg: number | null;
@@ -38,8 +38,8 @@ type RemnantItem = {
     opened_units_kg: string | null;
     /** Las órdenes abiertas con kilos planeados del saldo, para los diálogos de baja y corrección. */
     planned_orders: RemnantPlannedOrder[];
-    density_kg_per_gallon: number;
-    cost_per_gallon: number | null;
+    kg_per_product_unit: number;
+    unit_cost: number | null;
     status: string;
     status_label: string;
     created_at: string;
@@ -140,7 +140,7 @@ export default function RemnantsIndex({
             cell: (remnant) => (
                 <>
                     <FormattedNumber
-                        value={remnant.density_kg_per_gallon}
+                        value={remnant.kg_per_product_unit}
                         maxDecimals={4}
                     />{' '}
                     <span className="text-xs text-muted-foreground">
@@ -160,7 +160,7 @@ export default function RemnantsIndex({
                       // Sin costo es un dato que falta, no un vacío: se dice (como «Sin precio» en Lista de precios).
                       cell: (remnant: RemnantItem) => (
                           <FormattedNumber
-                              value={remnant.cost_per_gallon}
+                              value={remnant.unit_cost}
                               kind="cost"
                               emptyValue="Sin costo"
                           />
@@ -211,11 +211,11 @@ export default function RemnantsIndex({
             align: 'right',
         },
         {
-            key: 'available_gallons',
+            key: 'available_quantity',
             header: 'Disponible (gal)',
             cell: (remnant) => (
                 <FormattedNumber
-                    value={remnant.available_quantity_gallons}
+                    value={remnant.available_quantity}
                     maxDecimals={2}
                     trimTrailingZeros
                 />

@@ -91,7 +91,7 @@ class DeactivationGuardService
         $hasAvailableRemnants = ProductionRemnant::query()
             ->where('warehouse_id', $warehouse->id)
             ->whereIn('status', [RemnantStatus::Available, RemnantStatus::PartiallyConsumed])
-            ->where('available_quantity_gallons', '>', 0)
+            ->where('available_quantity', '>', 0)
             ->exists();
 
         if ($hasAvailableRemnants) {

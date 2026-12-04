@@ -106,7 +106,7 @@ function completionLinesBody(object $test, array $override = []): array
         ],
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
-        'density_kg_per_gallon' => '5',
+        'kg_per_product_unit' => '5',
         'quality_responsible_user_id' => $test->admin->id,
         'responsible_name' => 'Operario',
     ], $override);
@@ -214,7 +214,7 @@ it('se completa sin envasar si todo quedó como saldo', function () {
 
     expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::Completed)
         ->and(FinishedProductBatch::query()->where('production_order_id', $this->order->id)->count())->toBe(0)
-        ->and(ProductionRemnant::query()->where('source_order_id', $this->order->id)->value('original_quantity_gallons'))
+        ->and(ProductionRemnant::query()->where('source_order_id', $this->order->id)->value('original_quantity'))
         ->toBe('15.0000');
 });
 
@@ -269,7 +269,7 @@ it('rechaza un saldo consumido que la pantalla no mostraba (P6-2)', function () 
         'created_by' => $this->admin->id,
     ]);
     RemnantConsumption::create([
-        'remnant_id' => $remnant->id, 'target_order_id' => $this->order->id, 'quantity_gallons' => '1',
+        'remnant_id' => $remnant->id, 'target_order_id' => $this->order->id, 'quantity' => '1',
         'quantity_kg' => '5', 'consumed_by' => $this->admin->id, 'consumed_at' => now(),
     ]);
 
@@ -347,7 +347,7 @@ it('el saldo que informa la planta al enviar a revisión llega a quien aprueba, 
     $order = $this->order->fresh();
     expect($order->status)->toBe(ProductionOrderStatus::PendingReview)
         ->and($order->remnant_quantity_kg)->toBe('75.0000')
-        ->and($order->remnant_quantity_gallons)->toBe('15.0000')
+        ->and($order->remnant_quantity)->toBe('15.0000')
         ->and($order->remnant_notes)->toBe('Tanque 2, tapa azul');
 
     // La pantalla de quien revisa trae el saldo: antes llegaba vacío y aprobar daba «algo se tiene que envasar».

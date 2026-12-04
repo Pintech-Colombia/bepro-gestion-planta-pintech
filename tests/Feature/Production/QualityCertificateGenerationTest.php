@@ -130,7 +130,7 @@ test('completing order generates qr code and quality certificate', function () {
         'quality_solids' => 52.5,
         'responsible_name' => 'Analista QC',
         'quality_responsible_user_id' => $this->user->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [
@@ -191,7 +191,7 @@ test('completing order saves quality solids alongside viscosity and grinding', f
         'quality_solids' => 48.3,
         'responsible_name' => 'Operario Test',
         'quality_responsible_user_id' => $this->user->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [
@@ -320,7 +320,7 @@ test('quality signer is required on complete', function () {
         'grinding_hg' => 7,
         'quality_solids' => 52.5,
         'responsible_name' => 'Analista QC',
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [
@@ -378,7 +378,7 @@ test('quality signer must have job_title and signature', function () {
         'quality_solids' => 52.5,
         'responsible_name' => 'Analista QC',
         'quality_responsible_user_id' => $incompleteUser->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [
@@ -438,7 +438,7 @@ test('quality signer must have admin or produccion role', function () {
         'quality_solids' => 52.5,
         'responsible_name' => 'Analista QC',
         'quality_responsible_user_id' => $operatorUser->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [
@@ -499,7 +499,7 @@ test('quality signer must be active', function () {
         'quality_solids' => 52.5,
         'responsible_name' => 'Analista QC',
         'quality_responsible_user_id' => $inactiveUser->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [

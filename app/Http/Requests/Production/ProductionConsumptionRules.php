@@ -52,7 +52,7 @@ trait ProductionConsumptionRules
         $fixed = $order->loadMissing('product.unitOfMeasure')->product?->fixedKgPerUnit();
 
         if ($fixed !== null) {
-            $this->merge(['density_kg_per_gallon' => $fixed]);
+            $this->merge(['kg_per_product_unit' => $fixed]);
         }
     }
 
@@ -213,7 +213,7 @@ trait ProductionConsumptionRules
     protected function remnantWeightCheck(): callable
     {
         return function (Validator $validator): void {
-            if ($validator->errors()->hasAny(['remnant_quantity_kg', 'density_kg_per_gallon'])) {
+            if ($validator->errors()->hasAny(['remnant_quantity_kg', 'kg_per_product_unit'])) {
                 return;
             }
 
@@ -224,14 +224,14 @@ trait ProductionConsumptionRules
                 return;
             }
 
-            $gallons = $lines->remnantGallons($kilos, $this->input('density_kg_per_gallon'));
+            $quantity = $lines->remnantQuantity($kilos, $this->input('kg_per_product_unit'));
 
-            if ($gallons === null) {
+            if ($quantity === null) {
                 $order = $this->route('production_order');
-                $validator->errors()->add('density_kg_per_gallon', __('Digita el peso por :unit para registrar el sobrante.', [
+                $validator->errors()->add('kg_per_product_unit', __('Digita el peso por :unit para registrar el sobrante.', [
                     'unit' => $order instanceof ProductionOrder ? $order->loadMissing('product.unitOfMeasure')->product?->unitName() : __('unidad'),
                 ]));
-            } elseif (! $lines->hasRemnant($gallons)) {
+            } elseif (! $lines->hasRemnant($quantity)) {
                 $validator->errors()->add('remnant_quantity_kg', __('El sobrante es demasiado pequeño para registrarlo.'));
             }
         };
@@ -252,9 +252,9 @@ trait ProductionConsumptionRules
 
             $packaging = $this->input('packaging');
             $lines = app(ProductionOrderCompletionLines::class);
-            $remnantGallons = $lines->remnantGallons($this->input('remnant_quantity_kg'), $this->input('density_kg_per_gallon'));
+            $remnantQuantity = $lines->remnantQuantity($this->input('remnant_quantity_kg'), $this->input('kg_per_product_unit'));
 
-            if (! $lines->packedSomething(is_array($packaging) ? $packaging : [], $remnantGallons)) {
+            if (! $lines->packedSomething(is_array($packaging) ? $packaging : [], $remnantQuantity)) {
                 $validator->errors()->add('packaging', __(ProductionOrderCompletionLines::NOTHING_PACKED_MESSAGE));
             }
         };

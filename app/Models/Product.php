@@ -31,7 +31,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string|null $sales_margin
  * @property string|null $current_price
  * @property string $price_threshold
- * @property string|null $reference_density_kg_per_gallon
+ * @property string|null $reference_kg_per_product_unit
  * @property string|null $quality_viscosity_lower
  * @property string|null $quality_viscosity_upper
  * @property string|null $quality_fineness_lower
@@ -63,7 +63,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
     'sales_margin',
     'current_price',
     'price_threshold',
-    'reference_density_kg_per_gallon',
+    'reference_kg_per_product_unit',
     'quality_viscosity_lower',
     'quality_viscosity_upper',
     'quality_fineness_lower',
@@ -97,7 +97,7 @@ class Product extends Model
                 'unit_of_measure_id',
                 'cif_percentage',
                 'price_threshold',
-                'reference_density_kg_per_gallon',
+                'reference_kg_per_product_unit',
                 'sales_margin',
                 'quality_viscosity_lower',
                 'quality_viscosity_upper',
@@ -120,7 +120,7 @@ class Product extends Model
             'sales_margin' => 'decimal:2',
             'current_price' => 'decimal:4',
             'price_threshold' => 'decimal:2',
-            'reference_density_kg_per_gallon' => NumberType::Density->cast(),
+            'reference_kg_per_product_unit' => NumberType::Density->cast(),
             'quality_viscosity_lower' => 'decimal:1',
             'quality_viscosity_upper' => 'decimal:1',
             'quality_fineness_lower' => 'decimal:1',
@@ -206,8 +206,8 @@ class Product extends Model
     /**
      * Los kilos de una unidad del producto cuando su unidad es de peso (1 en kg): la OP y el costo como insumo los toman
      * de aquí y nadie los digita. `null` en las demás unidades (galón, litro, unidad), donde el peso por unidad se digita
-     * en la OP y, como referencia, en el producto. Todo lo que el sistema guarda «por galón» (`*_gallons`,
-     * `density_kg_per_gallon`, `cost_per_gallon`) es en realidad por unidad del producto.
+     * en la OP y, como referencia, en el producto. Las cantidades sin sufijo de la OP y del saldo, `kg_per_product_unit` y
+     * `unit_cost` van en la unidad del producto.
      */
     public function fixedKgPerUnit(): ?string
     {

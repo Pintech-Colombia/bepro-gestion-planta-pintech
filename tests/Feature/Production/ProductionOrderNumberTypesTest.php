@@ -94,7 +94,7 @@ function numberTypesCompleteBody(object $t, array $f, array $override = []): arr
         'remnant_consumption_ids' => [],
         'ingredients' => [['id' => $f['d1']->id, 'actual_quantity' => '10'], ['id' => $f['d2']->id, 'actual_quantity' => '5']],
         'packaging' => [['id' => $f['pA']->id, 'actual_units' => '5'], ['id' => $f['pB']->id, 'actual_units' => '2']],
-        'density_kg_per_gallon' => '5',
+        'kg_per_product_unit' => '5',
         'quality_responsible_user_id' => $t->admin->id,
         'responsible_name' => 'Operario',
         // Las cantidades de estas pruebas pasan a propósito de lo planeado: el motivo de sobreconsumo no es lo que miran.

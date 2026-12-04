@@ -176,7 +176,7 @@ export default function ProductionOrderShow({
             packaging: data.packaging,
             lineAdjustments,
             remnantQuantityKg: data.remnant_quantity_kg,
-            density: data.density_kg_per_gallon,
+            density: data.kg_per_product_unit,
             batchUsage: data.batch_consumptions,
             sourcesKey,
             isCompleted,
@@ -211,7 +211,7 @@ export default function ProductionOrderShow({
         ingredientRows,
         packagingRows,
         packagedEquivalent,
-        remnantGallons,
+        remnantQuantity,
         realYield,
         yieldPercentage,
     } = useProductionOrderFigures({
@@ -313,10 +313,10 @@ export default function ProductionOrderShow({
                         packagedEquivalent={packagedEquivalent}
                         remnant={order.remnant ?? null}
                         remnantKg={order.remnant_quantity_kg}
-                        remnantGallons={remnantGallons}
-                        costPerGallonWithCif={
+                        remnantQuantity={remnantQuantity}
+                        unitCostWithCif={
                             can.previewCosts && costSummary
-                                ? costSummary.cost_per_gallon_with_cif
+                                ? costSummary.unit_cost_with_cif
                                 : null
                         }
                     />
@@ -475,7 +475,7 @@ export default function ProductionOrderShow({
                                     ? order.remnant_quantity_kg
                                     : parseDecimal(data.remnant_quantity_kg)
                             }
-                            remnantGallons={remnantGallons}
+                            remnantQuantity={remnantQuantity}
                             realYield={realYield}
                             yieldPercentage={yieldPercentage}
                             costSummary={costSummary}

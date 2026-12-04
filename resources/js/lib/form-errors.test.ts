@@ -17,7 +17,7 @@ describe('formErrorMessages', () => {
             formErrorMessages({
                 line_adjustments: 'Stock insuficiente para el ajuste de línea.',
                 'packaging.0.id': 'La orden cambió.',
-                density_kg_per_gallon: 'La densidad es obligatoria.',
+                kg_per_product_unit: 'La densidad es obligatoria.',
             }),
         ).toEqual([
             'Stock insuficiente para el ajuste de línea.',

@@ -45,7 +45,7 @@ class RemnantLedger
 
     /**
      * Lo que quedó, pesado, en un envase abierto de un lote vuelve al saldo de la OP que fabricó ese lote. Con el saldo
-     * ya bloqueado por quien llama, se suman los kilos, los galones quedan en `$availableGallonsAfter` (los de los kilos
+     * ya bloqueado por quien llama, se suman los kilos, los galones quedan en `$availableQuantityAfter` (los de los kilos
      * que quedan, calculados por quien llama con la regla del saldo) y el estado se recalcula: uno consumido o dado de
      * baja vuelve a tener kilos. Si la OP de origen no tiene saldo, nace aquí con esos kilos disponibles y lo **original en
      * 0** (`$newRemnant`, las columnas del saldo nuevo): lo original es lo que su OP dejó de saldo al completarse, y el
@@ -58,7 +58,7 @@ class RemnantLedger
         ?ProductionRemnant $lockedRemnant,
         array $newRemnant,
         string $quantityKg,
-        string $availableGallonsAfter,
+        string $availableQuantityAfter,
         ProductionOrderBatchConsumption $source,
         int $userId,
     ): ProductionRemnant {
@@ -66,16 +66,16 @@ class RemnantLedger
             $remnant = ProductionRemnant::create([
                 ...$newRemnant,
                 'original_quantity_kg' => '0',
-                'original_quantity_gallons' => '0',
+                'original_quantity' => '0',
                 'available_quantity_kg' => $quantityKg,
-                'available_quantity_gallons' => $availableGallonsAfter,
+                'available_quantity' => $availableQuantityAfter,
                 'status' => RemnantStatus::Available,
             ]);
         } else {
             $remnant = $lockedRemnant;
             $remnant->update([
                 'available_quantity_kg' => $this->calculator->add((string) $remnant->available_quantity_kg, $quantityKg, 4),
-                'available_quantity_gallons' => $availableGallonsAfter,
+                'available_quantity' => $availableQuantityAfter,
                 'status' => $this->restockedStatus($remnant),
             ]);
         }
@@ -108,12 +108,12 @@ class RemnantLedger
         RemnantConsumption $line,
         string $consumedKg,
         string $remainingKg,
-        string $remainingGallons,
+        string $remainingQuantity,
         bool $exhausted,
         int $userId,
     ): void {
         $lockedRemnant->update([
-            'available_quantity_gallons' => $remainingGallons,
+            'available_quantity' => $remainingQuantity,
             'available_quantity_kg' => $remainingKg,
             'status' => $exhausted ? RemnantStatus::Consumed : RemnantStatus::PartiallyConsumed,
         ]);
@@ -133,7 +133,7 @@ class RemnantLedger
         $writtenOffKg = (string) $lockedRemnant->available_quantity_kg;
 
         $lockedRemnant->update([
-            'available_quantity_gallons' => '0',
+            'available_quantity' => '0',
             'available_quantity_kg' => '0',
             'status' => RemnantStatus::Consumed,
         ]);
@@ -150,7 +150,7 @@ class RemnantLedger
     public function correct(
         ProductionRemnant $lockedRemnant,
         string $quantityKg,
-        string $quantityGallons,
+        string $quantity,
         RemnantStatus $status,
         string $notes,
         int $userId,
@@ -158,7 +158,7 @@ class RemnantLedger
         $difference = $this->calculator->sub($quantityKg, (string) $lockedRemnant->available_quantity_kg, 4);
 
         $lockedRemnant->update([
-            'available_quantity_gallons' => $quantityGallons,
+            'available_quantity' => $quantity,
             'available_quantity_kg' => $quantityKg,
             'status' => $status,
         ]);

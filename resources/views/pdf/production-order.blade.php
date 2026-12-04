@@ -382,7 +382,7 @@
             </td>
             <td class="label" style="width: 19%;">PESO POR GALÓN (kg/gal)</td>
             <td class="value text-center" style="width: 27%;">
-                {{ ($order['density_kg_per_gallon'] ?? null) !== null ? NumberFormat::quantity($order['density_kg_per_gallon']).' kg/gal' : '' }}
+                {{ ($order['kg_per_product_unit'] ?? null) !== null ? NumberFormat::quantity($order['kg_per_product_unit']).' kg/gal' : '' }}
             </td>
         </tr>
         <tr class="compact-row">

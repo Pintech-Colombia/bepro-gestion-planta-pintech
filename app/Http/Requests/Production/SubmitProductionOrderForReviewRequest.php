@@ -43,7 +43,7 @@ class SubmitProductionOrderForReviewRequest extends FormRequest
             [
                 // Los mismos tipos que al completar (CompleteProductionOrderRequest).
                 'spillage_quantity' => ['bail', 'nullable', ...NumberType::Quantity->rules(), 'min:0'],
-                'density_kg_per_gallon' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
+                'kg_per_product_unit' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
                 'remnant_quantity_kg' => ['bail', 'nullable', ...NumberType::Quantity->rules(), 'min:0'],
                 'remnant_notes' => ['nullable', 'string', 'max:1000'],
                 'notes' => ['nullable', 'string', 'max:2000'],
@@ -79,7 +79,7 @@ class SubmitProductionOrderForReviewRequest extends FormRequest
                 'packaging_end_time' => 'hora de fin de envasado',
                 'responsible_name' => 'responsable',
                 'spillage_quantity' => 'derrame (kg)',
-                'density_kg_per_gallon' => $this->kgPerUnitAttribute(),
+                'kg_per_product_unit' => $this->kgPerUnitAttribute(),
                 'remnant_quantity_kg' => 'sobrante pesado (kg)',
                 'remnant_notes' => 'observaciones del saldo',
                 'notes' => 'observaciones',

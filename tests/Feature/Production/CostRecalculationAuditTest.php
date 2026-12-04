@@ -31,7 +31,7 @@ beforeEach(function () {
         'category_id' => ProductCategory::factory()->create()->id,
         'unit_of_measure_id' => $unit->id,
         'cif_percentage' => '20',
-        'reference_density_kg_per_gallon' => '4.2',
+        'reference_kg_per_product_unit' => '4.2',
         'is_active' => true,
     ]);
     $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true, 'is_active' => true]);

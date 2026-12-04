@@ -63,16 +63,16 @@ class CorrectRemnantAction
                 ]);
             }
 
-            $quantityGallons = $this->drawdown->gallonsFor($lockedRemnant, $quantityKg);
+            $quantity = $this->drawdown->quantityFor($lockedRemnant, $quantityKg);
 
             // Los mismos límites que al descontar: un resto de menos de 0,0001 gal no se puede usar.
-            if (! $this->calculator->isPositive($quantityGallons)) {
+            if (! $this->calculator->isPositive($quantity)) {
                 throw ValidationException::withMessages([
                     self::ERROR_KEY => __('Son tan pocos kilos que el saldo no se podría usar. Si ya no queda nada, dalo de baja.'),
                 ]);
             }
 
-            NumberType::Quantity->ensureFits($quantityGallons, self::ERROR_KEY, __('Los kilos son demasiados para este saldo.'));
+            NumberType::Quantity->ensureFits($quantity, self::ERROR_KEY, __('Los kilos son demasiados para este saldo.'));
 
             $this->availableRemnants->ensureCoversPlanned(
                 $lockedRemnant,
@@ -84,7 +84,7 @@ class CorrectRemnantAction
             return $this->ledger->correct(
                 $lockedRemnant,
                 $quantityKg,
-                $quantityGallons,
+                $quantity,
                 $this->ledger->restockedStatus($lockedRemnant),
                 $notes,
                 (int) $user->id,

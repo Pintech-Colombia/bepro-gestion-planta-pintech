@@ -91,14 +91,14 @@ test('global dictionary translates newly added erp foreign keys into spanish', f
             'batch_id' => '',
             'product_variant_id' => '',
             'user_id' => '',
-            'quantity_gallons' => '',
+            'quantity' => '',
             'finished_product_batch_id' => '',
         ],
         [
             'batch_id' => ['required'],
             'product_variant_id' => ['required'],
             'user_id' => ['required'],
-            'quantity_gallons' => ['required'],
+            'quantity' => ['required'],
             'finished_product_batch_id' => ['required'],
         ]
     );
@@ -107,7 +107,7 @@ test('global dictionary translates newly added erp foreign keys into spanish', f
     expect($validator->errors()->first('batch_id'))->toBe('El campo lote es obligatorio.');
     expect($validator->errors()->first('product_variant_id'))->toBe('El campo presentación es obligatorio.');
     expect($validator->errors()->first('user_id'))->toBe('El campo usuario es obligatorio.');
-    expect($validator->errors()->first('quantity_gallons'))->toBe('El campo cantidad en galones es obligatorio.');
+    expect($validator->errors()->first('quantity'))->toBe('El campo cantidad es obligatorio.');
     expect($validator->errors()->first('finished_product_batch_id'))->toBe('El campo lote de producto terminado es obligatorio.');
 });
 

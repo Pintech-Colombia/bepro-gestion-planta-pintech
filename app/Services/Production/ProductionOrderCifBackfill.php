@@ -140,18 +140,18 @@ class ProductionOrderCifBackfill
         $rows = DB::table('production_remnants as remnants')
             ->join('production_costs as costs', 'costs.production_order_id', '=', 'remnants.source_order_id')
             ->whereIn('remnants.source_order_id', $orderIds)
-            ->whereNotNull('remnants.cost_per_gallon')
+            ->whereNotNull('remnants.unit_cost')
             ->whereNotNull('costs.unit_cost')
-            ->get(['remnants.source_order_id', 'remnants.cost_per_gallon', 'costs.unit_cost']);
+            ->get(['remnants.source_order_id', 'remnants.unit_cost as remnant_unit_cost', 'costs.unit_cost as bulk_unit_cost']);
 
         $resolved = collect();
 
         foreach ($rows as $row) {
-            if (! $this->calculator->isPositive((string) $row->unit_cost)) {
+            if (! $this->calculator->isPositive((string) $row->bulk_unit_cost)) {
                 continue;
             }
 
-            $cif = $this->cifFromRatio((string) $row->cost_per_gallon, (string) $row->unit_cost);
+            $cif = $this->cifFromRatio((string) $row->remnant_unit_cost, (string) $row->bulk_unit_cost);
 
             if ($cif !== null) {
                 $resolved->put((int) $row->source_order_id, ['cif' => $cif, 'estimated' => false]);

@@ -195,13 +195,13 @@ class CompleteProductionOrderAction
                 __('El costo total de la orden no cabe en el registro. Revisa las cantidades reales consumidas.'),
             );
 
-            $remnantGallons = $this->completionLines->remnantGallons($data['remnant_quantity_kg'] ?? null, $lockedOrder->density_kg_per_gallon);
+            $remnantQuantity = $this->completionLines->remnantQuantity($data['remnant_quantity_kg'] ?? null, $lockedOrder->kg_per_product_unit);
 
             $costDistribution = $this->productionCostCalculator->calculateDistributedBulkCosts(
                 order: $lockedOrder,
                 packagingData: $data['packaging'] ?? [],
                 totalBulkCost: $totalBulkCost,
-                remnantGallons: $remnantGallons
+                remnantQuantity: $remnantQuantity
             );
             $distributedBulkCosts = $costDistribution['distributedCosts'];
             $bulkCostPerUnit = $costDistribution['bulkCostPerUnit'];
@@ -209,9 +209,9 @@ class CompleteProductionOrderAction
             // Sin peso de referencia, este lote pasa a ser el «último lote» del producto: su densidad mueve el costo teórico
             // de los productos que lo llevan en su fórmula (P13). Se encola después de confirmar. En una unidad de peso los
             // kilos por unidad son fijos: el lote no mueve nada.
-            $producedProduct = Product::query()->with('unitOfMeasure:id,to_kg_conversion')->find($lockedOrder->product_id, ['id', 'unit_of_measure_id', 'reference_density_kg_per_gallon']);
+            $producedProduct = Product::query()->with('unitOfMeasure:id,to_kg_conversion')->find($lockedOrder->product_id, ['id', 'unit_of_measure_id', 'reference_kg_per_product_unit']);
 
-            if ($producedProduct !== null && $producedProduct->reference_density_kg_per_gallon === null && $producedProduct->fixedKgPerUnit() === null) {
+            if ($producedProduct !== null && $producedProduct->reference_kg_per_product_unit === null && $producedProduct->fixedKgPerUnit() === null) {
                 app(ProductionCostRecalculationService::class)->dispatchDependentsOf((int) $lockedOrder->product_id);
             }
 
@@ -341,7 +341,7 @@ class CompleteProductionOrderAction
 
             $this->registerRemnantIfApplicable(
                 order: $lockedOrder,
-                remnantGallons: $remnantGallons,
+                remnantQuantity: $remnantQuantity,
                 remnantKg: $data['remnant_quantity_kg'] ?? null,
                 data: $data,
                 bulkCostPerUnit: $bulkCostPerUnit,
@@ -479,34 +479,34 @@ class CompleteProductionOrderAction
      * Si quedó sobrante, crear un registro de saldo de PT con su movimiento de nacimiento (`RemnantLedger`). Los kilos
      * son los pesados, tal cual: reconstruirlos desde los galones calculados perdería decimales.
      *
-     * @param  ?string  $remnantGallons  null si no quedó saldo
+     * @param  ?string  $remnantQuantity  null si no quedó saldo
      * @param  array<string, mixed>  $data
      */
     private function registerRemnantIfApplicable(
         ProductionOrder $order,
-        ?string $remnantGallons,
+        ?string $remnantQuantity,
         mixed $remnantKg,
         array $data,
         ?string $bulkCostPerUnit,
         ?string $cifPercentage,
         int $userId
     ): void {
-        if ($remnantGallons === null) {
+        if ($remnantQuantity === null) {
             return;
         }
 
-        $costPerGallon = $this->productionCostCalculator->transferCost($bulkCostPerUnit ?? '0', $cifPercentage);
+        $remnantUnitCost = $this->productionCostCalculator->transferCost($bulkCostPerUnit ?? '0', $cifPercentage);
 
         $this->remnantLedger->born([
             'source_order_id' => $order->id,
             'product_id' => $order->product_id,
             'warehouse_id' => $order->warehouse_id,
-            'original_quantity_gallons' => $remnantGallons,
+            'original_quantity' => $remnantQuantity,
             'original_quantity_kg' => $remnantKg,
-            'available_quantity_gallons' => $remnantGallons,
+            'available_quantity' => $remnantQuantity,
             'available_quantity_kg' => $remnantKg,
-            'density_kg_per_gallon' => $order->density_kg_per_gallon,
-            'cost_per_gallon' => $costPerGallon,
+            'kg_per_product_unit' => $order->kg_per_product_unit,
+            'unit_cost' => $remnantUnitCost,
             'status' => RemnantStatus::Available,
             'notes' => $data['remnant_notes'] ?? null,
             'created_by' => $userId,

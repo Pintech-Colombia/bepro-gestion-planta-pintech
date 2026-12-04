@@ -31,7 +31,7 @@ export type ProductFormData = {
     unit_of_measure_id: string;
     cif_percentage: string;
     price_threshold: string;
-    reference_density_kg_per_gallon: string;
+    reference_kg_per_product_unit: string;
     quality_viscosity_lower: string;
     quality_viscosity_upper: string;
     quality_fineness_lower: string;
@@ -226,18 +226,18 @@ export function ProductForm({
                         </FormField>
 
                         <FormField
-                            id="reference_density_kg_per_gallon"
+                            id="reference_kg_per_product_unit"
                             label="Peso por galón de referencia (kg/gal)"
                             help="Para la lista de precios cuando este producto va dentro de la fórmula de otro. Si está vacío, se usa el peso del último lote. La OP siempre pide el peso real."
-                            error={errors.reference_density_kg_per_gallon}
+                            error={errors.reference_kg_per_product_unit}
                             className="md:col-span-2"
                         >
                             <DecimalInput
-                                {...PRODUCT_DECIMAL_LIMITS.reference_density_kg_per_gallon}
-                                value={data.reference_density_kg_per_gallon}
+                                {...PRODUCT_DECIMAL_LIMITS.reference_kg_per_product_unit}
+                                value={data.reference_kg_per_product_unit}
                                 onValueChange={(value) =>
                                     setData(
-                                        'reference_density_kg_per_gallon',
+                                        'reference_kg_per_product_unit',
                                         value,
                                     )
                                 }

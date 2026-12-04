@@ -110,7 +110,7 @@ beforeEach(function () {
 function completePayload(object $test, array $overrides = []): array
 {
     $defaults = [
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'remnant_quantity_kg' => null,
         'remnant_notes' => null,
         'quality_responsible_user_id' => $test->user->id,
@@ -129,22 +129,22 @@ function completePayload(object $test, array $overrides = []): array
 
 it('requires density when completing', function () {
     $payload = completePayload($this);
-    unset($payload['density_kg_per_gallon']);
+    unset($payload['kg_per_product_unit']);
 
     $this->post(route('production-orders.complete', $this->order), $payload)
-        ->assertSessionHasErrors(['density_kg_per_gallon']);
+        ->assertSessionHasErrors(['kg_per_product_unit']);
 });
 
 it('saves density on the order when completing', function () {
     // Sin presentaciones, todo queda como saldo: sin envasar ni saldo la OP no se completa (D-OPL1).
     $this->post(route('production-orders.complete', $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 4.5,
+        'kg_per_product_unit' => 4.5,
         'remnant_quantity_kg' => 450,
     ]))->assertSessionHasNoErrors()->assertRedirect();
 
     $this->order->refresh();
 
-    expect((float) $this->order->density_kg_per_gallon)->toBe(4.5);
+    expect((float) $this->order->kg_per_product_unit)->toBe(4.5);
 });
 
 it('does not create a remnant when no surplus gallons reported', function () {
@@ -181,11 +181,11 @@ it('creates a remnant when surplus gallons are reported', function () {
         ->and($remnant->source_order_id)->toBe($this->order->id)
         ->and($remnant->product_id)->toBe($this->product->id)
         ->and($remnant->warehouse_id)->toBe($this->warehouse->id)
-        ->and((float) $remnant->original_quantity_gallons)->toBe(8.0)
-        ->and((float) $remnant->available_quantity_gallons)->toBe(8.0)
+        ->and((float) $remnant->original_quantity)->toBe(8.0)
+        ->and((float) $remnant->available_quantity)->toBe(8.0)
         ->and((float) $remnant->original_quantity_kg)->toBe(40.0)
         ->and((float) $remnant->available_quantity_kg)->toBe(40.0)
-        ->and((float) $remnant->density_kg_per_gallon)->toBe(5.0)
+        ->and((float) $remnant->kg_per_product_unit)->toBe(5.0)
         ->and($remnant->status)->toBe(RemnantStatus::Available)
         ->and($remnant->notes)->toBe('Quedó en el tanque')
         ->and($remnant->created_by)->toBe($this->user->id);
@@ -209,15 +209,15 @@ it('el saldo nace con su movimiento en el historial', function () {
 
 it('calculates remnant gallons from the weighed kilos and the density', function () {
     $this->post(route('production-orders.complete', $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 3.785,
+        'kg_per_product_unit' => 3.785,
         'remnant_quantity_kg' => 20.8175,
     ]))->assertRedirect();
 
     $remnant = ProductionRemnant::first();
 
-    expect((float) $remnant->original_quantity_gallons)->toBe(5.5)
+    expect((float) $remnant->original_quantity)->toBe(5.5)
         ->and((float) $remnant->original_quantity_kg)->toBe(20.8175)
-        ->and((float) $remnant->density_kg_per_gallon)->toBe(3.785);
+        ->and((float) $remnant->kg_per_product_unit)->toBe(3.785);
 });
 
 it('assigns cost per gallon to the remnant when cost is calculated', function () {
@@ -227,8 +227,8 @@ it('assigns cost per gallon to the remnant when cost is calculated', function ()
 
     $remnant = ProductionRemnant::first();
 
-    expect($remnant->cost_per_gallon)->not->toBeNull()
-        ->and((float) $remnant->cost_per_gallon)->toBeGreaterThan(0);
+    expect($remnant->unit_cost)->not->toBeNull()
+        ->and((float) $remnant->unit_cost)->toBeGreaterThan(0);
 });
 
 it('ignora un rendimiento enviado por el cliente: guarda lo envasado más el sobrante', function () {
@@ -261,7 +261,7 @@ it('distributes bulk cost across packaging and remnant', function () {
     $this->post(route('production-orders.start', $this->order));
 
     $this->post(route('production-orders.complete', $this->order), [
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'remnant_quantity_kg' => 25,
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],
@@ -286,7 +286,7 @@ it('distributes bulk cost across packaging and remnant', function () {
     expect($movement)->not->toBeNull();
     expect(round((float) $movement->cost_price, 2))->toBe(10.00);
     expect($remnant)->not->toBeNull();
-    expect(round((float) $remnant->cost_per_gallon, 2))->toBe(15.00);
+    expect(round((float) $remnant->unit_cost, 2))->toBe(15.00);
 });
 
 it('assigns all bulk cost to remnant when there is no packaging', function () {
@@ -304,7 +304,7 @@ it('assigns all bulk cost to remnant when there is no packaging', function () {
     // Costo por gal con CIF (50%): 50.00 * 1.50 = 75.00
 
     expect($remnant)->not->toBeNull();
-    expect(round((float) $remnant->cost_per_gallon, 2))->toBe(75.00);
+    expect(round((float) $remnant->unit_cost, 2))->toBe(75.00);
 });
 
 it('preview costs distributes correctly when remnant is present', function () {
@@ -333,7 +333,7 @@ it('preview costs distributes correctly when remnant is present', function () {
             ['id' => $packPlan->id, 'actual_units' => 20],
         ],
         'remnant_quantity_kg' => 25,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
     ]);
 
     $response->assertOk();
@@ -351,8 +351,8 @@ it('preview costs distributes correctly when remnant is present', function () {
     // El CIF (50 %) entra en las cuentas, no como dato suelto.
     expect($summary['packaging'][0]['unit_cost_with_cif'])->toBe('15.0000');
 
-    expect($summary['cost_per_gallon'])->toBe('10.0000');
-    expect($summary['cost_per_gallon_with_cif'])->toBe('15.0000');
+    expect($summary['unit_cost'])->toBe('10.0000');
+    expect($summary['unit_cost_with_cif'])->toBe('15.0000');
 
     expect($summary['remnant']['cost_with_cif'])->toBe('75.0000');
 });
@@ -395,14 +395,14 @@ function gallonPackagingPlan(object $test): ProductionOrderPackagingPlan
 function submitPayload(object $test, array $overrides = []): array
 {
     return array_merge(
-        collect(completePayload($test))->except(['quality_responsible_user_id', 'density_kg_per_gallon'])->all(),
+        collect(completePayload($test))->except(['quality_responsible_user_id', 'kg_per_product_unit'])->all(),
         $overrides,
     );
 }
 
 it('guarda los kilos pesados tal cual y los galones calculados, en la OP y en el saldo', function () {
     $this->post(route('production-orders.complete', $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 4.7,
+        'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
     ]))->assertSessionHasNoErrors();
 
@@ -410,16 +410,16 @@ it('guarda los kilos pesados tal cual y los galones calculados, en la OP y en el
     $remnant = ProductionRemnant::query()->where('source_order_id', $order->id)->firstOrFail();
 
     expect($order->remnant_quantity_kg)->toBe('2.5000')
-        ->and($order->remnant_quantity_gallons)->toBe('0.5319')
+        ->and($order->remnant_quantity)->toBe('0.5319')
         ->and($remnant->original_quantity_kg)->toBe('2.5000')
         ->and($remnant->available_quantity_kg)->toBe('2.5000')
-        ->and($remnant->original_quantity_gallons)->toBe('0.5319')
-        ->and($remnant->available_quantity_gallons)->toBe('0.5319');
+        ->and($remnant->original_quantity)->toBe('0.5319')
+        ->and($remnant->available_quantity)->toBe('0.5319');
 });
 
 it('al enviar a revisión y reabrir la orden los kilos siguen tal como se digitaron', function () {
     $this->post(route('production-orders.submit-for-review', $this->order), submitPayload($this, [
-        'density_kg_per_gallon' => 4.7,
+        'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
     ]))->assertSessionHasNoErrors();
 
@@ -427,7 +427,7 @@ it('al enviar a revisión y reabrir la orden los kilos siguen tal como se digita
 
     $this->get(route('production-orders.show', $this->order))->assertInertia(fn (AssertableInertia $page) => $page
         ->where('order.remnant_quantity_kg', '2.5000')
-        ->where('order.remnant_quantity_gallons', '0.5319'));
+        ->where('order.remnant_quantity', '0.5319'));
 
     // Devuelta a planta, la orden se reabre con lo pesado.
     $this->post(route('production-orders.reject-review', $this->order), ['reason' => 'Revisar el peso del sobrante'])
@@ -439,14 +439,14 @@ it('al enviar a revisión y reabrir la orden los kilos siguen tal como se digita
 
 it('si el peso por galón cambia antes de completar, los galones se recalculan con el nuevo', function () {
     $this->post(route('production-orders.submit-for-review', $this->order), submitPayload($this, [
-        'density_kg_per_gallon' => 4.7,
+        'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
     ]))->assertSessionHasNoErrors();
 
-    expect($this->order->fresh()->remnant_quantity_gallons)->toBe('0.5319');
+    expect($this->order->fresh()->remnant_quantity)->toBe('0.5319');
 
     $this->post(route('production-orders.complete', $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'remnant_quantity_kg' => 2.5,
     ]))->assertSessionHasNoErrors();
 
@@ -454,17 +454,17 @@ it('si el peso por galón cambia antes de completar, los galones se recalculan c
     $remnant = ProductionRemnant::query()->where('source_order_id', $order->id)->firstOrFail();
 
     expect($order->remnant_quantity_kg)->toBe('2.5000')
-        ->and($order->remnant_quantity_gallons)->toBe('0.5000')
-        ->and($remnant->original_quantity_gallons)->toBe('0.5000')
+        ->and($order->remnant_quantity)->toBe('0.5000')
+        ->and($remnant->original_quantity)->toBe('0.5000')
         ->and($remnant->original_quantity_kg)->toBe('2.5000')
-        ->and($remnant->density_kg_per_gallon)->toBe('5.0000');
+        ->and($remnant->kg_per_product_unit)->toBe('5.0000');
 });
 
 it('el rendimiento es lo envasado más los galones del sobrante', function () {
     $plan = gallonPackagingPlan($this);
 
     $this->post(route('production-orders.complete', $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 4.7,
+        'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
         'packaging' => [['id' => $plan->id, 'actual_units' => 20]],
     ]))->assertSessionHasNoErrors();
@@ -481,7 +481,7 @@ it('al enviar a revisión guarda el rendimiento calculado, sin pedirlo', functio
     $plan = gallonPackagingPlan($this);
 
     $this->post(route('production-orders.submit-for-review', $this->order), submitPayload($this, [
-        'density_kg_per_gallon' => 4.7,
+        'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
         'packaging' => [['id' => $plan->id, 'actual_units' => 20]],
         'actual_yield_quantity' => 999,
@@ -497,7 +497,7 @@ it('con sobrante exige el peso por galón al enviar a revisión', function (bool
         'remnant_quantity_kg' => 2.5,
         'packaging' => $packaging,
     ]))
-        ->assertSessionHasErrors(['density_kg_per_gallon' => 'Digita el peso por galón para registrar el sobrante.'])
+        ->assertSessionHasErrors(['kg_per_product_unit' => 'Digita el peso por galón para registrar el sobrante.'])
         // Si todo quedó como sobrante, el aviso es el del peso por galón y no «no se envasó nada».
         ->assertSessionDoesntHaveErrors('packaging');
 
@@ -512,33 +512,33 @@ it('sin sobrante no exige el peso por galón al enviar a revisión', function ()
 
 it('rechaza un sobrante que no alcanza a dar galones', function (string $route) {
     $this->post(route($route, $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 9000,
+        'kg_per_product_unit' => 9000,
         'remnant_quantity_kg' => '0.0001',
     ]))->assertSessionHasErrors(['remnant_quantity_kg' => 'El sobrante es demasiado pequeño para registrarlo.']);
 })->with(['production-orders.complete', 'production-orders.submit-for-review']);
 
 it('rechaza un sobrante cuyos galones no caben en la columna, sin error del servidor', function () {
     $this->post(route('production-orders.submit-for-review', $this->order), submitPayload($this, [
-        'density_kg_per_gallon' => '0.0001',
+        'kg_per_product_unit' => '0.0001',
         'remnant_quantity_kg' => '99999999.9999',
     ]))->assertSessionHasErrors('remnant_quantity_kg');
 
-    expect($this->order->fresh()->remnant_quantity_gallons)->toBeNull();
+    expect($this->order->fresh()->remnant_quantity)->toBeNull();
 });
 
 it('ignora los galones que envíe el cliente', function () {
     $this->post(route('production-orders.submit-for-review', $this->order), submitPayload($this, [
-        'remnant_quantity_gallons' => 999,
+        'remnant_quantity' => 999,
     ]))->assertSessionHasErrors('packaging');
 
     $this->post(route('production-orders.complete', $this->order), completePayload($this, [
-        'density_kg_per_gallon' => 4.7,
+        'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
-        'remnant_quantity_gallons' => 999,
+        'remnant_quantity' => 999,
     ]))->assertSessionHasNoErrors();
 
-    expect($this->order->fresh()->remnant_quantity_gallons)->toBe('0.5319')
-        ->and(ProductionRemnant::query()->where('source_order_id', $this->order->id)->value('original_quantity_gallons'))->toBe('0.5319');
+    expect($this->order->fresh()->remnant_quantity)->toBe('0.5319')
+        ->and(ProductionRemnant::query()->where('source_order_id', $this->order->id)->value('original_quantity'))->toBe('0.5319');
 });
 
 it('la vista previa reparte el costo con los kilos y el peso por galón', function () {
@@ -548,12 +548,12 @@ it('la vista previa reparte el costo con los kilos y el peso por galón', functi
         'ingredients' => [['id' => $this->detail->id, 'actual_quantity' => 50]],
         'packaging' => [['id' => $plan->id, 'actual_units' => 20]],
         'remnant_quantity_kg' => '2.5',
-        'density_kg_per_gallon' => '4.7',
-        'remnant_quantity_gallons' => 999,
+        'kg_per_product_unit' => '4.7',
+        'remnant_quantity' => 999,
     ])->assertOk()->json();
 
     // 50 × 5 = 250, entre 20 envasados + 0,5319 de sobrante.
-    expect($data['summary']['cost_per_gallon'])->toBe('12.1762')
+    expect($data['summary']['unit_cost'])->toBe('12.1762')
         ->and($data['summary']['remnant']['cost_with_cif'])->not->toBeNull();
 });
 
@@ -566,22 +566,22 @@ it('la vista previa sin peso por galón responde bien y calcula sin sobrante', f
         'remnant_quantity_kg' => '2.5',
     ])->assertOk()->json();
 
-    expect($data['summary']['cost_per_gallon'])->toBe('12.5000')
+    expect($data['summary']['unit_cost'])->toBe('12.5000')
         ->and($data['summary']['remnant'])->toBeNull();
 });
 
 it('los errores nombran el peso por galón, el sobrante pesado y el derrame en kilos', function () {
     $payload = completePayload($this, [
-        'density_kg_per_gallon' => '',
+        'kg_per_product_unit' => '',
         'remnant_quantity_kg' => '-1',
         'spillage_quantity' => '-1',
     ]);
 
     $this->post(route('production-orders.complete', $this->order), $payload)->assertSessionHasErrors([
-        'density_kg_per_gallon' => 'El campo peso por galón (kg/gal) es obligatorio.',
+        'kg_per_product_unit' => 'El campo peso por galón (kg/gal) es obligatorio.',
         'remnant_quantity_kg' => 'El campo sobrante pesado (kg) debe ser al menos 0.',
         'spillage_quantity' => 'El campo derrame (kg) debe ser al menos 0.',
     ]);
 
-    expect(__('validation.attributes.density_kg_per_gallon'))->toBe('peso por galón');
+    expect(__('validation.attributes.kg_per_product_unit'))->toBe('peso por unidad');
 });

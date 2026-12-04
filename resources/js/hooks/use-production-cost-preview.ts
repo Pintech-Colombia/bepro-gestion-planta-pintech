@@ -42,7 +42,7 @@ type PreviewCostPayload = {
         labels_used: string | null;
     }>;
     remnant_quantity_kg: string;
-    density_kg_per_gallon: string | null;
+    kg_per_product_unit: string | null;
     batch_consumptions: Array<{
         id: number;
         has_leftover: boolean;
@@ -105,7 +105,7 @@ export function useProductionCostPreview({
                           toDecimalPayload(remnantQuantityKg) || '0',
                       // Lo digitado, para el costo por kg y los galones del sobrante; vacío o no positivo va como null
                       // (el servidor usa el guardado) para que no invalide toda la vista previa.
-                      density_kg_per_gallon:
+                      kg_per_product_unit:
                           (parseDecimal(density) ?? 0) > 0
                               ? toDecimalPayload(density) || null
                               : null,

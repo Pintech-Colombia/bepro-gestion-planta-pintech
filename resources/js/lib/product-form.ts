@@ -12,7 +12,7 @@ const DENSITY: DecimalLimits = NUMBER_TYPES.density;
 export const PRODUCT_DECIMAL_LIMITS = {
     cif_percentage: PERCENTAGE,
     price_threshold: PERCENTAGE,
-    reference_density_kg_per_gallon: DENSITY,
+    reference_kg_per_product_unit: DENSITY,
     quality_viscosity_lower: QUALITY_RANGE,
     quality_viscosity_upper: QUALITY_RANGE,
     quality_fineness_lower: HEGMAN_LIMITS,

@@ -152,7 +152,7 @@ beforeEach(function () {
         'status' => ProductionOrderStatus::Completed->value,
         'planned_date' => now(),
         'created_by' => $this->user->id,
-        'density_kg_per_gallon' => '5.85',
+        'kg_per_product_unit' => '5.85',
         'cif_percentage' => '15',
     ]);
     ProductionCost::create([
@@ -215,12 +215,12 @@ function opsOriginRemnant(object $test, string $kilos, ?Warehouse $warehouse = n
         'source_order_id' => $test->origin->id,
         'product_id' => $test->white->id,
         'warehouse_id' => ($warehouse ?? $test->warehouse)->id,
-        'original_quantity_gallons' => $gallons,
+        'original_quantity' => $gallons,
         'original_quantity_kg' => $kilos,
-        'available_quantity_gallons' => $gallons,
+        'available_quantity' => $gallons,
         'available_quantity_kg' => $kilos,
-        'density_kg_per_gallon' => '5.85',
-        'cost_per_gallon' => '48102.0721',
+        'kg_per_product_unit' => '5.85',
+        'unit_cost' => '48102.0721',
         'status' => $status,
         'created_by' => $test->user->id,
     ]);
@@ -292,7 +292,7 @@ function opsComplete(object $test, ProductionOrder $order, ?array $batchRows, st
     $plan = ProductionOrderPackagingPlan::query()->where('production_order_id', $order->id)->firstOrFail();
 
     return $test->post(route($route, $order), array_filter([
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->user->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => RemnantConsumption::query()->where('target_order_id', $order->id)->pluck('id')->all(),
@@ -347,7 +347,7 @@ it('gives each existing remnant consumption an added line of its product in its 
         'remnant_id' => $remnant->id,
         'target_order_id' => $target->id,
         'quantity_kg' => '1',
-        'quantity_gallons' => '0.1709',
+        'quantity' => '0.1709',
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
     ]);
@@ -358,7 +358,7 @@ it('gives each existing remnant consumption an added line of its product in its 
         'remnant_id' => $remnant->id,
         'target_order_id' => null,
         'quantity_kg' => '1',
-        'quantity_gallons' => '0.1709',
+        'quantity' => '0.1709',
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
     ]);
@@ -591,9 +591,9 @@ it('returns what was left in the opened bucket to the origin remnant at bulk pri
         ->and($source->consumed_cost)->toBe('4491297.0844')
         ->and($originRemnant->available_quantity_kg)->toBe('15.7000')
         // Los galones salen de los kilos que quedan: 15,7 ÷ 5,85 = 2,68376 → 2,6838.
-        ->and($originRemnant->available_quantity_gallons)->toBe('2.6838')
+        ->and($originRemnant->available_quantity)->toBe('2.6838')
         ->and($originRemnant->original_quantity_kg)->toBe('10.0000')
-        ->and($originRemnant->cost_per_gallon)->toBe('48102.0721')
+        ->and($originRemnant->unit_cost)->toBe('48102.0721')
         ->and($movement->type)->toBe(RemnantMovementType::OpenedUnit)
         ->and($movement->quantity_kg)->toBe('5.7000')
         ->and($movement->balance_after_kg)->toBe('15.7000')
@@ -624,14 +624,14 @@ it('creates the origin remnant when its order has none, in the warehouse of the 
     // Lo original es lo que la OP de origen dejó de saldo al completarse (nada): su costo, ya cerrado, no cambia.
     expect($remnant->available_quantity_kg)->toBe('5.7000')
         ->and($remnant->original_quantity_kg)->toBe('0.0000')
-        ->and($remnant->original_quantity_gallons)->toBe('0.0000')
+        ->and($remnant->original_quantity)->toBe('0.0000')
         ->and($originSummaryAfter['remnant'])->toBeNull()
         ->and($originSummaryAfter)->toBe($originSummaryBefore)
         ->and($remnant->status)->toBe(RemnantStatus::Available)
         ->and((int) $remnant->warehouse_id)->toBe($this->warehouse->id)
-        ->and($remnant->density_kg_per_gallon)->toBe('5.8500')
+        ->and($remnant->kg_per_product_unit)->toBe('5.8500')
         // Granel 41.827,8888 con el CIF 15 % de la OP de origen.
-        ->and($remnant->cost_per_gallon)->toBe('48102.0721')
+        ->and($remnant->unit_cost)->toBe('48102.0721')
         ->and($movement->type)->toBe(RemnantMovementType::OpenedUnit)
         ->and(ProductionOrderBatchConsumption::query()->where('production_order_id', $order->id)->value('consumed_cost'))->toBe('4491297.0844');
 });
@@ -645,7 +645,7 @@ it('brings a consumed or written-off origin remnant back to life', function (boo
             'remnant_id' => $originRemnant->id,
             'target_order_id' => $previous->id,
             'quantity_kg' => '3',
-            'quantity_gallons' => '0.5128',
+            'quantity' => '0.5128',
             'consumed_cost' => '24666.4',
             'consumed_by' => $this->user->id,
             'consumed_at' => now(),
@@ -690,7 +690,7 @@ it('rejects a leftover heavier than one unit, or a leftover without its weight',
 
     // Lo gastado de cada producto es obligatorio, como lo real de una MP.
     $response = $this->post(route('production-orders.complete', $order), [
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
@@ -851,7 +851,7 @@ it('caps a leftover typed heavier than one unit in the preview, so the cost neve
 it('does not tell what is missing nor a cost per kilo when a lot has no weight per gallon', function () {
     $order = opsRalOrder($this);
     // La OP de origen sin peso por galón (un lote viejo): no se sabe cuántos kilos trae cada cuñete.
-    $this->origin->update(['density_kg_per_gallon' => null]);
+    $this->origin->update(['kg_per_product_unit' => null]);
 
     $this->get(route('production-orders.show', $order))
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -927,7 +927,7 @@ it('does not estimate a lot with a leftover when its origin order has no weight 
 
     // Completar rechaza lo que quedó sin peso por galón: la vista previa tampoco lo estima.
     $source->update(['leftover_kg' => '5.7']);
-    $this->origin->update(['density_kg_per_gallon' => null]);
+    $this->origin->update(['kg_per_product_unit' => null]);
 
     expect(app(BatchSourceDrawdown::class)->lineCost($source->fresh()))->toBeNull();
 });
@@ -1022,7 +1022,7 @@ it('keeps the lock order: order, then remnants, then lots', function () {
         'target_order_id' => $order->id,
         'production_order_product_line_id' => ProductionOrderProductLine::query()->where('production_order_id', $order->id)->value('id'),
         'quantity_kg' => '10',
-        'quantity_gallons' => '1.7094',
+        'quantity' => '1.7094',
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
     ]);
@@ -1162,7 +1162,7 @@ it('previews the cost with the leftover being typed, not the saved one', functio
 
     // Con lo que quedó y la OP de origen sin peso por galón no se estima: no suma y la fila lo dice.
     $source->update(['leftover_kg' => null]);
-    $this->origin->update(['density_kg_per_gallon' => null]);
+    $this->origin->update(['kg_per_product_unit' => null]);
     $unknown = $preview([['id' => $source->id, 'has_leftover' => true, 'leftover_kg' => '5.7']]);
     expect($unknown['products'])->toBe([['id' => $source->id, 'cost' => null]])
         ->and($unknown['summary']['bulk']['products_used'])->toBe('0.0000');
@@ -1178,12 +1178,12 @@ it('tells in Remnants that the available kilos pass what the order left because 
         'source_order_id' => $untouched->production_order_id,
         'product_id' => $this->white->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => '0.5128',
+        'original_quantity' => '0.5128',
         'original_quantity_kg' => '3',
-        'available_quantity_gallons' => '0.5128',
+        'available_quantity' => '0.5128',
         'available_quantity_kg' => '3',
-        'density_kg_per_gallon' => '5.85',
-        'cost_per_gallon' => '48102.0721',
+        'kg_per_product_unit' => '5.85',
+        'unit_cost' => '48102.0721',
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
@@ -1266,13 +1266,13 @@ it('runs the second plant case: matte black into 2-in-1 matte, 10 whole buckets 
     $origin = ProductionOrder::create([
         'order_number' => 'OP-2026-0267', 'lot_number' => 1634, 'product_id' => $black->id, 'formula_id' => $blackFormula->id,
         'warehouse_id' => $this->warehouse->id, 'quantity' => 172, 'status' => ProductionOrderStatus::Completed->value,
-        'planned_date' => now(), 'created_by' => $this->user->id, 'density_kg_per_gallon' => '4.1', 'cif_percentage' => '15',
+        'planned_date' => now(), 'created_by' => $this->user->id, 'kg_per_product_unit' => '4.1', 'cif_percentage' => '15',
     ]);
     $blackLot = opsBatch($this, $origin, units: 34, transferUnitCost: '150000', variant: $blackBucket);
     $blackRemnant = ProductionRemnant::create([
         'source_order_id' => $origin->id, 'product_id' => $black->id, 'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => '0.4878', 'original_quantity_kg' => '2', 'available_quantity_gallons' => '0.4878',
-        'available_quantity_kg' => '2', 'density_kg_per_gallon' => '4.1', 'cost_per_gallon' => '34500',
+        'original_quantity' => '0.4878', 'original_quantity_kg' => '2', 'available_quantity' => '0.4878',
+        'available_quantity_kg' => '2', 'kg_per_product_unit' => '4.1', 'unit_cost' => '34500',
         'status' => RemnantStatus::Available, 'created_by' => $this->user->id,
     ]);
 
@@ -1312,7 +1312,7 @@ it('runs the second plant case: matte black into 2-in-1 matte, 10 whole buckets 
     $plan = ProductionOrderPackagingPlan::query()->where('production_order_id', $order->id)->sole();
 
     $this->post(route('production-orders.complete', $order), [
-        'density_kg_per_gallon' => '4.1',
+        'kg_per_product_unit' => '4.1',
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
@@ -1401,7 +1401,7 @@ it('does not count what another open order committed, nor the kilos of a lot wit
         ->assertInertiaFlash('productShortages.0.missing', '783.0000');
 
     // Sin peso por galón en la OP del lote, sus kilos no se saben: no suman y el faltante lo dice.
-    $this->origin->update(['density_kg_per_gallon' => null]);
+    $this->origin->update(['kg_per_product_unit' => null]);
 
     opsStoreRal($this, '300')->assertInertiaFlash('productShortages.0.lots_kg', '0.0000')
         ->assertInertiaFlash('productShortages.0.has_unknown_kg', true)

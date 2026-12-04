@@ -35,9 +35,9 @@ class PreviewProductionOrderCostsAction
      * @param  array<int, array{leftover_kg: string|null}>|null  $batchUsage  lo que quedó en un envase abierto, por fuente de lote, tal como se escribe
      * @return array<string, mixed> ver calculate()
      */
-    public function execute(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantGallons = null, ?array $batchUsage = null): array
+    public function execute(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantQuantity = null, ?array $batchUsage = null): array
     {
-        return $this->calculate($order, $this->lineUnits->ingredientsInMaterialUnit($order, $ingredients), $packaging, $remnantGallons, $batchUsage);
+        return $this->calculate($order, $this->lineUnits->ingredientsInMaterialUnit($order, $ingredients), $packaging, $remnantQuantity, $batchUsage);
     }
 
     /**
@@ -63,11 +63,11 @@ class PreviewProductionOrderCostsAction
      *   real_yield: string,
      *   bulk_cost_per_unit: string|null,
      *   cif_percentage: string|null,
-     *   remnant_gallons: string|null,
+     *   remnant_quantity: string|null,
      *   remnant_bulk_cost: string|null
      * }
      */
-    public function calculate(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantGallons = null, ?array $batchUsage = null): array
+    public function calculate(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantQuantity = null, ?array $batchUsage = null): array
     {
         $order->loadMissing([
             'details',
@@ -198,7 +198,7 @@ class PreviewProductionOrderCostsAction
             order: $order,
             packagingData: $packaging,
             totalBulkCost: $totalBulkCost,
-            remnantGallons: $remnantGallons
+            remnantQuantity: $remnantQuantity
         );
         $distributedBulkCosts = $costDistribution['distributedCosts'];
         $globalBulkCostPerUnit = $costDistribution['bulkCostPerUnit'];
@@ -210,10 +210,10 @@ class PreviewProductionOrderCostsAction
         $remnantBulkCost = null;
 
         // La misma lectura de «hay saldo» que al completar: la vista previa no puede mostrar un costo y el cierre firmar otro.
-        if ($this->completionLines->hasRemnant($remnantGallons) && $globalBulkCostPerUnit !== null) {
-            $costPerGallon = $this->productionCostCalculator->transferCost($globalBulkCostPerUnit, $cifPercentage);
+        if ($this->completionLines->hasRemnant($remnantQuantity) && $globalBulkCostPerUnit !== null) {
+            $remnantUnitCost = $this->productionCostCalculator->transferCost($globalBulkCostPerUnit, $cifPercentage);
 
-            $remnantBulkCost = $this->calculator->mul($costPerGallon, $remnantGallons, 4);
+            $remnantBulkCost = $this->calculator->mul($remnantUnitCost, $remnantQuantity, 4);
         }
 
         $plansById = $order->packagingPlans->keyBy('id');
@@ -310,10 +310,10 @@ class PreviewProductionOrderCostsAction
             'total_bulk_cost' => $totalBulkCost,
             'total_finished_cost' => $totalFinishedCost,
             'total_equivalent' => $this->completionLines->packagedEquivalent($order, $packaging),
-            'real_yield' => $this->completionLines->realYield($order, $packaging, $remnantGallons),
+            'real_yield' => $this->completionLines->realYield($order, $packaging, $remnantQuantity),
             'bulk_cost_per_unit' => $globalBulkCostPerUnit,
             'cif_percentage' => $cifPercentage,
-            'remnant_gallons' => $this->completionLines->hasRemnant($remnantGallons) ? $remnantGallons : null,
+            'remnant_quantity' => $this->completionLines->hasRemnant($remnantQuantity) ? $remnantQuantity : null,
             'remnant_bulk_cost' => $remnantBulkCost,
         ];
     }

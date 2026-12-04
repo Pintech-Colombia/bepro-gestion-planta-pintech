@@ -224,7 +224,7 @@ class BatchSourceDrawdown
         }
 
         $originOrder = $batch->productionOrder;
-        $density = $originOrder?->density_kg_per_gallon;
+        $density = $originOrder?->kg_per_product_unit;
 
         // Sin peso por galón no se sabe cuánto vale lo que quedó, y completar lo rechaza: tampoco se estima.
         if ($originOrder === null || $density === null || ! $this->calculator->isPositive((string) $density)) {
@@ -237,7 +237,7 @@ class BatchSourceDrawdown
 
         return $this->calculator->sub(
             $total,
-            $this->leftoverValue($leftoverKg, $this->originCostPerGallon($originOrder, $originRemnant), (string) $density),
+            $this->leftoverValue($leftoverKg, $this->originUnitCost($originOrder, $originRemnant), (string) $density),
             4,
         );
     }
@@ -247,16 +247,16 @@ class BatchSourceDrawdown
      * guardó al nacer (el mismo con que lo paga quien lo use); si no, la misma cuenta de su sobrante: el costo por galón de
      * la OP (`production_costs.unit_cost`) con el CIF que guardó al completarse.
      */
-    public function originCostPerGallon(ProductionOrder $originOrder, ?ProductionRemnant $originRemnant): string
+    public function originUnitCost(ProductionOrder $originOrder, ?ProductionRemnant $originRemnant): string
     {
-        if ($originRemnant?->cost_per_gallon !== null) {
-            return (string) $originRemnant->cost_per_gallon;
+        if ($originRemnant?->unit_cost !== null) {
+            return (string) $originRemnant->unit_cost;
         }
 
-        $bulkPerGallon = $originOrder->productionCost?->unit_cost;
+        $bulkUnitCost = $originOrder->productionCost?->unit_cost;
 
         return $this->costCalculator->transferCost(
-            (string) ($bulkPerGallon ?? '0'),
+            (string) ($bulkUnitCost ?? '0'),
             $originOrder->cif_percentage !== null ? (string) $originOrder->cif_percentage : null,
         );
     }
@@ -265,10 +265,10 @@ class BatchSourceDrawdown
      * El valor a precio de granel de los kilos que volvieron al saldo: kilos × costo por galón ÷ peso por galón. Se
      * multiplica antes de dividir: pasar primero a galones con 4 decimales movería el resultado en centavos.
      */
-    public function leftoverValue(string $leftoverKg, string $costPerGallon, string $density): string
+    public function leftoverValue(string $leftoverKg, string $unitCost, string $density): string
     {
         return $this->calculator->round(
-            $this->calculator->div($this->calculator->mul($leftoverKg, $costPerGallon, 10), $density, 10),
+            $this->calculator->div($this->calculator->mul($leftoverKg, $unitCost, 10), $density, 10),
             4,
         );
     }
@@ -354,7 +354,7 @@ class BatchSourceDrawdown
     ): array {
         $leftoverKg = (string) $source->leftover_kg;
         $lot = $originOrder?->lot_number;
-        $density = $originOrder?->density_kg_per_gallon;
+        $density = $originOrder?->kg_per_product_unit;
 
         if ($originOrder === null || $density === null || ! $this->calculator->isPositive((string) $density)) {
             throw ValidationException::withMessages([
@@ -379,17 +379,17 @@ class BatchSourceDrawdown
 
         // Los galones salen de los kilos, con la regla del saldo: los de lo que quedó si el saldo nace, los de todo lo que
         // tendrá si ya existía.
-        $gallons = $lockedOriginRemnant === null
-            ? $this->completionLines->remnantGallons($leftoverKg, $density)
-            : $this->remnantDrawdown->gallonsFor($lockedOriginRemnant, $this->calculator->add((string) $lockedOriginRemnant->available_quantity_kg, $leftoverKg, 4));
+        $quantity = $lockedOriginRemnant === null
+            ? $this->completionLines->remnantQuantity($leftoverKg, $density)
+            : $this->remnantDrawdown->quantityFor($lockedOriginRemnant, $this->calculator->add((string) $lockedOriginRemnant->available_quantity_kg, $leftoverKg, 4));
 
-        if ($gallons === null || ! $this->calculator->isPositive($gallons)) {
+        if ($quantity === null || ! $this->calculator->isPositive($quantity)) {
             throw ValidationException::withMessages([
                 self::ERROR_KEY => __('Lo que quedó del lote :lot es demasiado poco para registrarlo como saldo.', ['lot' => $lot]),
             ]);
         }
 
-        $costPerGallon = $this->originCostPerGallon($originOrder, $lockedOriginRemnant);
+        $unitCost = $this->originUnitCost($originOrder, $lockedOriginRemnant);
 
         try {
             $remnant = $this->remnantLedger->returnFromOpenedUnit(
@@ -398,12 +398,12 @@ class BatchSourceDrawdown
                     'source_order_id' => $originOrder->id,
                     'product_id' => $lockedBatch->product_id,
                     'warehouse_id' => $lockedOrder->warehouse_id,
-                    'density_kg_per_gallon' => $density,
-                    'cost_per_gallon' => $costPerGallon,
+                    'kg_per_product_unit' => $density,
+                    'unit_cost' => $unitCost,
                     'created_by' => $userId,
                 ],
                 $leftoverKg,
-                $gallons,
+                $quantity,
                 $source,
                 $userId,
             );
@@ -414,6 +414,6 @@ class BatchSourceDrawdown
             ]);
         }
 
-        return [$remnant, $this->leftoverValue($leftoverKg, $costPerGallon, (string) $density)];
+        return [$remnant, $this->leftoverValue($leftoverKg, $unitCost, (string) $density)];
     }
 }

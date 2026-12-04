@@ -21,13 +21,13 @@ class SaveProductionOrderOperationalDataAction
      */
     public function execute(ProductionOrder $order, array $data): ProductionOrder
     {
-        $density = $data['density_kg_per_gallon'] ?? $order->density_kg_per_gallon;
-        $remnantGallons = $this->completionLines->remnantGallons($data['remnant_quantity_kg'] ?? null, $density);
+        $density = $data['kg_per_product_unit'] ?? $order->kg_per_product_unit;
+        $remnantQuantity = $this->completionLines->remnantQuantity($data['remnant_quantity_kg'] ?? null, $density);
 
         // Los kilos y el peso por unidad caben cada uno en su columna, las unidades que salen de ellos pueden no caber.
-        if ($remnantGallons !== null) {
+        if ($remnantQuantity !== null) {
             NumberType::Quantity->ensureFits(
-                $remnantGallons,
+                $remnantQuantity,
                 'remnant_quantity_kg',
                 __('El sobrante no cabe en el registro. Revisa los kilos y el peso por :unit.', [
                     'unit' => $order->loadMissing('product.unitOfMeasure')->product?->unitName() ?? __('unidad'),
@@ -36,7 +36,7 @@ class SaveProductionOrderOperationalDataAction
         }
 
         // El rendimiento real no se digita: es lo envasado más el sobrante. Lo que mande el cliente se ignora.
-        $realYield = $this->completionLines->realYield($order, $data['packaging'] ?? [], $remnantGallons);
+        $realYield = $this->completionLines->realYield($order, $data['packaging'] ?? [], $remnantQuantity);
 
         NumberType::Quantity->ensureFits(
             $realYield,
@@ -57,9 +57,9 @@ class SaveProductionOrderOperationalDataAction
             'spillage_quantity' => $data['spillage_quantity'] ?? 0,
             // Se guarda al enviar a revisión: sin esto, quien aprueba abría el saldo vacío y no podía cerrar la orden.
             'remnant_quantity_kg' => $data['remnant_quantity_kg'] ?? null,
-            'remnant_quantity_gallons' => $remnantGallons,
+            'remnant_quantity' => $remnantQuantity,
             'remnant_notes' => $data['remnant_notes'] ?? null,
-            'density_kg_per_gallon' => $density,
+            'kg_per_product_unit' => $density,
             // Vacía también se guarda: si el formulario la manda, es lo que quedó escrito (borrarla es válido).
             'notes' => array_key_exists('notes', $data) ? $data['notes'] : $order->notes,
         ]);

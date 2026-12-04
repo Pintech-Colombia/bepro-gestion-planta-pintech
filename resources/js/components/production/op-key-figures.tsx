@@ -18,9 +18,9 @@ type OpKeyFiguresProps = {
     remnant: ProductionOrderRemnant | null;
     /** Lo informado mientras no existe el saldo (en revisión). */
     remnantKg: FormNumberValue | null | undefined;
-    remnantGallons: number;
+    remnantQuantity: number;
     /** Con permiso de costos; null sin permiso o sin resumen. */
-    costPerGallonWithCif: FormNumberValue | null;
+    unitCostWithCif: FormNumberValue | null;
 };
 
 /** Las cifras clave de la ficha de lectura (DESIGN.md §5): lo primero que se mira de una orden cerrada. */
@@ -30,13 +30,13 @@ export function OpKeyFigures({
     packagedEquivalent,
     remnant,
     remnantKg,
-    remnantGallons,
-    costPerGallonWithCif,
+    remnantQuantity,
+    unitCostWithCif,
 }: OpKeyFiguresProps) {
     const reportedKg = parseDecimal(remnantKg ?? null);
     // En revisión el saldo aún no existe (se crea al aprobar): lo que hay es el sobrante que informó la planta.
     const isReportedOnly = !remnant && reportedKg !== null && reportedKg > 0;
-    const showCost = costPerGallonWithCif !== null;
+    const showCost = unitCostWithCif !== null;
 
     return (
         <div
@@ -99,7 +99,7 @@ export function OpKeyFigures({
                         <>
                             ≈{' '}
                             <FormattedNumber
-                                value={remnant.original_quantity_gallons}
+                                value={remnant.original_quantity}
                                 kind="quantity"
                             />{' '}
                             gal · {remnant.status_label} · Disponible:{' '}
@@ -113,7 +113,7 @@ export function OpKeyFigures({
                         <>
                             ≈{' '}
                             <FormattedNumber
-                                value={remnantGallons}
+                                value={remnantQuantity}
                                 kind="quantity"
                             />{' '}
                             gal · El saldo se crea al aprobar
@@ -125,10 +125,7 @@ export function OpKeyFigures({
                 <KeyFigure
                     label="Costo por galón (con CIF)"
                     value={
-                        <FormattedNumber
-                            value={costPerGallonWithCif}
-                            kind="cost"
-                        />
+                        <FormattedNumber value={unitCostWithCif} kind="cost" />
                     }
                 />
             )}

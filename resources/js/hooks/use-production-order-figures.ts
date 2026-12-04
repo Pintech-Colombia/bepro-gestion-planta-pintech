@@ -6,7 +6,7 @@ import {
     mapDetailToIngredientFormRow,
     mapPackagingPlanToFormRow,
 } from '@/lib/production-order-form';
-import { remnantGallonsForDisplay } from '@/lib/remnant-quantity';
+import { remnantQuantityForDisplay } from '@/lib/remnant-quantity';
 import type {
     PreviewCostData,
     ProductionOrder,
@@ -146,18 +146,18 @@ export function useProductionOrderFigures({
                       (parseDecimal(pack.presentation_value) ?? 0),
               0,
           );
-    const remnantGallons = isFormReadOnly
-        ? (parseDecimal(order.remnant_quantity_gallons) ?? 0)
-        : (remnantGallonsForDisplay(
+    const remnantQuantity = isFormReadOnly
+        ? (parseDecimal(order.remnant_quantity) ?? 0)
+        : (remnantQuantityForDisplay(
               data.remnant_quantity_kg,
-              data.density_kg_per_gallon,
+              data.kg_per_product_unit,
           ) ?? 0);
     const realYield =
         packagedEquivalent === null
             ? null
             : isFormReadOnly && order.actual_quantity != null
               ? (parseDecimal(order.actual_quantity) ?? 0)
-              : packagedEquivalent + remnantGallons;
+              : packagedEquivalent + remnantQuantity;
     const plannedQuantity = parseDecimal(order.quantity) ?? 0;
     const yieldPercentage =
         realYield !== null && plannedQuantity > 0
@@ -172,7 +172,7 @@ export function useProductionOrderFigures({
         ingredientRows,
         packagingRows,
         packagedEquivalent,
-        remnantGallons,
+        remnantQuantity,
         realYield,
         yieldPercentage,
     };

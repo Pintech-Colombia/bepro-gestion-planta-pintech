@@ -33,9 +33,9 @@ type RemnantDetail = {
     product_name: string;
     warehouse_name: string;
     original_quantity_kg: string;
-    original_quantity_gallons: string;
+    original_quantity: string;
     available_quantity_kg: string;
-    available_quantity_gallons: string;
+    available_quantity: string;
     /** Kilos que recibió de cuñetes abiertos en otras OP; null si ninguno. */
     opened_units_kg: string | null;
     /** Tiene más de lo que dejó su OP al completarse. */
@@ -43,9 +43,9 @@ type RemnantDetail = {
     /** Kilos planeados en órdenes abiertas que todavía no se descontaron; null si no hay. */
     committed_quantity_kg: string | null;
     planned_orders: RemnantPlannedOrder[];
-    density_kg_per_gallon: string;
+    kg_per_product_unit: string;
     /** Solo con `costs.view`. */
-    cost_per_gallon: string | null;
+    unit_cost: string | null;
     status: string;
     notes: string | null;
     created_by_name: string | null;
@@ -267,9 +267,7 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                                         />{' '}
                                         kg ·{' '}
                                         <FormattedNumber
-                                            value={
-                                                remnant.available_quantity_gallons
-                                            }
+                                            value={remnant.available_quantity}
                                             kind="quantity"
                                         />{' '}
                                         gal
@@ -286,9 +284,7 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                                         />{' '}
                                         kg ·{' '}
                                         <FormattedNumber
-                                            value={
-                                                remnant.original_quantity_gallons
-                                            }
+                                            value={remnant.original_quantity}
                                             kind="quantity"
                                         />{' '}
                                         gal
@@ -341,14 +337,14 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                             <DetailItem
                                 label="Peso por galón"
                                 // Una medida, con los decimales de su columna: sin tipo de número.
-                                value={`${formatNumber(remnant.density_kg_per_gallon, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`}
+                                value={`${formatNumber(remnant.kg_per_product_unit, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`}
                             />
                             {can.viewCosts && (
                                 <DetailItem
                                     label="Costo por galón"
                                     value={
                                         <FormattedNumber
-                                            value={remnant.cost_per_gallon}
+                                            value={remnant.unit_cost}
                                             kind="cost"
                                             emptyValue="Sin costo"
                                         />

@@ -143,12 +143,12 @@ export type ProductionOrderLineAdjustment = {
 
 export type ProductionOrderRemnant = {
     id: number;
-    original_quantity_gallons: FormNumberValue;
-    available_quantity_gallons: FormNumberValue;
+    original_quantity: FormNumberValue;
+    available_quantity: FormNumberValue;
     original_quantity_kg: FormNumberValue;
     available_quantity_kg: FormNumberValue;
-    density_kg_per_gallon: FormNumberValue;
-    cost_per_gallon?: FormNumberValue | null;
+    kg_per_product_unit: FormNumberValue;
+    unit_cost?: FormNumberValue | null;
     status: string;
     status_label: string;
 };
@@ -166,7 +166,7 @@ export type ProductionOrderRemnantConsumption = {
     source_lot_number?: number;
     /** Producto con el color de la orden de origen: qué se mezcla en esta orden. */
     source_product_name: string;
-    quantity_gallons: FormNumberValue;
+    quantity: FormNumberValue;
     quantity_kg: FormNumberValue;
     /** Solo con costs.view: el real si ya se aplicó; el estimado si está planeada. */
     consumed_cost?: FormNumberValue | null;
@@ -297,7 +297,7 @@ export type ProductionOrder = {
     packaging_end_time?: string | null;
     responsible_name?: string | null;
     spillage_quantity?: FormNumberValue | null;
-    remnant_quantity_gallons?: string | null;
+    remnant_quantity?: string | null;
     remnant_quantity_kg?: string | null;
     remnant_notes?: string | null;
     notes?: string | null;
@@ -340,7 +340,7 @@ export type ProductionOrder = {
         name?: string | null;
     } | null;
     planned_date?: string | null;
-    density_kg_per_gallon?: FormNumberValue | null;
+    kg_per_product_unit?: FormNumberValue | null;
     details?: ProductionOrderDetail[];
     packaging_plans?: ProductionOrderPackagingPlan[];
     line_adjustments?: ProductionOrderLineAdjustment[];
@@ -422,7 +422,7 @@ export type ProductionOrderFormData = {
     responsible_name: string;
     quality_responsible_user_id: number | null;
     spillage_quantity: FormNumberValue;
-    density_kg_per_gallon: FormNumberValue;
+    kg_per_product_unit: FormNumberValue;
     remnant_quantity_kg: FormNumberValue;
     remnant_notes: string;
     notes: string;
@@ -466,9 +466,9 @@ export type ProductionOrderCostSummary = {
         /** Los lotes de PT usados («Productos a usar»). */
         products_used: string;
     };
-    yield_gallons: string;
-    cost_per_gallon: string | null;
-    cost_per_gallon_with_cif: string | null;
+    yield_quantity: string;
+    unit_cost: string | null;
+    unit_cost_with_cif: string | null;
     cost_per_kg: string | null;
     packaged: {
         total: string;
@@ -477,7 +477,7 @@ export type ProductionOrderCostSummary = {
         total_with_cif: string;
     };
     remnant: {
-        gallons: string;
+        quantity: string;
         cost_with_cif: string | null;
         total_with_remnant: string | null;
     } | null;
@@ -491,7 +491,7 @@ export type ProductionOrderCostSummary = {
     }>;
     /** Contra la lista de precios de hoy. */
     comparison: {
-        reference_cost_per_gallon: string | null;
+        reference_unit_cost: string | null;
         reference_difference_percentage: string | null;
         uses_reference_formula: boolean;
         /** null: el producto no tiene margen en la lista. */

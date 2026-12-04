@@ -217,7 +217,6 @@ return [
         'batch_id' => 'lote',
         'finished_product_batch_id' => 'lote de producto terminado',
         'remnant_id' => 'saldo sobrante',
-        'quantity_gallons' => 'cantidad en galones',
         'current_cost' => 'costo actual',
         'cost' => 'costo',
         'cost_price' => 'precio de costo',
@@ -280,6 +279,8 @@ return [
         // Órdenes de Producción
         'production_order_id' => 'orden de producción',
         'planned_date' => 'fecha planificada',
+        'kg_per_product_unit' => 'peso por unidad',
+        // Nombre anterior al 2026-12-04: lo conservan los registros de auditoría viejos.
         'density_kg_per_gallon' => 'peso por galón',
         'remnant_quantity_kg' => 'sobrante pesado (kg)',
         'remnant_notes' => 'observaciones del saldo',

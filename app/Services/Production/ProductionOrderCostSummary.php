@@ -34,15 +34,15 @@ use App\Services\VariantSalesPriceService;
  *   basis: 'estimated'|'actual',
  *   cif_estimated: bool,
  *   bulk: array{total: string, raw_materials: string, line_adjustments: string, remnants_used: string, products_used: string},
- *   yield_gallons: string,
- *   cost_per_gallon: string|null,
- *   cost_per_gallon_with_cif: string|null,
+ *   yield_quantity: string,
+ *   unit_cost: string|null,
+ *   unit_cost_with_cif: string|null,
  *   cost_per_kg: string|null,
  *   packaged: array{total: string, bulk: string, packaging_materials: string, total_with_cif: string},
- *   remnant: array{gallons: string, cost_with_cif: string|null, total_with_remnant: string|null}|null,
+ *   remnant: array{quantity: string, cost_with_cif: string|null, total_with_remnant: string|null}|null,
  *   packaging: list<array{id: int, units: string, unit_cost: string, unit_cost_with_cif: string, total_cost: string}>,
  *   comparison: array{
- *     reference_cost_per_gallon: string|null,
+ *     reference_unit_cost: string|null,
  *     reference_difference_percentage: string|null,
  *     uses_reference_formula: bool,
  *     list_margin_percentage: string|null,
@@ -73,8 +73,8 @@ class ProductionOrderCostSummary
             ProductionOrderStatus::Completed => $this->completed($order),
             default => $this->estimated(
                 $order,
-                $this->preview->calculate($order, $this->storedIngredients($order), $this->storedPackaging($order), $this->storedRemnantGallons($order)),
-                $order->density_kg_per_gallon !== null ? (string) $order->density_kg_per_gallon : null,
+                $this->preview->calculate($order, $this->storedIngredients($order), $this->storedPackaging($order), $this->storedRemnantQuantity($order)),
+                $order->kg_per_product_unit !== null ? (string) $order->kg_per_product_unit : null,
             ),
         };
     }
@@ -88,19 +88,19 @@ class ProductionOrderCostSummary
      * @param  array<int, array{leftover_kg: string|null}>|null  $batchUsage  lo que quedó en cada envase abierto, tal como se escribe
      * @return array{ingredients: list<array<string, mixed>>, products: list<array{id:int,cost:string|null}>, product_lines: list<array{id:int,cost:string|null,unit_cost:string|null}>, summary: CostSummary|null}
      */
-    public function preview(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantGallons, ?string $density, ?array $batchUsage = null): array
+    public function preview(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantQuantity, ?string $density, ?array $batchUsage = null): array
     {
         if (! in_array($order->status, ProductionOrderStatus::open(), true)) {
             return ['ingredients' => [], 'products' => [], 'product_lines' => [], 'summary' => $this->forOrder($order)];
         }
 
-        $result = $this->preview->execute($order, $ingredients, $packaging, $remnantGallons, $batchUsage);
+        $result = $this->preview->execute($order, $ingredients, $packaging, $remnantQuantity, $batchUsage);
 
         return [
             'ingredients' => $result['ingredients'],
             'products' => $result['products'],
             'product_lines' => $result['product_lines'],
-            'summary' => $this->estimated($order, $result, $density ?? ($order->density_kg_per_gallon !== null ? (string) $order->density_kg_per_gallon : null)),
+            'summary' => $this->estimated($order, $result, $density ?? ($order->kg_per_product_unit !== null ? (string) $order->kg_per_product_unit : null)),
         ];
     }
 
@@ -129,11 +129,11 @@ class ProductionOrderCostSummary
                 'remnants_used' => $result['remnants_cost'],
                 'products_used' => $result['products_cost'],
             ],
-            yieldGallons: $result['real_yield'],
-            costPerGallon: $result['bulk_cost_per_unit'],
+            yieldQuantity: $result['real_yield'],
+            unitCost: $result['bulk_cost_per_unit'],
             density: $density,
             packaging: $packaging,
-            remnantGallons: $result['remnant_gallons'],
+            remnantQuantity: $result['remnant_quantity'],
             remnantCostWithCif: $result['remnant_bulk_cost'],
         );
     }
@@ -173,7 +173,7 @@ class ProductionOrderCostSummary
 
         $yield = (string) ($order->yield_real_quantity ?? $order->actual_quantity ?? '0');
         // La misma cuenta del reparto al completar: sin costo o sin rendimiento no hay costo por galón.
-        $costPerGallon = $this->calculator->isPositive($total) && $this->calculator->isPositive($yield)
+        $unitCost = $this->calculator->isPositive($total) && $this->calculator->isPositive($yield)
             ? $this->calculator->div($total, $yield, 4)
             : null;
 
@@ -188,8 +188,8 @@ class ProductionOrderCostSummary
             ->map(fn (ProductionOrderPackagingPlan $plan): array => [
                 'id' => (int) $plan->id,
                 'units' => (string) $plan->actual_units,
-                'bulk_unit_cost' => $costPerGallon !== null
-                    ? $this->calculator->mul($costPerGallon, (string) $plan->productVariant->presentation_value, 4)
+                'bulk_unit_cost' => $unitCost !== null
+                    ? $this->calculator->mul($unitCost, (string) $plan->productVariant->presentation_value, 4)
                     : '0',
                 'unit_cost' => (string) ($entryCostByVariant->get($plan->product_variant_id)?->cost_price ?? '0'),
             ])
@@ -222,14 +222,14 @@ class ProductionOrderCostSummary
                 'remnants_used' => $remnantsUsed,
                 'products_used' => $productsUsed,
             ],
-            yieldGallons: $yield,
-            costPerGallon: $costPerGallon,
-            density: $order->density_kg_per_gallon !== null ? (string) $order->density_kg_per_gallon : null,
+            yieldQuantity: $yield,
+            unitCost: $unitCost,
+            density: $order->kg_per_product_unit !== null ? (string) $order->kg_per_product_unit : null,
             packaging: $packaging,
-            remnantGallons: $remnant !== null ? (string) $remnant->original_quantity_gallons : null,
+            remnantQuantity: $remnant !== null ? (string) $remnant->original_quantity : null,
             // El costo que el saldo guardó al nacer (con el CIF de ese día): el mismo con que lo usa otra orden.
-            remnantCostWithCif: $remnant?->cost_per_gallon !== null
-                ? $this->calculator->mul((string) $remnant->original_quantity_gallons, (string) $remnant->cost_per_gallon, 4)
+            remnantCostWithCif: $remnant?->unit_cost !== null
+                ? $this->calculator->mul((string) $remnant->original_quantity, (string) $remnant->unit_cost, 4)
                 : null,
         );
     }
@@ -248,11 +248,11 @@ class ProductionOrderCostSummary
         ?string $cifPercentage,
         bool $cifEstimated,
         array $bulk,
-        string $yieldGallons,
-        ?string $costPerGallon,
+        string $yieldQuantity,
+        ?string $unitCost,
         ?string $density,
         array $packaging,
-        ?string $remnantGallons,
+        ?string $remnantQuantity,
         ?string $remnantCostWithCif,
     ): array {
         $order->loadMissing(['product', 'formula', 'packagingPlans.productVariant']);
@@ -281,9 +281,9 @@ class ProductionOrderCostSummary
 
         $remnant = null;
 
-        if ($this->completionLines->hasRemnant($remnantGallons)) {
+        if ($this->completionLines->hasRemnant($remnantQuantity)) {
             $remnant = [
-                'gallons' => (string) $remnantGallons,
+                'quantity' => (string) $remnantQuantity,
                 'cost_with_cif' => $remnantCostWithCif,
                 'total_with_remnant' => $remnantCostWithCif !== null
                     ? $this->calculator->add($packagedWithCif, $remnantCostWithCif, 4)
@@ -296,11 +296,11 @@ class ProductionOrderCostSummary
             'cif_estimated' => $cifEstimated,
             // Con 4 decimales también las partes en cero ('0' de una suma vacía), como las demás.
             'bulk' => array_map(fn (string $amount): string => $this->calculator->add($amount, '0', 4), $bulk),
-            'yield_gallons' => $yieldGallons,
-            'cost_per_gallon' => $costPerGallon,
-            'cost_per_gallon_with_cif' => $costPerGallon !== null ? $withCif($costPerGallon) : null,
-            'cost_per_kg' => $costPerGallon !== null && $density !== null && $this->calculator->isPositive($density)
-                ? $this->calculator->div($costPerGallon, $density, 4)
+            'yield_quantity' => $yieldQuantity,
+            'unit_cost' => $unitCost,
+            'unit_cost_with_cif' => $unitCost !== null ? $withCif($unitCost) : null,
+            'cost_per_kg' => $unitCost !== null && $density !== null && $this->calculator->isPositive($density)
+                ? $this->calculator->div($unitCost, $density, 4)
                 : null,
             'packaged' => [
                 'total' => $packagedTotal,
@@ -310,7 +310,7 @@ class ProductionOrderCostSummary
             ],
             'remnant' => $remnant,
             'packaging' => $packagingRows,
-            'comparison' => $this->comparison($order, $costPerGallon, $packagingRows),
+            'comparison' => $this->comparison($order, $unitCost, $packagingRows),
         ];
     }
 
@@ -320,9 +320,9 @@ class ProductionOrderCostSummary
      * lista, solo si el producto tiene margen. Todo contra la lista de hoy.
      *
      * @param  list<array{id: int, units: string, unit_cost: string, unit_cost_with_cif: string, total_cost: string}>  $packagingRows
-     * @return array{reference_cost_per_gallon: string|null, reference_difference_percentage: string|null, uses_reference_formula: bool, list_margin_percentage: string|null, presentations: list<array{id: int, presentation_label: string|null, unit_cost_with_cif: string, list_price: string|null, list_difference_percentage: string|null, real_margin_percentage: string|null}>}
+     * @return array{reference_unit_cost: string|null, reference_difference_percentage: string|null, uses_reference_formula: bool, list_margin_percentage: string|null, presentations: list<array{id: int, presentation_label: string|null, unit_cost_with_cif: string, list_price: string|null, list_difference_percentage: string|null, real_margin_percentage: string|null}>}
      */
-    private function comparison(ProductionOrder $order, ?string $costPerGallon, array $packagingRows): array
+    private function comparison(ProductionOrder $order, ?string $unitCost, array $packagingRows): array
     {
         $product = $order->product;
         $referenceCost = $product?->current_cost !== null && $this->calculator->isPositive((string) $product->current_cost)
@@ -355,9 +355,9 @@ class ProductionOrderCostSummary
         }, $packagingRows);
 
         return [
-            'reference_cost_per_gallon' => $referenceCost,
-            'reference_difference_percentage' => $referenceCost !== null && $costPerGallon !== null
-                ? $this->differencePercentage($costPerGallon, $referenceCost)
+            'reference_unit_cost' => $referenceCost,
+            'reference_difference_percentage' => $referenceCost !== null && $unitCost !== null
+                ? $this->differencePercentage($unitCost, $referenceCost)
                 : null,
             'uses_reference_formula' => (bool) $order->formula?->is_price_reference,
             'list_margin_percentage' => $margin,
@@ -412,8 +412,8 @@ class ProductionOrderCostSummary
             ->all();
     }
 
-    private function storedRemnantGallons(ProductionOrder $order): ?string
+    private function storedRemnantQuantity(ProductionOrder $order): ?string
     {
-        return $this->completionLines->remnantGallons($order->remnant_quantity_kg, $order->density_kg_per_gallon);
+        return $this->completionLines->remnantQuantity($order->remnant_quantity_kg, $order->kg_per_product_unit);
     }
 }
