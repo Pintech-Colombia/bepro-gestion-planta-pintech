@@ -112,7 +112,9 @@ return [
         'quantity_kg' => 'cantidad (kg)',
         'quotation_date' => 'fecha de la cotización',
         'quotation_number' => 'número de cotización',
-        'reference_kg_per_product_unit' => 'densidad de referencia (kg/gal)',
+        'reference_kg_per_product_unit' => 'peso por unidad de referencia',
+        // Nombre anterior al 2026-12-04: lo conservan los registros de auditoría viejos.
+        'reference_density_kg_per_gallon' => 'densidad de referencia (kg/gal)',
         'rejection_reason' => 'motivo del rechazo',
         'remnant_id' => 'saldo',
         'request_number' => 'número de solicitud',

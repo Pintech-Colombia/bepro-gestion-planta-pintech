@@ -251,9 +251,10 @@ Restricciones: `((quantity > (0)::numeric))` · `((cost_price >= (0)::numeric))`
 Productos terminados.
 
 **Unidad del producto.** Todo lo del producto va en su unidad (`unit_of_measure_id`): la fórmula es por 1 unidad, la OP,
-el contenido de las presentaciones, el saldo y el costo `current_cost`. Las columnas que dicen «galones» (`*_gallons`,
-`kg_per_product_unit`, `unit_cost`, `reference_kg_per_product_unit`) son en realidad «unidades del producto» y
-«kilos por unidad»: en pintura, galones y kg/gal. En una unidad de peso (kg) los kilos por unidad salen de su
+el contenido de las presentaciones, el saldo y el costo `current_cost`. Las cantidades sin sufijo de la OP, del saldo
+y de su consumo (`remnant_quantity`, `original_quantity`, `available_quantity`, `quantity`) y `unit_cost` van en esa
+unidad; `kg_per_product_unit` y `reference_kg_per_product_unit` son los kilos de una unidad: en pintura, galones y
+kg/gal. Hasta el 2026-12-04 se llamaban `*_gallons`, `cost_per_gallon` y `*density_kg_per_gallon`. En una unidad de peso (kg) los kilos por unidad salen de su
 equivalencia (`Product::fixedKgPerUnit`, 1 en kg): la OP los fija en el servidor y el producto no lleva peso de
 referencia. En las demás (galón, litro, unidad) se digitan. La unidad no cambia con fórmulas, OP o presentaciones con
 historial.
