@@ -134,6 +134,56 @@ it('exposes finished product batches from all warehouses for movement forms', fu
         );
 });
 
+it('offers exits only the batches with stock and entries any batch of the chosen presentation', function () {
+    $admin = User::factory()->create()->assignRole(SystemRole::Admin->value);
+    $warehouse = Warehouse::factory()->factory()->create();
+    $product = Product::factory()->create(['is_active' => true]);
+    $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
+    $inactiveVariant = ProductVariant::factory()->create(['product_id' => $product->id, 'is_active' => false]);
+    ProductVariant::factory()->create(['product_id' => $product->id]);
+
+    $batch = fn (ProductVariant $presentation, string $entryDate) => FinishedProductBatch::create([
+        'product_id' => $product->id,
+        'production_order_id' => ProductionOrder::factory()->create(['product_id' => $product->id])->id,
+        'product_variant_id' => $presentation->id,
+        'initial_quantity' => '10',
+        'entry_date' => $entryDate,
+    ]);
+    $inStock = $batch($variant, '2026-09-01');
+    // Agotado: ya salió todo. Una devolución puede volver a él.
+    $depleted = $batch($variant, '2026-09-02');
+    $batch($inactiveVariant, '2026-09-03');
+
+    FinishedProductBatchStock::create(['finished_product_batch_id' => $inStock->id, 'warehouse_id' => $warehouse->id, 'quantity' => '10']);
+    FinishedProductBatchStock::create(['finished_product_batch_id' => $depleted->id, 'warehouse_id' => $warehouse->id, 'quantity' => '0']);
+
+    actingAs($admin)->get(route('finished-inventory-movements.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->missing('entryBatches')
+            ->reloadOnly(['batches', 'entryVariants'], fn (AssertableInertia $reload) => $reload
+                ->has('batches', 1)
+                ->where('batches.0.id', $inStock->id)
+                // Solo presentaciones activas con algún lote: ni la inactiva ni la que nunca se produjo.
+                ->has('entryVariants', 1)
+                ->where('entryVariants.0.variant.id', $variant->id)
+                ->where('entryVariants.0.product.id', $product->id)
+                ->missing('entryVariants.0.variant.presentation_value')));
+
+    actingAs($admin)->get(route('finished-inventory-movements.index', ['entry_variant_id' => $variant->id]))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            // No es un filtro del historial.
+            ->where('filters', [])
+            ->reloadOnly('entryBatches', fn (AssertableInertia $reload) => $reload
+                ->has('entryBatches', 2)
+                ->where('entryBatches.0.id', $inStock->id)
+                ->where('entryBatches.1.id', $depleted->id)));
+
+    // Sin presentación elegida, el cajón de entradas no recibe lotes.
+    actingAs($admin)->get(route('finished-inventory-movements.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->reloadOnly('entryBatches', fn (AssertableInertia $reload) => $reload->has('entryBatches', 0)));
+});
+
 it('shows finished inventory movement costs only to users with costs.view', function () {
     $admin = User::factory()->create()->assignRole('admin');
     $produccion = User::factory()->create()->assignRole(SystemRole::Production->value);

@@ -74,7 +74,7 @@ beforeEach(function (): void {
         'unit_of_measure_id' => $this->uom->id,
     ]);
 
-    // Entran después del lote de finishedLotFixture, que las pruebas de `batches` esperan primero en orden FIFO. El número
+    // Entran después del lote de finishedLotFixture, que las pruebas de `entryBatches` esperan primero en orden FIFO. El número
     // de OP va fijo para que el de la fábrica no choque con el de ese lote.
     $batchFor = fn (Product $product, ProductVariant $variant, string $orderNumber) => FinishedProductBatch::create([
         'product_id' => $product->id,
@@ -367,11 +367,12 @@ it('offers finished batches identified by the lot number of their order', functi
     actingAs($this->admin);
     finishedLotFixture($this);
 
-    get(route('finished-inventory-movements.index'))
+    // El lote no tiene existencia: lo ofrece el cajón de entradas, con su presentación elegida (D4).
+    get(route('finished-inventory-movements.index', ['entry_variant_id' => $this->variantA->id]))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->reloadOnly('batches', fn (AssertableInertia $reload) => $reload
-                ->where('batches.0.lot_number', 1042)));
+            ->reloadOnly('entryBatches', fn (AssertableInertia $reload) => $reload
+                ->where('entryBatches.0.lot_number', 1042)));
 });
 
 it('shows the lot number of the order on the movement detail', function (): void {
@@ -390,11 +391,11 @@ it('shows the order color next to the lot', function (): void {
     [, $exit] = finishedLotFixture($this);
     ProductionOrder::query()->where('lot_number', 1042)->update(['color' => 'RAL 3020']);
 
-    get(route('finished-inventory-movements.index'))
+    get(route('finished-inventory-movements.index', ['entry_variant_id' => $this->variantA->id]))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('movements.data.0.batch.production_order.color', 'RAL 3020')
-            ->reloadOnly('batches', fn (AssertableInertia $reload) => $reload->where('batches.0.color', 'RAL 3020')));
+            ->reloadOnly('entryBatches', fn (AssertableInertia $reload) => $reload->where('entryBatches.0.color', 'RAL 3020')));
 
     get(route('finished-inventory-movements.show', $exit))
         ->assertOk()

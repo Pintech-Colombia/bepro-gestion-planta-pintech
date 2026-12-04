@@ -29,6 +29,12 @@ export type FinishedVariantOption = {
     presentation_label: string;
 };
 
+/** Presentación que ofrece el cajón de entradas: una con algún lote, de un producto activo (D4). */
+export type FinishedEntryVariantOption = {
+    product: Pick<FinishedProductOption, 'id' | 'name'>;
+    variant: FinishedVariantOption;
+};
+
 export type FinishedWarehouseOption = {
     id: number;
     name: string;
@@ -95,7 +101,11 @@ export type FinishedInventoryMovement = {
 
 export type FinishedMovementsPage = {
     movements: Paginated<FinishedInventoryMovement>;
+    /** Salidas y traslados: lotes con existencia en sus bodegas. */
     batches?: FinishedBatchOption[];
+    /** Entradas: presentaciones con algún lote; sus lotes llegan al elegirla (`entryBatches`). */
+    entryVariants?: FinishedEntryVariantOption[];
+    entryBatches?: FinishedBatchOption[];
     /** Donde puede registrar: sus bodegas activas. */
     warehouses?: FinishedWarehouseOption[];
     /** Destinos de un traslado: todas las activas. */

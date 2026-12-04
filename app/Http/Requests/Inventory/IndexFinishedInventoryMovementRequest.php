@@ -29,6 +29,8 @@ class IndexFinishedInventoryMovementRequest extends FormRequest
             'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
             'date_from' => ['nullable', 'date', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            // Presentación cuyos lotes pide el cajón de entradas (`entryBatches`).
+            'entry_variant_id' => ['nullable', 'integer'],
         ];
     }
 }
