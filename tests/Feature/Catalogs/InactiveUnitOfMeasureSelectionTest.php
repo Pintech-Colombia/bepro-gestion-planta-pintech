@@ -137,13 +137,10 @@ it('ofrece solo unidades activas al crear y suma la actual al editar', function 
         ->assertInertia(fn (AssertableInertia $page) => $page->where('units', fn ($units) => collect($units)->pluck('id')->contains($this->inactive->id)
             && ! collect($units)->pluck('id')->contains($this->otherInactive->id)));
 
-    $product = Product::factory()->create(['unit_of_measure_id' => $this->active->id]);
-    ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $this->inactive->id]);
+    // El producto también conserva su unidad inactiva al editarse (la presentación ya no elige unidad: es la suya).
+    $product = Product::factory()->create(['unit_of_measure_id' => $this->inactive->id]);
 
-    // En la ficha del producto, el formulario de presentaciones muestra la unidad inactiva que ya usa una de ellas.
-    // El estado viaja con cada unidad: el alta de presentaciones solo ofrece las activas.
-    $this->get(route('products.show', $product))
+    $this->get(route('products.edit', $product))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('units', fn ($units) => collect($units)->pluck('id')->contains($this->inactive->id)
-            && ! collect($units)->pluck('id')->contains($this->otherInactive->id)
-            && collect($units)->firstWhere('id', $this->inactive->id)['is_active'] === false));
+            && ! collect($units)->pluck('id')->contains($this->otherInactive->id)));
 });

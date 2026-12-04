@@ -69,7 +69,7 @@ export default function FormulasCreate({
             <FormPage width="wide">
                 <PageHeader
                     title="Nueva fórmula"
-                    description="Define los ingredientes en el orden de proceso (paso 1, 2, 3…). La misma materia prima puede repetirse en pasos distintos. Las cantidades son por galón. Esta fórmula alimenta consumos y órdenes de producción."
+                    description="Define los ingredientes en el orden de proceso (paso 1, 2, 3…). La misma materia prima puede repetirse en pasos distintos. Las cantidades son por 1 unidad del producto. Esta fórmula alimenta consumos y órdenes de producción."
                 />
 
                 <FormulaForm
@@ -81,7 +81,7 @@ export default function FormulasCreate({
                     ingredientProducts={ingredientProducts}
                     units={units}
                     heading="Información General"
-                    description="Una fila por paso; el orden importa en planta. Cantidades por 1 galón (ej. 1.5 kg de resina por galón)."
+                    description="Una fila por paso; el orden importa en planta. Cantidades por 1 unidad del producto (ej. 1,5 kg de resina por galón)."
                     submitLabel="Crear Fórmula"
                     cancelHref={returnTo ?? formulasIndex().url}
                     onSubmit={handleSubmit}

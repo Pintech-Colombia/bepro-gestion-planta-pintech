@@ -133,7 +133,7 @@ class StoreProductRequest extends FormRequest
             'cif_percentage' => 'porcentaje CIF',
             'current_price' => 'precio interno',
             'price_threshold' => 'umbral de precio',
-            'reference_kg_per_product_unit' => 'peso por galón de referencia',
+            'reference_kg_per_product_unit' => 'peso por unidad de referencia',
             'quality_viscosity_lower' => 'viscosidad mínima',
             'quality_viscosity_upper' => 'viscosidad máxima',
             'quality_fineness_lower' => 'molienda mínima',

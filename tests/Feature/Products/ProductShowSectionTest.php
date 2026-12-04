@@ -108,7 +108,6 @@ it('exposes granular permissions for finished inventory, creating formulas, and 
             ->where('can.viewFinishedInventory', false)
             ->where('can.createFormulas', false)
             ->where('can.downloadDocuments', false)
-            ->where('units', [])
             ->where('rawMaterials', [])
             ->where('labelMaterials', []));
 });
@@ -142,7 +141,6 @@ it('skips heavy product queries during a section-only partial reload', function 
             $page->reloadOnly('section', fn (Assert $reload) => $reload
                 ->where('section', 'quality')
                 ->missing('product')
-                ->missing('units')
                 ->missing('rawMaterials')
                 ->missing('labelMaterials'));
 

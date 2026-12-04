@@ -20,9 +20,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useConfirm } from '@/hooks/use-confirm';
-import { formatNumber } from '@/lib/formatters';
 import { formulaCrumb } from '@/lib/formula-name';
 import { breadcrumbHref } from '@/lib/navigation';
+import { formatKgPerUnit } from '@/lib/product-unit';
 import {
     index as formulasIndex,
     show as formulasShow,
@@ -35,7 +35,8 @@ type FormulaLine = {
     quantity: string;
     raw_material?: { id: number; code: string } | null;
     /** Un producto como ingrediente (PT consumible), con cómo se costea (P14). */
-    product?: { id: number; name: string } | null;
+    /** `unit_symbol`: la unidad del producto de la línea; su peso por unidad se lee en ella («1,3 kg/gal»). */
+    product?: { id: number; name: string; unit_symbol?: string | null } | null;
     costing_basis: string | null;
     /** «Se costea como» armado en el servidor (enum o presentación); nulo si falta elegirlo. */
     costing_label: string | null;
@@ -49,21 +50,30 @@ type ProductLineCost = {
     bulk_per_kg: string | null;
     packaging_per_kg: string | null;
     density: string | null;
-    density_source: 'reference' | 'last_lot' | null;
+    /** unit: fijo por su unidad de peso (1 en kg) · reference: el del producto · last_lot: el de su última OP. */
+    density_source: 'unit' | 'reference' | 'last_lot' | null;
     density_order_number: string | null;
     reason: string | null;
 };
 
-function densityLabel(cost: ProductLineCost): string | null {
+function densityLabel(
+    cost: ProductLineCost,
+    unitSymbol?: string | null,
+): string | null {
     if (cost.density === null) {
         return null;
     }
 
-    const value = `${formatNumber(cost.density, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`;
+    const value = formatKgPerUnit(cost.density, unitSymbol);
 
-    return cost.density_source === 'reference'
-        ? `${value} · referencia`
-        : `${value} · último lote ${cost.density_order_number ?? ''}`.trim();
+    switch (cost.density_source) {
+        case 'unit':
+            return `${value} · fijo por la unidad`;
+        case 'reference':
+            return `${value} · referencia`;
+        default:
+            return `${value} · último lote ${cost.density_order_number ?? ''}`.trim();
+    }
 }
 
 type Props = {
@@ -417,7 +427,11 @@ export default function FormulasShow({
                                                           />
                                                       </div>
                                                       <div className="text-xs text-muted-foreground">
-                                                          {densityLabel(cost)}
+                                                          {densityLabel(
+                                                              cost,
+                                                              detail.product
+                                                                  .unit_symbol,
+                                                          )}
                                                       </div>
                                                   </div>
                                               );

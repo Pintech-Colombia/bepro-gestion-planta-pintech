@@ -99,7 +99,7 @@ class FormulaController extends Controller
             'details.unitOfMeasure:id,name,symbol',
             'details.product',
             // La unidad del producto nombra el peso que le falta a una línea que no se puede costear.
-            'details.product.unitOfMeasure:id,name',
+            'details.product.unitOfMeasure:id,name,symbol',
             'details.costingVariant:id,presentation_label',
             'createdBy:id,name',
         ]);
@@ -118,7 +118,11 @@ class FormulaController extends Controller
                         ? ($detail->costing_basis === FormulaLineCostingBasis::Presentation ? $detail->costingVariant?->presentation_label : $detail->costing_basis?->label())
                         : null,
                     'raw_material' => $detail->rawMaterial?->only(['id', 'code']),
-                    'product' => $detail->product?->only(['id', 'name']),
+                    'product' => $detail->product ? [
+                        ...$detail->product->only(['id', 'name']),
+                        // Su peso por unidad se lee en su unidad: «1,3 kg/gal», «1 kg/kg».
+                        'unit_symbol' => $detail->product->unitOfMeasure?->symbol,
+                    ] : null,
                     'costing_variant' => $detail->costingVariant?->only(['id', 'presentation_label']),
                     'unit_of_measure' => $detail->unitOfMeasure?->only(['id', 'name', 'symbol']),
                 ])->all(),
@@ -286,11 +290,19 @@ class FormulaController extends Controller
     private function formulaFormOptions(): array
     {
         return [
+            // Con su unidad: la fórmula es por 1 unidad del producto («Cantidad (por galón)»).
             'products' => Product::query()
                 ->where('is_active', true)
-                ->select('id', 'name')
+                ->with('unitOfMeasure:id,name,symbol')
+                ->select('id', 'name', 'unit_of_measure_id')
                 ->orderBy('name')
-                ->get(),
+                ->get()
+                ->map(fn (Product $product): array => [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'unit_name' => $product->unitOfMeasure?->name,
+                ])
+                ->all(),
             // Solo tipo Químico, como exige StoreFormulaRequest.
             'rawMaterials' => RawMaterial::query()
                 ->where('is_active', true)

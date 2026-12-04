@@ -22,7 +22,9 @@ class ProductionOrderFactory extends Factory
     public function definition(): array
     {
         return [
-            'order_number' => 'OP-'.fake()->unique()->numerify('2026-####'),
+            // Otro año que el de los números que los tests fijan a mano (OP-2026-0042) y que el generador da con el año en
+            // curso (el más alto + 1): uno al azar del mismo año los repetía.
+            'order_number' => 'OP-'.fake()->unique()->numerify('1999-####'),
             // Por encima de los lotes que los tests fijan a mano: el número de lote es único (B55).
             'lot_number' => fake()->unique()->numberBetween(100000, 999999),
             'product_id' => Product::factory(),

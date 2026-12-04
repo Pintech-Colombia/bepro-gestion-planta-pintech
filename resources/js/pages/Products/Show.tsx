@@ -18,7 +18,6 @@ import type {
     ProductVariantItem,
     VariantLabelOption,
     VariantPackageOption,
-    VariantUnitOption,
 } from '@/components/products/variant-form-dialog';
 import { SectionTabsList, SectionTabsTrigger } from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
@@ -26,8 +25,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useUrlTab } from '@/hooks/use-url-tab';
-import { formatKind, formatNumber, formatQualityRange } from '@/lib/formatters';
+import { formatKind, formatQualityRange } from '@/lib/formatters';
 import { breadcrumbHref } from '@/lib/navigation';
+import type { ProductUnit } from '@/lib/product-unit';
+import { formatKgPerUnit, kgPerUnitLabel, unitNoun } from '@/lib/product-unit';
 import { index as finishedInventoryIndex } from '@/routes/finished-inventory';
 import {
     edit as productsEdit,
@@ -49,7 +50,7 @@ type Props = {
         name: string;
         is_active: boolean;
         category?: { name: string } | null;
-        unit_of_measure?: { name: string; symbol: string } | null;
+        unit_of_measure?: ProductUnit | null;
         current_price?: string | null;
         reference_kg_per_product_unit: string | null;
         description?: string | null;
@@ -75,7 +76,6 @@ type Props = {
         viewFinishedInventory: boolean;
     };
     documentTypes: ProductDocumentTypeOption[];
-    units: VariantUnitOption[];
     rawMaterials?: VariantPackageOption[];
     labelMaterials?: VariantLabelOption[];
 };
@@ -87,7 +87,6 @@ export default function ProductsShow({
     product,
     can,
     documentTypes,
-    units,
     rawMaterials,
     labelMaterials,
 }: Props) {
@@ -207,16 +206,30 @@ export default function ProductsShow({
                                     `${product.unit_of_measure.name} (${product.unit_of_measure.symbol})`
                                 }
                             />
-                            <DetailItem
-                                label="Peso por galón de referencia"
-                                value={
-                                    // Medida: los 4 decimales de su columna, sin tipo (DESIGN.md §7).
-                                    product.reference_kg_per_product_unit !==
-                                    null
-                                        ? `${formatNumber(product.reference_kg_per_product_unit, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`
-                                        : null
-                                }
-                            />
+                            {product.unit_of_measure?.kg_per_unit != null ? (
+                                <DetailItem
+                                    label="Peso por unidad"
+                                    value={`${formatKgPerUnit(product.unit_of_measure.kg_per_unit)} por ${unitNoun(product.unit_of_measure)} · fijo por la unidad`}
+                                />
+                            ) : (
+                                <DetailItem
+                                    label={kgPerUnitLabel(
+                                        product.unit_of_measure,
+                                        'de referencia',
+                                    )}
+                                    value={
+                                        // Medida: los 4 decimales de su columna, sin tipo (DESIGN.md §7).
+                                        product.reference_kg_per_product_unit !==
+                                        null
+                                            ? formatKgPerUnit(
+                                                  product.reference_kg_per_product_unit,
+                                                  product.unit_of_measure
+                                                      ?.symbol,
+                                              )
+                                            : null
+                                    }
+                                />
+                            )}
                             {can.viewCosts && (
                                 <DetailItem
                                     label="Precio interno"
@@ -275,7 +288,7 @@ export default function ProductsShow({
                             canManageVariants={can.manageVariants}
                             canViewCosts={can.viewCosts}
                             hasPriceReferenceFormula={hasPriceReferenceFormula}
-                            units={units}
+                            unit={product.unit_of_measure ?? null}
                             rawMaterials={rawMaterials}
                             labelMaterials={labelMaterials}
                         />

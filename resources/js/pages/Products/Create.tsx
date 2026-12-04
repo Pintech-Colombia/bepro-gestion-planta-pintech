@@ -6,7 +6,11 @@ import { PageHeader } from '@/components/page-header';
 import { ProductForm } from '@/components/products/product-form';
 import type { ProductFormData } from '@/components/products/product-form';
 import { withDecimalPayloads } from '@/lib/numeric-input';
-import { PRODUCT_DECIMAL_FIELDS } from '@/lib/product-form';
+import {
+    PRODUCT_DECIMAL_FIELDS,
+    withoutFixedUnitReference,
+} from '@/lib/product-form';
+import type { ProductUnit } from '@/lib/product-unit';
 import {
     create as productsCreate,
     index as productsIndex,
@@ -16,7 +20,7 @@ type Option = { id: number; name: string; symbol?: string };
 
 type Props = {
     categories: Option[];
-    units: Option[];
+    units: (ProductUnit & { id: number })[];
     can: { managePrices: boolean };
 };
 
@@ -27,7 +31,8 @@ export default function ProductsCreate({ categories, units, can }: Props) {
             description: '',
             category_id: '',
             unit_of_measure_id: '',
-            cif_percentage: '0',
+            // Vacío, no 0: el CIF fija el precio interno y un 0 que nadie revisó lo deja igual al costo.
+            cif_percentage: '',
             price_threshold: '0',
             reference_kg_per_product_unit: '',
             quality_viscosity_lower: '',
@@ -41,7 +46,12 @@ export default function ProductsCreate({ categories, units, can }: Props) {
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        transform((form) => withDecimalPayloads(form, PRODUCT_DECIMAL_FIELDS));
+        transform((form) =>
+            withDecimalPayloads(
+                withoutFixedUnitReference(form, units),
+                PRODUCT_DECIMAL_FIELDS,
+            ),
+        );
         post(productsIndex().url);
     };
 
