@@ -31,7 +31,8 @@ export default function ProductsCreate({ categories, units, can }: Props) {
             description: '',
             category_id: '',
             unit_of_measure_id: '',
-            cif_percentage: '0',
+            // Vacío, no 0: el CIF fija el precio interno y un 0 que nadie revisó lo deja igual al costo.
+            cif_percentage: '',
             price_threshold: '0',
             reference_kg_per_product_unit: '',
             quality_viscosity_lower: '',

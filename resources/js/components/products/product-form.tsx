@@ -273,6 +273,7 @@ export function ProductForm({
                                 <DecimalInput
                                     {...PRODUCT_DECIMAL_LIMITS.reference_kg_per_product_unit}
                                     value={data.reference_kg_per_product_unit}
+                                    placeholder="Ej: 1,35"
                                     onValueChange={(value) =>
                                         setData(
                                             'reference_kg_per_product_unit',
@@ -318,11 +319,13 @@ export function ProductForm({
                         'Molienda (HG)',
                         'quality_fineness_lower',
                         'quality_fineness_upper',
+                        ['Ej: 6', 'Ej: 8'],
                     )}
                     {qualityRange(
                         'Sólidos (%)',
                         'quality_solids_lower',
                         'quality_solids_upper',
+                        ['Ej: 45', 'Ej: 55'],
                     )}
                 </CardContent>
             </Card>
@@ -367,6 +370,7 @@ export function ProductForm({
                             id="cif_percentage"
                             label="CIF (%)"
                             required
+                            help="Recargo por costos indirectos de fabricación. Precio interno = costo × (1 + CIF %)."
                             error={errors.cif_percentage}
                         >
                             <DecimalInput
@@ -375,7 +379,7 @@ export function ProductForm({
                                 onValueChange={(value) =>
                                     setData('cif_percentage', value)
                                 }
-                                placeholder="0"
+                                placeholder="Ej: 20"
                             />
                         </FormField>
 
@@ -383,6 +387,7 @@ export function ProductForm({
                             id="price_threshold"
                             label="Umbral mínimo de precio (%)"
                             required
+                            help="El precio interno solo cambia si el nuevo difiere al menos este %. Con 0, sigue cada cambio de costo."
                             error={errors.price_threshold}
                         >
                             <DecimalInput
@@ -391,6 +396,7 @@ export function ProductForm({
                                 onValueChange={(value) =>
                                     setData('price_threshold', value)
                                 }
+                                placeholder="Ej: 3"
                             />
                         </FormField>
                     </CardContent>

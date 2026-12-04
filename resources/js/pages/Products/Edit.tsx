@@ -67,7 +67,7 @@ export default function ProductsEdit({
             unit_of_measure_id: product.unit_of_measure_id
                 ? String(product.unit_of_measure_id)
                 : '',
-            cif_percentage: product.cif_percentage ?? '0',
+            cif_percentage: product.cif_percentage ?? '',
             price_threshold: product.price_threshold ?? '0',
             reference_kg_per_product_unit: toInput(
                 product.reference_kg_per_product_unit,
