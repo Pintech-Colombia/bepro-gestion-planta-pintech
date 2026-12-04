@@ -8,6 +8,8 @@ use App\Filters\AuditLogFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\IndexAuditLogRequest;
 use App\Services\Audit\AuditLogPresenter;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,23 +32,28 @@ class AuditLogController extends Controller
 
         $logs->setCollection($this->presenter->present($logs->getCollection()));
 
-        $logNames = Activity::select('log_name')->distinct()->whereNotNull('log_name')->pluck('log_name');
-        $events = Activity::select('event')->distinct()->whereNotNull('event')->pluck('event');
-
         return Inertia::render('Admin/AuditLogs/Index', [
             'logs' => $logs,
             'filters' => $request->validated(),
-            // Por la etiqueta sin tildes: por bytes, «Órdenes de producción» quedaría al final de la lista.
             'options' => [
-                'logNames' => $logNames
-                    ->map(fn (string $name): array => ['value' => $name, 'label' => AuditLogPresenter::moduleLabel($name)])
-                    ->sortBy(fn (array $option): string => Str::lower(Str::ascii($option['label'])))
-                    ->values(),
-                'events' => $events
-                    ->map(fn (string $event): array => ['value' => $event, 'label' => AuditLogPresenter::eventLabel($event)])
-                    ->sortBy(fn (array $option): string => Str::lower(Str::ascii($option['label'])))
-                    ->values(),
+                'logNames' => $this->options('audit.modules'),
+                'events' => $this->options('audit.events'),
             ],
         ]);
+    }
+
+    /**
+     * Las opciones salen de `lang/es/audit.php` y no de `activity_logs`: leer los valores distintos de la tabla que más crece
+     * la recorría entera en cada carga. `AuditLogLabelsTest` exige que todo módulo y evento auditado tenga su texto ahí.
+     * Van por la etiqueta sin tildes: por bytes, «Órdenes de producción» quedaría al final de la lista.
+     *
+     * @return Collection<int, array{value: string, label: string}>
+     */
+    private function options(string $key): Collection
+    {
+        return collect(Lang::get($key))
+            ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
+            ->sortBy(fn (array $option): string => Str::lower(Str::ascii($option['label'])))
+            ->values();
     }
 }
