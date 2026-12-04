@@ -2,7 +2,7 @@
 # imagen corre web, queue y scheduler; cambia solo el comando (compose.prod.yaml).
 #
 # Bases fijadas por versión exacta y digest (índice multiarquitectura). La etiqueta lleva la versión de PHP
-# (`8.3.36-fpm-nginx-trixie`) y no la de serversideup (`-vX.Y.Z`): Dependabot solo entiende la primera y propone el
+# (`8.3.37-fpm-nginx-trixie`) y no la de serversideup (`-vX.Y.Z`): Dependabot solo entiende la primera y propone el
 # parche de PHP siguiente. serversideup recompila cada semana con los arreglos de Debian sin cambiar la etiqueta: ese
 # digest nuevo no lo propone Dependabot, lo avisa Trivy (workflow `security`).
 FROM node:22.23.4-trixie-slim@sha256:be1e2a3dc2c4fd68cdfadad2a696a280e0d2749098bee509230174d72fb768c6 AS node_base
@@ -12,7 +12,7 @@ FROM node:22.23.4-trixie-slim@sha256:be1e2a3dc2c4fd68cdfadad2a696a280e0d2749098b
 # semanal de serversideup (el 2026-11-23 Trivy frenó por Kerberos y `linux-libc-dev`, ya corregidos en Debian y todavía
 # no en la base). PHP no viene de apt (lo compila la imagen oficial), así que esto no lo toca; nginx sí, en su parche.
 # La imagen se construye una vez y se despliega por digest: staging y producción corren los mismos paquetes.
-FROM serversideup/php:8.3.36-fpm-nginx-trixie@sha256:5e3477965b0e732d8830d0230a3892f58ebf846c31669aed3fed67d2c222e850 AS base
+FROM serversideup/php:8.3.37-fpm-nginx-trixie@sha256:62d47496c61d73cba528dc39ab7b2f1c753fae2c0d87427d4477ad977c6e7eed AS base
 USER root
 RUN install-php-extensions intl bcmath gd pgsql \
     && apt-get update \

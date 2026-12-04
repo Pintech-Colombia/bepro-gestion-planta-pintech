@@ -2,7 +2,7 @@
 # Use the official PHP CLI image as the base
 # Imágenes fijadas por versión exacta y digest (ver .docker/common/php-fpm/Dockerfile). Dependabot propone las subidas.
 FROM composer:2.11.1@sha256:8de2184c6de224f4689e8f80ed5f5edaf0030b6b8b7839a22a2bcb6722ac87d0 AS composer_bin
-FROM php:8.3.36-cli-trixie@sha256:628102249d93494233b54490b785f12db9cd60f4dc89416dfca15973f2125f10
+FROM php:8.3.37-cli-trixie@sha256:a59cecda6bd7ba9b117d3f1047963fdd6e04f8a87012401831ef3caf44324f9a
 
 # Set environment variables for user and group ID
 ARG UID=1000
