@@ -224,3 +224,14 @@ it('la edición del producto avisa que la unidad está bloqueada y trae los kilo
             ->where('units', fn ($units) => collect($units)->firstWhere('id', $this->kg->id)['kg_per_unit'] === '1.0000'
                 && collect($units)->firstWhere('id', $this->gallon->id)['kg_per_unit'] === null));
 });
+
+it('la OP y la lista de costos mandan la unidad del producto para nombrar sus cantidades', function () {
+    $this->get(route('production-orders.show', $this->order))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('order.product.unit.symbol', 'kg')
+            ->where('order.product.unit.kg_per_unit', '1.0000'));
+
+    $this->get(route('admin.costs.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('products.data', fn ($rows) => collect($rows)->firstWhere('id', $this->paste->id)['unit_name'] === 'Kilogramo'));
+});

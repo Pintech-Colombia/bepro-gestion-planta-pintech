@@ -12,9 +12,12 @@ import type { VariantOption } from '@/types/production-orders';
 export function PackagingPlanForm({
     orderId,
     availableVariants,
+    unitSymbol,
 }: {
     orderId: number;
     availableVariants: VariantOption[];
+    /** La unidad del producto: el contenido de la presentación va en ella. */
+    unitSymbol: string | null | undefined;
 }) {
     const [variantId, setVariantId] = useState<number | null>(null);
     const [plannedUnits, setPlannedUnits] = useState('');
@@ -23,7 +26,7 @@ export function PackagingPlanForm({
 
     const variantOptions = availableVariants.map((variant) => ({
         id: variant.id,
-        label: variantPresentationLabel(variant),
+        label: variantPresentationLabel(variant, unitSymbol),
     }));
 
     const handleAdd = () => {

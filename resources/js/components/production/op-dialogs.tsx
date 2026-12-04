@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { formatPercent, formatQuantity } from '@/lib/formatters';
+import type { ProductUnit } from '@/lib/product-unit';
+import { unitSuffix } from '@/lib/product-unit';
 
 type OpSubmitDialogProps = {
     open: boolean;
@@ -25,6 +27,8 @@ type OpSubmitDialogProps = {
     processing: boolean;
     processingLabel: string;
     onConfirm: () => void;
+    /** La unidad del producto: el rendimiento va en ella. */
+    unit: ProductUnit | null;
 };
 
 /** Confirmar enviar a revisión, aprobar o finalizar, con el rendimiento real a la vista. */
@@ -38,6 +42,7 @@ export function OpSubmitDialog({
     processing,
     processingLabel,
     onConfirm,
+    unit,
 }: OpSubmitDialogProps) {
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -49,8 +54,8 @@ export function OpSubmitDialog({
                         {formatQuantity(realYield, {
                             maxDecimals: 2,
                             trimTrailingZeros: true,
-                        })}{' '}
-                        gal
+                        })}
+                        {unitSuffix(unit)}
                         {yieldPercentage !== null &&
                             ` (${formatPercent(yieldPercentage, 1)} de lo proyectado)`}
                         .

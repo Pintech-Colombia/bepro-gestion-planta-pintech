@@ -56,8 +56,9 @@ class FinishedInventoryQueryService
         $baseQuery = $this->stockQuery()
             ->where('quantity', '>', 0)
             ->with([
-                'product:id,name,category_id',
+                'product:id,name,category_id,unit_of_measure_id',
                 'product.category:id,name',
+                'product.unitOfMeasure:id,symbol',
                 'productVariant:id,code,presentation_label,presentation_value',
                 'warehouse:id,name,city,type',
             ])
@@ -83,6 +84,8 @@ class FinishedInventoryQueryService
             'product' => $row->product ? [
                 'id' => $row->product->id,
                 'name' => $row->product->name,
+                // El contenido de la presentación va en esta unidad: «Cuñete (25 kg)».
+                'unit_symbol' => $row->product->unitOfMeasure?->symbol,
                 'category' => $row->product->category ? [
                     'name' => $row->product->category->name,
                 ] : null,

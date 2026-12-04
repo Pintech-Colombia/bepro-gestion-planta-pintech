@@ -10,6 +10,13 @@ import { PrintLabelsButton } from '@/components/production/print-labels-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { parseDecimal } from '@/lib/numeric-input';
+import {
+    formatKgPerUnit,
+    isKilogramUnit,
+    kgPerUnitLabel,
+    unitNoun,
+    unitSuffix,
+} from '@/lib/product-unit';
 import { cn } from '@/lib/utils';
 import type {
     LabelMaterialOption,
@@ -48,7 +55,7 @@ function hasMaterialDifference(row: ProductionOrderPackagingFormRow): boolean {
 /**
  * Envasado de una orden cerrada a la edición: lo envasado por presentación con sus costos y estampitas; envases y
  * etiquetas plegados como en la OP abierta (abiertos si alguna presentación usó una cantidad distinta); y el sobrante,
- * el peso por galón y el derrame.
+ * el peso por unidad del producto y el derrame.
  */
 export function OpPackagingRead({
     order,
@@ -58,6 +65,8 @@ export function OpPackagingRead({
     showCosts,
     canPrintLabels,
 }: OpPackagingReadProps) {
+    const unit = order.product?.unit ?? null;
+    const fixedKgPerUnit = unit?.kg_per_unit ?? null;
     const changedRows = rows.filter(hasMaterialDifference).length;
     const [materialsOpen, setMaterialsOpen] = useState(changedRows > 0);
     const labelCodes = new Map(
@@ -89,7 +98,7 @@ export function OpPackagingRead({
         },
         {
             key: 'equivalent',
-            header: 'Eq. gal',
+            header: unit ? `Equivalente (${unit.symbol})` : 'Equivalente',
             cell: (row) => (
                 <FormattedNumber
                     value={
@@ -295,33 +304,41 @@ export function OpPackagingRead({
                                             value={remnantKg}
                                             kind="quantity"
                                         />
-                                        {remnantQuantity !== null && (
-                                            <span className="block text-xs text-muted-foreground">
-                                                ≈{' '}
-                                                <FormattedNumber
-                                                    value={remnantQuantity}
-                                                    kind="quantity"
-                                                />{' '}
-                                                gal
-                                            </span>
-                                        )}
+                                        {remnantQuantity !== null &&
+                                            !isKilogramUnit(unit) && (
+                                                <span className="block text-xs text-muted-foreground">
+                                                    ≈{' '}
+                                                    <FormattedNumber
+                                                        value={remnantQuantity}
+                                                        kind="quantity"
+                                                    />
+                                                    {unitSuffix(unit)}
+                                                </span>
+                                            )}
                                     </>
                                 ) : null
                             }
                         />
-                        <DetailItem
-                            label="Peso por galón (kg/gal)"
-                            value={
-                                order.kg_per_product_unit === null ||
-                                order.kg_per_product_unit ===
-                                    undefined ? null : (
-                                    <FormattedNumber
-                                        value={order.kg_per_product_unit}
-                                        kind="quantity"
-                                    />
-                                )
-                            }
-                        />
+                        {fixedKgPerUnit !== null ? (
+                            <DetailItem
+                                label="Peso por unidad"
+                                value={`${formatKgPerUnit(fixedKgPerUnit)} por ${unitNoun(unit)} · fijo por la unidad`}
+                            />
+                        ) : (
+                            <DetailItem
+                                label={kgPerUnitLabel(unit)}
+                                value={
+                                    order.kg_per_product_unit === null ||
+                                    order.kg_per_product_unit ===
+                                        undefined ? null : (
+                                        <FormattedNumber
+                                            value={order.kg_per_product_unit}
+                                            kind="quantity"
+                                        />
+                                    )
+                                }
+                            />
+                        )}
                         <DetailItem
                             label="Derrame (kg)"
                             value={

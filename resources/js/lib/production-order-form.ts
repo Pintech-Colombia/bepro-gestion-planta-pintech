@@ -109,7 +109,10 @@ export function initialProductionOrderFormData(
         responsible_name: order.responsible_name ?? '',
         quality_responsible_user_id: order.quality_responsible_user_id ?? null,
         spillage_quantity: order.spillage_quantity ?? 0,
-        kg_per_product_unit: order.kg_per_product_unit ?? '',
+        // En una unidad de peso, los kilos por unidad son los de la unidad (1 en kg), como los fija el servidor: la pantalla
+        // calcula el sobrante y el rendimiento con ellos y no los que se hayan escrito antes.
+        kg_per_product_unit:
+            order.product?.unit?.kg_per_unit ?? order.kg_per_product_unit ?? '',
         // Lo que la planta informó al enviar a revisión: quien aprueba lo ve y lo confirma.
         remnant_quantity_kg: formatForInput(order.remnant_quantity_kg),
         remnant_notes: order.remnant_notes ?? '',

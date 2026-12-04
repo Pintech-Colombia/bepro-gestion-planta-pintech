@@ -46,7 +46,8 @@ class RemnantController extends Controller
             ->apply(ProductionRemnant::query())
             ->with([
                 'sourceOrder:id,order_number,color',
-                'product:id,name',
+                'product:id,name,unit_of_measure_id',
+                'product.unitOfMeasure:id,name,symbol',
                 'warehouse:id,name',
             ])
             // `latest('id')` desempata: sin él la paginación puede repetir o saltarse registros.
@@ -72,6 +73,8 @@ class RemnantController extends Controller
                 'product_id' => $remnant->product_id,
                 // Con el color de la orden de origen (3.4): el saldo de un RAL 3020 no es el del producto base.
                 'product_name' => ProductionOrder::nameWithColor($remnant->product->name, $remnant->sourceOrder->color),
+                // Lo disponible, el peso y el costo por unidad van en la unidad del producto.
+                'unit' => $remnant->product->unitOfMeasure?->only(['name', 'symbol']),
                 'warehouse_id' => $remnant->warehouse_id,
                 'warehouse_name' => $remnant->warehouse->name,
                 'available_quantity' => (float) $remnant->available_quantity,
@@ -119,7 +122,8 @@ class RemnantController extends Controller
 
         $remnant->load([
             'sourceOrder:id,order_number,lot_number,color',
-            'product:id,name',
+            'product:id,name,unit_of_measure_id',
+            'product.unitOfMeasure:id,name,symbol',
             'warehouse:id,name',
             'createdBy:id,name',
         ]);
@@ -157,6 +161,8 @@ class RemnantController extends Controller
                 'source_order_number' => $remnant->sourceOrder->order_number,
                 'source_lot_number' => $remnant->sourceOrder->lot_number,
                 'product_name' => ProductionOrder::nameWithColor($remnant->product->name, $remnant->sourceOrder->color),
+                // Las cantidades, el peso y el costo por unidad van en la unidad del producto.
+                'unit' => $remnant->product->unitOfMeasure?->only(['name', 'symbol']),
                 'warehouse_name' => $remnant->warehouse->name,
                 'original_quantity_kg' => (string) $remnant->original_quantity_kg,
                 'original_quantity' => (string) $remnant->original_quantity,

@@ -190,7 +190,7 @@ export function StockShortageDialog({
                                         />{' '}
                                         kg
                                         {shortage.has_unknown_kg &&
-                                            '. Un lote no tiene peso por galón: sus kilos no suman.'}
+                                            '. Un lote no tiene peso por unidad: sus kilos no suman.'}
                                     </p>
                                 </li>
                             ))}

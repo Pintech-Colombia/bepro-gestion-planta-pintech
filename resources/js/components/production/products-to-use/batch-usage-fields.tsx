@@ -86,7 +86,7 @@ export function BatchUnitsEditor({
                             )}
                         </>
                     ) : (
-                        'Sin peso por galón: no se sabe cuántos kilos trae'
+                        'Sin peso por unidad: no se sabe cuántos kilos trae'
                     )
                 }
                 error={error}

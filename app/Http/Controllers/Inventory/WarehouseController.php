@@ -100,7 +100,9 @@ class WarehouseController extends Controller
             'finishedInventories' => fn ($query) => $query
                 ->select('id', 'warehouse_id', 'product_id', 'product_variant_id', 'quantity')
                 ->with([
-                    'product:id,name',
+                    'product:id,name,unit_of_measure_id',
+                    // El contenido de la presentación va en la unidad del producto: «Cuñete (25 kg)».
+                    'product.unitOfMeasure:id,symbol',
                     'productVariant:id,code,presentation_label,presentation_value',
                 ])
                 ->where('quantity', '>', 0)

@@ -44,6 +44,8 @@ type InventoryRow = {
         id: number;
         name: string;
         category?: { name: string } | null;
+        /** El contenido de la presentación va en esta unidad. */
+        unit_symbol?: string | null;
     } | null;
     variant: {
         id: number;
@@ -181,7 +183,12 @@ export default function FinishedInventoryIndex({
             key: 'variant',
             header: 'Presentación',
             cell: (row) =>
-                row.variant ? variantPresentationLabel(row.variant) : null,
+                row.variant
+                    ? variantPresentationLabel(
+                          row.variant,
+                          row.product?.unit_symbol,
+                      )
+                    : null,
             mobile: 'subtitle',
             className: 'text-muted-foreground',
         },
@@ -217,7 +224,7 @@ export default function FinishedInventoryIndex({
                                 ? '1 lote'
                                 : `${row.lots.length} lotes`
                         }
-                        contentLabel={`Lotes de ${row.product?.name ?? 'producto'}${row.variant ? ` · ${variantPresentationLabel(row.variant)}` : ''}`}
+                        contentLabel={`Lotes de ${row.product?.name ?? 'producto'}${row.variant ? ` · ${variantPresentationLabel(row.variant, row.product?.unit_symbol)}` : ''}`}
                     >
                         <LotList lots={row.lots} can={can} />
                     </CountPopover>

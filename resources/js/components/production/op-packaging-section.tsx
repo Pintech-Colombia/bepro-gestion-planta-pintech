@@ -11,6 +11,14 @@ import {
 import { Input } from '@/components/ui/input';
 import { formatQuantity } from '@/lib/formatters';
 import { parseDecimal } from '@/lib/numeric-input';
+import type { ProductUnit } from '@/lib/product-unit';
+import {
+    formatKgPerUnit,
+    isKilogramUnit,
+    kgPerUnitLabel,
+    unitNoun,
+    unitSuffix,
+} from '@/lib/product-unit';
 import { remnantQuantityForDisplay } from '@/lib/remnant-quantity';
 import type {
     LabelMaterialOption,
@@ -35,11 +43,13 @@ type OpPackagingSectionProps = {
     isReadOnly: boolean;
     showCosts: boolean;
     canPrintLabels: boolean;
+    /** La unidad del producto: el sobrante se pasa a ella; en una de peso, sus kilos por unidad son fijos. */
+    unit: ProductUnit | null;
 };
 
 /**
- * Sección 4 de la OP: lo envasado por presentación y, debajo, el sobrante sin envasar con el peso por galón (que lo
- * pasa a galones y es obligatorio al aprobar) y el derrame.
+ * Sección 4 de la OP: lo envasado por presentación y, debajo, el sobrante sin envasar con el peso por unidad del
+ * producto (que lo pasa a su unidad y es obligatorio al aprobar; fijo en una unidad de peso) y el derrame.
  */
 export function OpPackagingSection({
     orderId,
@@ -53,18 +63,22 @@ export function OpPackagingSection({
     isReadOnly,
     showCosts,
     canPrintLabels,
+    unit,
 }: OpPackagingSectionProps) {
+    const fixedKgPerUnit = unit?.kg_per_unit ?? null;
     const remnantKilos = parseDecimal(data.remnant_quantity_kg);
     const remnantQuantity = remnantQuantityForDisplay(
         data.remnant_quantity_kg,
         data.kg_per_product_unit,
     );
-    const remnantHelp =
-        remnantQuantity !== null
-            ? `≈ ${formatQuantity(remnantQuantity, { maxDecimals: 2, trimTrailingZeros: true })} gal`
-            : remnantKilos !== null && remnantKilos > 0
-              ? 'Digita el peso por galón para ver los galones.'
-              : 'Producto sin envasar, pesado sin el envase.';
+    // En kilos la equivalencia repetiría los mismos kilos: solo se ayuda a pesar.
+    const remnantHelp = isKilogramUnit(unit)
+        ? 'Producto sin envasar, pesado sin el envase.'
+        : remnantQuantity !== null
+          ? `≈ ${formatQuantity(remnantQuantity, { maxDecimals: 2, trimTrailingZeros: true })}${unitSuffix(unit)}`
+          : remnantKilos !== null && remnantKilos > 0
+            ? `Digita el peso por ${unitNoun(unit)} para ver el sobrante en ${unitNoun(unit)}.`
+            : 'Producto sin envasar, pesado sin el envase.';
 
     return (
         <Card>
@@ -88,6 +102,7 @@ export function OpPackagingSection({
                     costs={packagingCosts}
                     canPrintLabels={canPrintLabels}
                     errors={errors}
+                    unit={unit}
                 />
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -106,22 +121,37 @@ export function OpPackagingSection({
                             disabled={isReadOnly}
                         />
                     </FormField>
-                    <FormField
-                        id="kg_per_product_unit"
-                        label="Peso por galón (kg/gal)"
-                        help="Obligatorio al aprobar."
-                        error={errors.kg_per_product_unit}
-                        required
-                    >
-                        <DecimalInput
-                            maxIntegerDigits={6}
-                            value={data.kg_per_product_unit}
-                            onValueChange={(value) =>
-                                setData('kg_per_product_unit', value)
-                            }
-                            disabled={isReadOnly}
-                        />
-                    </FormField>
+                    {fixedKgPerUnit !== null ? (
+                        // Un dato, no un campo: en una unidad de peso no hay nada que digitar (el servidor lo fija).
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium">
+                                Peso por unidad
+                            </p>
+                            <p className="text-sm">
+                                {`${formatKgPerUnit(fixedKgPerUnit)} por ${unitNoun(unit)}`}{' '}
+                                <span className="text-muted-foreground">
+                                    · fijo por la unidad
+                                </span>
+                            </p>
+                        </div>
+                    ) : (
+                        <FormField
+                            id="kg_per_product_unit"
+                            label={kgPerUnitLabel(unit)}
+                            help="Obligatorio al aprobar."
+                            error={errors.kg_per_product_unit}
+                            required
+                        >
+                            <DecimalInput
+                                maxIntegerDigits={6}
+                                value={data.kg_per_product_unit}
+                                onValueChange={(value) =>
+                                    setData('kg_per_product_unit', value)
+                                }
+                                disabled={isReadOnly}
+                            />
+                        </FormField>
+                    )}
                     <FormField
                         id="spillage_quantity"
                         label="Derrame (kg)"

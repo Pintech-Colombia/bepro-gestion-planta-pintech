@@ -32,6 +32,8 @@ type FinishedInventoryItem = {
     product: {
         id: number;
         name: string;
+        /** El contenido de la presentación va en esta unidad. */
+        unit_of_measure?: { symbol: string } | null;
     } | null;
     product_variant: {
         id: number;
@@ -197,6 +199,8 @@ export default function WarehousesShow({ warehouse, can }: Props) {
                                         item.product_variant
                                             ? variantPresentationLabel(
                                                   item.product_variant,
+                                                  item.product?.unit_of_measure
+                                                      ?.symbol,
                                               )
                                             : null,
                                     className: 'text-muted-foreground',

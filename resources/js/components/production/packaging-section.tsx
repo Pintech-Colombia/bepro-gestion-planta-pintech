@@ -10,6 +10,7 @@ import { PackagingPlanForm } from '@/components/production/packaging-plan-form';
 import { PrintLabelsButton } from '@/components/production/print-labels-button';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/hooks/use-confirm';
+import type { ProductUnit } from '@/lib/product-unit';
 import type {
     LabelMaterialOption,
     ProductionOrderErrors,
@@ -35,6 +36,8 @@ type PackagingSectionProps = {
     canPrintLabels?: boolean;
     /** Un error en envases o etiquetas abre su bloque plegado, para que el campo quede a la vista. */
     errors?: ProductionOrderErrors;
+    /** La unidad del producto: lo envasado se suma en ella. */
+    unit: ProductUnit | null;
 };
 
 /** Un valor escrito: vacío (o null) significa «tantos como unidades envasadas». */
@@ -66,6 +69,7 @@ export function PackagingSection({
     costs,
     canPrintLabels = false,
     errors = {},
+    unit,
 }: PackagingSectionProps) {
     const confirm = useConfirm();
     // Envases nuevos y etiquetas casi siempre son lo mismo que lo envasado: van plegados, salvo que alguna fila ya tenga
@@ -101,7 +105,11 @@ export function PackagingSection({
                                 <th className="w-32 p-3 text-right">
                                     Envasado
                                 </th>
-                                <th className="p-3 text-right">Eq. gal</th>
+                                <th className="p-3 text-right">
+                                    {unit
+                                        ? `Equivalente (${unit.symbol})`
+                                        : 'Equivalente'}
+                                </th>
                                 {showCosts && (
                                     <>
                                         <th className="p-3 text-right">
@@ -294,6 +302,7 @@ export function PackagingSection({
                     <PackagingPlanForm
                         orderId={orderId}
                         availableVariants={availableVariants}
+                        unitSymbol={unit?.symbol}
                     />
                 ) : (
                     <p className="text-sm text-muted-foreground">
