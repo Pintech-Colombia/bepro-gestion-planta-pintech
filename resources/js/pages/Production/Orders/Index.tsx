@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { useFilters } from '@/hooks/use-filters';
 import { withReturnTo } from '@/lib/navigation';
+import { unitSuffix } from '@/lib/product-unit';
 import {
     show as productionOrderShow,
     create as productionOrderCreate,
@@ -25,7 +26,8 @@ type ProductionOrderItem = {
     lot_number: number;
     /** Nombre con el color que pidió el cliente (3.4). */
     product_display_name: string;
-    product?: { name: string } | null;
+    /** `unit_symbol`: la cantidad de la OP va en la unidad del producto. */
+    product?: { name: string; unit_symbol?: string | null } | null;
     formula?: { version: number } | null;
     warehouse?: { name: string } | null;
     quantity: string | number;
@@ -136,7 +138,8 @@ export default function ProductionOrdersIndex({
             header: 'Cant. planificada',
             cell: (order) => (
                 <>
-                    <FormattedNumber value={order.quantity} /> gal
+                    <FormattedNumber value={order.quantity} />
+                    {unitSuffix({ symbol: order.product?.unit_symbol })}
                 </>
             ),
             mobile: 'primary',

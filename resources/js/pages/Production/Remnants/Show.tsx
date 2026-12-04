@@ -17,8 +17,9 @@ import { RecordLink } from '@/components/record-link';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { formatKind, formatNumber } from '@/lib/formatters';
+import { formatKind } from '@/lib/formatters';
 import { parseDecimal } from '@/lib/numeric-input';
+import { formatKgPerUnit, unitNoun, unitSuffix } from '@/lib/product-unit';
 import {
     index as remnantsIndex,
     show as remnantShow,
@@ -31,6 +32,8 @@ type RemnantDetail = {
     source_order_number: string;
     source_lot_number: number;
     product_name: string;
+    /** Las cantidades, el peso y el costo por unidad van en la unidad del producto. */
+    unit?: { name: string; symbol: string } | null;
     warehouse_name: string;
     original_quantity_kg: string;
     original_quantity: string;
@@ -269,8 +272,8 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                                         <FormattedNumber
                                             value={remnant.available_quantity}
                                             kind="quantity"
-                                        />{' '}
-                                        gal
+                                        />
+                                        {unitSuffix(remnant.unit)}
                                     </>
                                 }
                             />
@@ -286,8 +289,8 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                                         <FormattedNumber
                                             value={remnant.original_quantity}
                                             kind="quantity"
-                                        />{' '}
-                                        gal
+                                        />
+                                        {unitSuffix(remnant.unit)}
                                         {/* Lo disponible pasa lo original por los cuñetes abiertos: no es un error. */}
                                         {remnant.opened_units_kg !== null &&
                                             remnant.exceeds_original && (
@@ -335,13 +338,13 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                                 }
                             />
                             <DetailItem
-                                label="Peso por galón"
+                                label="Peso por unidad"
                                 // Una medida, con los decimales de su columna: sin tipo de número.
-                                value={`${formatNumber(remnant.kg_per_product_unit, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`}
+                                value={`${formatKgPerUnit(remnant.kg_per_product_unit)} por ${unitNoun(remnant.unit)}`}
                             />
                             {can.viewCosts && (
                                 <DetailItem
-                                    label="Costo por galón"
+                                    label={`Costo por ${unitNoun(remnant.unit)}`}
                                     value={
                                         <FormattedNumber
                                             value={remnant.unit_cost}

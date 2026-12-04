@@ -45,13 +45,14 @@ class BuildProductionOrderShowDataAction
     public function execute(ProductionOrder $productionOrder, bool $includeCosts = true, bool $canPlanRemnant = false): array
     {
         $productionOrder->load([
-            'product',
+            'product.unitOfMeasure:id,name,symbol,to_kg_conversion',
             'qrCode',
             'remnant',
             // En el orden en que se agregaron: sin `orderBy`, PostgreSQL las devuelve en el orden en que las encuentra.
             'remnantConsumptions' => fn ($query) => $query->orderBy('id'),
             'remnantConsumptions.remnant.sourceOrder:id,order_number,lot_number,color',
-            'remnantConsumptions.remnant.product:id,name',
+            'remnantConsumptions.remnant.product:id,name,unit_of_measure_id',
+            'remnantConsumptions.remnant.product.unitOfMeasure:id,name,symbol,to_kg_conversion',
             'remnantConsumptions.consumedBy',
             // «Productos a usar»: las líneas (las de la fórmula por paso, después las agregadas) y sus lotes.
             'productLines.product:id,name',
@@ -159,6 +160,8 @@ class BuildProductionOrderShowDataAction
             'product' => $productionOrder->product ? [
                 'id' => $productionOrder->product->id,
                 'name' => $productionOrder->product->name,
+                // La OP, el envasado, el sobrante y el costo van en la unidad del producto («gal», «kg»).
+                'unit' => $productionOrder->product->unitOfMeasure?->asProductUnit(),
                 'quality_viscosity_lower' => $productionOrder->product->quality_viscosity_lower !== null
                     ? (float) $productionOrder->product->quality_viscosity_lower
                     : null,
@@ -354,6 +357,8 @@ class BuildProductionOrderShowDataAction
                     // Qué se mezcla en esta orden: el producto con el color de la orden de origen.
                     'source_product_name' => ProductionOrder::nameWithColor($consumption->remnant->product->name, $consumption->remnant->sourceOrder->color),
                     'quantity' => (float) $consumption->quantity,
+                    // `quantity` va en la unidad del producto del saldo, no en la de esta orden.
+                    'unit' => $consumption->remnant->product->unitOfMeasure?->asProductUnit(),
                     'quantity_kg' => (float) $consumption->quantity_kg,
                     ...($includeCosts ? [
                         'consumed_cost' => $cost !== null ? (float) $cost : null,

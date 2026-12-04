@@ -319,6 +319,7 @@ export default function ProductionOrderShow({
                                 ? costSummary.unit_cost_with_cif
                                 : null
                         }
+                        unit={order.product?.unit ?? null}
                     />
                 )}
 
@@ -451,6 +452,7 @@ export default function ProductionOrderShow({
                                     isReadOnly={isFormReadOnly}
                                     showCosts={can.previewCosts}
                                     canPrintLabels={can.printLabels}
+                                    unit={order.product?.unit ?? null}
                                 />
 
                                 <OpClosingSection
@@ -515,6 +517,7 @@ export default function ProductionOrderShow({
                     processing={processing}
                     processingLabel={processingLabel}
                     onConfirm={confirmAction}
+                    unit={order.product?.unit ?? null}
                 />
                 <OpStartDialog
                     open={isStartConfirmOpen}

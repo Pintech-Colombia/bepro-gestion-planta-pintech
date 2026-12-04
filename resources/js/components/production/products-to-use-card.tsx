@@ -14,6 +14,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { isKilogramUnit, unitSuffix } from '@/lib/product-unit';
 
 /** El primer error cuya llave empieza por `prefix` (`remnant_consumption_ids.0`, por ejemplo). */
 function firstErrorWithPrefix(
@@ -183,12 +184,17 @@ export function ProductsToUseCard({
                                 value={order.remnant.original_quantity_kg}
                                 kind="quantity"
                             />{' '}
-                            kg (≈{' '}
-                            <FormattedNumber
-                                value={order.remnant.original_quantity}
-                                kind="quantity"
-                            />{' '}
-                            gal)
+                            kg
+                            {!isKilogramUnit(order.product?.unit) && (
+                                <>
+                                    {' (≈ '}
+                                    <FormattedNumber
+                                        value={order.remnant.original_quantity}
+                                        kind="quantity"
+                                    />
+                                    {unitSuffix(order.product?.unit)})
+                                </>
+                            )}
                         </p>
                         <p className="text-xs text-muted-foreground">
                             {order.remnant.status_label} · Disponible:{' '}

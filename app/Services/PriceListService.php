@@ -29,6 +29,7 @@ class PriceListService
             ->select([
                 'id',
                 'name',
+                'unit_of_measure_id',
                 'current_cost',
                 'cif_percentage',
                 'current_price',
@@ -36,6 +37,7 @@ class PriceListService
             ])
             ->active()
             ->with([
+                'unitOfMeasure:id,name',
                 'variants' => function ($query): void {
                     $query->select([
                         'id',
@@ -77,6 +79,8 @@ class PriceListService
             if ($canViewCosts) {
                 $productData = array_merge($productData, [
                     'sales_margin' => $product->sales_margin,
+                    // Por unidad del producto: «Costo por galón», «por kilogramo».
+                    'unit_name' => $product->unitOfMeasure?->name,
                     'current_cost' => $product->current_cost,
                     'cif_percentage' => $product->cif_percentage,
                     'current_price' => $product->current_price,

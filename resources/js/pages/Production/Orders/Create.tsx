@@ -28,6 +28,7 @@ import { clearListErrors } from '@/lib/form-errors';
 import { formatKind } from '@/lib/formatters';
 import { PRODUCTION_ORDER_QUANTITY_LIMITS } from '@/lib/number-types';
 import { parseDecimal, toDecimalPayload } from '@/lib/numeric-input';
+import { unitSuffix } from '@/lib/product-unit';
 import { variantPresentationLabel } from '@/lib/variant-label';
 import {
     create as productionOrderCreate,
@@ -49,6 +50,8 @@ type WarehouseOption = { id: number; name: string };
 type ProductOption = {
     id: number;
     name: string;
+    /** La OP y el contenido de las presentaciones van en esta unidad. */
+    unit?: { name: string; symbol: string } | null;
     formulas?: FormulaOption[];
     variants?: VariantOption[];
 };
@@ -99,7 +102,7 @@ export default function ProductionOrdersCreate({
 
     const variantOptions = availableVariants.map((v) => ({
         id: String(v.id),
-        label: variantPresentationLabel(v),
+        label: variantPresentationLabel(v, selectedProduct?.unit?.symbol),
     }));
 
     // Una presentación solo una vez por orden: cada fila ofrece las que no eligieron las demás.
@@ -181,7 +184,7 @@ export default function ProductionOrdersCreate({
 
     const plannedQuantity = parseDecimal(data.quantity);
 
-    // Calcular total de galones planificados
+    // Total planificado, en la unidad del producto
     const totalPlannedQuantity = data.packaging.reduce((sum, pack) => {
         const variant = availableVariants.find(
             (v) => v.id === Number(pack.product_variant_id),
@@ -290,10 +293,10 @@ export default function ProductionOrdersCreate({
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <FormField
                                 id="quantity"
-                                label="Cantidad a Producir (galones)"
+                                label={`Cantidad a producir${selectedProduct?.unit ? ` (${selectedProduct.unit.symbol})` : ''}`}
                                 required
                                 error={errors.quantity}
-                                help="Galones totales de producto a fabricar"
+                                help={`Total a fabricar, en la unidad del producto${selectedProduct?.unit ? ` (${selectedProduct.unit.symbol})` : ''}.`}
                             >
                                 <DecimalInput
                                     {...PRODUCTION_ORDER_QUANTITY_LIMITS}
@@ -398,8 +401,8 @@ export default function ProductionOrdersCreate({
                                         {formatKind(
                                             totalPlannedQuantity,
                                             'quantity',
-                                        )}{' '}
-                                        gal
+                                        )}
+                                        {unitSuffix(selectedProduct?.unit)}
                                     </strong>
                                     {plannedDifference !== null &&
                                         totalPlannedQuantity > 0 && (
@@ -413,7 +416,7 @@ export default function ProductionOrdersCreate({
                                                 {' '}
                                                 {packagingMatches
                                                     ? '✓ Coincide con la cantidad'
-                                                    : `⚠ Diferencia: ${formatKind(plannedDifference, 'quantity')} gal`}
+                                                    : `⚠ Diferencia: ${formatKind(plannedDifference, 'quantity')}${unitSuffix(selectedProduct?.unit)}`}
                                             </span>
                                         )}
                                 </p>

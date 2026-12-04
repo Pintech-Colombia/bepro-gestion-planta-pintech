@@ -4,6 +4,8 @@ import { FormattedNumber } from '@/components/formatted-number';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatPercent } from '@/lib/formatters';
 import { parseDecimal } from '@/lib/numeric-input';
+import type { ProductUnit } from '@/lib/product-unit';
+import { isKilogramUnit, unitNoun, unitSuffix } from '@/lib/product-unit';
 import { cn } from '@/lib/utils';
 import type {
     FormNumberValue,
@@ -21,6 +23,8 @@ type OpKeyFiguresProps = {
     remnantQuantity: number;
     /** Con permiso de costos; null sin permiso o sin resumen. */
     unitCostWithCif: FormNumberValue | null;
+    /** La unidad del producto: el rendimiento, lo envasado y el costo van en ella. */
+    unit: ProductUnit | null;
 };
 
 /** Las cifras clave de la ficha de lectura (DESIGN.md §5): lo primero que se mira de una orden cerrada. */
@@ -32,11 +36,14 @@ export function OpKeyFigures({
     remnantKg,
     remnantQuantity,
     unitCostWithCif,
+    unit,
 }: OpKeyFiguresProps) {
     const reportedKg = parseDecimal(remnantKg ?? null);
     // En revisión el saldo aún no existe (se crea al aprobar): lo que hay es el sobrante que informó la planta.
     const isReportedOnly = !remnant && reportedKg !== null && reportedKg > 0;
     const showCost = unitCostWithCif !== null;
+    // En kilos, el saldo ya está en la unidad del producto: «≈ 5 kg» al lado de «5 kg» sobra.
+    const showEquivalent = !isKilogramUnit(unit);
 
     return (
         <div
@@ -50,7 +57,7 @@ export function OpKeyFigures({
                 value={
                     <>
                         <FormattedNumber value={realYield} kind="quantity" />
-                        {realYield !== null && ' gal'}
+                        {realYield !== null && unitSuffix(unit)}
                     </>
                 }
                 detail={
@@ -67,7 +74,7 @@ export function OpKeyFigures({
                             value={packagedEquivalent}
                             kind="quantity"
                         />
-                        {packagedEquivalent !== null && ' gal'}
+                        {packagedEquivalent !== null && unitSuffix(unit)}
                     </>
                 }
             />
@@ -97,12 +104,17 @@ export function OpKeyFigures({
                 detail={
                     remnant ? (
                         <>
-                            ≈{' '}
-                            <FormattedNumber
-                                value={remnant.original_quantity}
-                                kind="quantity"
-                            />{' '}
-                            gal · {remnant.status_label} · Disponible:{' '}
+                            {showEquivalent && (
+                                <>
+                                    ≈{' '}
+                                    <FormattedNumber
+                                        value={remnant.original_quantity}
+                                        kind="quantity"
+                                    />
+                                    {unitSuffix(unit)} ·{' '}
+                                </>
+                            )}
+                            {remnant.status_label} · Disponible:{' '}
                             <FormattedNumber
                                 value={remnant.available_quantity_kg}
                                 kind="quantity"
@@ -111,19 +123,24 @@ export function OpKeyFigures({
                         </>
                     ) : isReportedOnly ? (
                         <>
-                            ≈{' '}
-                            <FormattedNumber
-                                value={remnantQuantity}
-                                kind="quantity"
-                            />{' '}
-                            gal · El saldo se crea al aprobar
+                            {showEquivalent && (
+                                <>
+                                    ≈{' '}
+                                    <FormattedNumber
+                                        value={remnantQuantity}
+                                        kind="quantity"
+                                    />
+                                    {unitSuffix(unit)} ·{' '}
+                                </>
+                            )}
+                            El saldo se crea al aprobar
                         </>
                     ) : null
                 }
             />
             {showCost && (
                 <KeyFigure
-                    label="Costo por galón (con CIF)"
+                    label={`Costo por ${unitNoun(unit)} (con CIF)`}
                     value={
                         <FormattedNumber value={unitCostWithCif} kind="cost" />
                     }

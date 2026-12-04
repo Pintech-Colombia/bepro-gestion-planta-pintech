@@ -41,3 +41,18 @@ export function formatKgPerUnit(
 
     return symbol ? `${kilos} kg/${symbol}` : `${kilos} kg`;
 }
+
+/** « gal» para escribir después de una cantidad; vacío si el producto no tiene unidad. */
+export function unitSuffix(unit?: { symbol?: string | null } | null): string {
+    return unit?.symbol ? ` ${unit.symbol}` : '';
+}
+
+/**
+ * Si la unidad del producto es el kilo (1 kg por unidad): sus cantidades ya están en kilos, así que una equivalencia
+ * «≈ 5 kg» al lado de «5 kg» sobra. Un gramo no cuenta: 5000 g no son 5 kg escritos igual.
+ */
+export function isKilogramUnit(
+    unit?: { kg_per_unit?: string | null } | null,
+): boolean {
+    return unit?.kg_per_unit != null && Number(unit.kg_per_unit) === 1;
+}

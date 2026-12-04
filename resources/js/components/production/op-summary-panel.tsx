@@ -21,6 +21,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { formErrorMessages } from '@/lib/form-errors';
 import { formatPercent } from '@/lib/formatters';
+import { isKilogramUnit, unitNoun, unitSuffix } from '@/lib/product-unit';
 import type {
     FormNumberValue,
     ProductionOrder,
@@ -36,7 +37,7 @@ type OpSummaryPanelProps = {
     data: ProductionOrderFormData;
     setData: ProductionOrderSetData;
     errors: ProductionOrderErrors;
-    /** Lo envasado, en galones equivalentes; null mientras la orden está pendiente. */
+    /** Lo envasado, en la unidad del producto; null mientras la orden está pendiente. */
     packagedEquivalent: number | null;
     /** Kilos pesados del sobrante; vacío si no hubo. */
     remnantKg?: FormNumberValue | null;
@@ -104,6 +105,7 @@ export function OpSummaryPanel({
     // stock de un ajuste, una fila, o que la orden cambió mientras estaba abierta.
     const serverErrors = formErrorMessages(errors);
     const hasRemnant = remnantQuantity > 0;
+    const unit = order.product?.unit ?? null;
     // En la ficha de lectura la firma va en el Cierre, con quién envió y quién aprobó.
     const showSignerPicker = showQualitySigner && !isReadOnly;
 
@@ -142,22 +144,24 @@ export function OpSummaryPanel({
                         <FormattedNumber
                             value={order.quantity}
                             kind="quantity"
-                        />{' '}
-                        gal
+                        />
+                        {unitSuffix(unit)}
                     </InfoRow>
                     <InfoRow label="Envasado">
                         <FormattedNumber
                             value={packagedEquivalent}
                             kind="quantity"
                         />
-                        {packagedEquivalent !== null && ' gal'}
+                        {packagedEquivalent !== null && unitSuffix(unit)}
                     </InfoRow>
                     {hasRemnant && (
                         <InfoRow
                             label={
                                 <>
                                     Sobrante
-                                    {remnantKg !== null &&
+                                    {/* En kilos, «(5 kg)» repetiría el valor de al lado. */}
+                                    {!isKilogramUnit(unit) &&
+                                        remnantKg !== null &&
                                         remnantKg !== undefined &&
                                         remnantKg !== '' && (
                                             <>
@@ -175,13 +179,13 @@ export function OpSummaryPanel({
                             <FormattedNumber
                                 value={remnantQuantity}
                                 kind="quantity"
-                            />{' '}
-                            gal
+                            />
+                            {unitSuffix(unit)}
                         </InfoRow>
                     )}
                     <InfoRow label="Rendimiento real" strong>
                         <FormattedNumber value={realYield} kind="quantity" />
-                        {realYield !== null && ' gal'}
+                        {realYield !== null && unitSuffix(unit)}
                         {yieldPercentage !== null && (
                             <span className="font-normal text-muted-foreground">
                                 {' ('}
@@ -196,13 +200,21 @@ export function OpSummaryPanel({
                             <InfoRow label="Costo granel">
                                 <Money value={costSummary.bulk.total} />
                             </InfoRow>
-                            <InfoRow label="Costo por galón (sin CIF)">
+                            <InfoRow
+                                label={`Costo por ${unitNoun(unit)} (sin CIF)`}
+                            >
                                 <Money value={costSummary.unit_cost} />
                             </InfoRow>
-                            <InfoRow label="Costo por galón (con CIF)" strong>
+                            <InfoRow
+                                label={`Costo por ${unitNoun(unit)} (con CIF)`}
+                                strong
+                            >
                                 <Money value={costSummary.unit_cost_with_cif} />
                             </InfoRow>
-                            <OpCostBreakdownSheet summary={costSummary} />
+                            <OpCostBreakdownSheet
+                                summary={costSummary}
+                                unit={unit}
+                            />
                         </>
                     )}
                 </CardContent>

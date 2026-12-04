@@ -16,6 +16,7 @@ import {
 import type { RemnantPlannedOrder } from '@/components/production/remnant-adjust-dialogs';
 import { StatusBadge } from '@/components/status-badge';
 import { useFilters } from '@/hooks/use-filters';
+import { unitNoun, unitSuffix } from '@/lib/product-unit';
 import {
     index as remnantsIndex,
     show as remnantShow,
@@ -28,6 +29,8 @@ type RemnantItem = {
     source_order_number: string;
     product_id: number;
     product_name: string;
+    /** Lo disponible, el peso y el costo por unidad van en la unidad del producto. */
+    unit?: { name: string; symbol: string } | null;
     warehouse_id: number;
     warehouse_name: string;
     available_quantity: number;
@@ -136,7 +139,7 @@ export default function RemnantsIndex({
         },
         {
             key: 'density',
-            header: 'Peso por galón',
+            header: 'Peso por unidad',
             cell: (remnant) => (
                 <>
                     <FormattedNumber
@@ -144,7 +147,7 @@ export default function RemnantsIndex({
                         maxDecimals={4}
                     />{' '}
                     <span className="text-xs text-muted-foreground">
-                        kg/gal
+                        kg por {unitNoun(remnant.unit)}
                     </span>
                 </>
             ),
@@ -156,14 +159,21 @@ export default function RemnantsIndex({
             ? [
                   {
                       key: 'cost',
-                      header: 'Costo/gal',
+                      header: 'Costo por unidad',
                       // Sin costo es un dato que falta, no un vacío: se dice (como «Sin precio» en Lista de precios).
                       cell: (remnant: RemnantItem) => (
-                          <FormattedNumber
-                              value={remnant.unit_cost}
-                              kind="cost"
-                              emptyValue="Sin costo"
-                          />
+                          <>
+                              <FormattedNumber
+                                  value={remnant.unit_cost}
+                                  kind="cost"
+                                  emptyValue="Sin costo"
+                              />
+                              {remnant.unit_cost !== null && remnant.unit && (
+                                  <span className="text-xs text-muted-foreground">
+                                      {` /${remnant.unit.symbol}`}
+                                  </span>
+                              )}
+                          </>
                       ),
                       mobile: 'meta' as const,
                       align: 'right' as const,
@@ -212,13 +222,16 @@ export default function RemnantsIndex({
         },
         {
             key: 'available_quantity',
-            header: 'Disponible (gal)',
+            header: 'Disponible',
             cell: (remnant) => (
-                <FormattedNumber
-                    value={remnant.available_quantity}
-                    maxDecimals={2}
-                    trimTrailingZeros
-                />
+                <>
+                    <FormattedNumber
+                        value={remnant.available_quantity}
+                        maxDecimals={2}
+                        trimTrailingZeros
+                    />
+                    {unitSuffix(remnant.unit)}
+                </>
             ),
             mobile: 'meta',
             align: 'right',
