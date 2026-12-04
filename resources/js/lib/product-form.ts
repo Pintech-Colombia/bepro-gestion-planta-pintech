@@ -25,3 +25,22 @@ export const PRODUCT_DECIMAL_LIMITS = {
 export const PRODUCT_DECIMAL_FIELDS = Object.keys(
     PRODUCT_DECIMAL_LIMITS,
 ) as (keyof typeof PRODUCT_DECIMAL_LIMITS)[];
+
+/**
+ * Con una unidad de peso el producto no lleva peso de referencia (sus kilos por unidad son los de la unidad): lo que se
+ * escribió antes de cambiar de unidad se conserva en pantalla, por si se vuelve a la anterior, pero no se envía.
+ */
+export function withoutFixedUnitReference<
+    T extends {
+        unit_of_measure_id: string;
+        reference_kg_per_product_unit: string;
+    },
+>(form: T, units: { id: number; kg_per_unit: string | null }[]): T {
+    const unit = units.find(
+        (option) => String(option.id) === form.unit_of_measure_id,
+    );
+
+    return unit?.kg_per_unit != null
+        ? { ...form, reference_kg_per_product_unit: '' }
+        : form;
+}

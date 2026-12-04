@@ -25,6 +25,8 @@ import {
 } from '@/components/ui/select';
 import { PRESENTATION_VALUE_LIMITS } from '@/lib/number-types';
 import { toDecimalPayload } from '@/lib/numeric-input';
+import type { ProductUnit } from '@/lib/product-unit';
+import { unitNoun } from '@/lib/product-unit';
 
 /** Presentación (variante) de un producto, tal como la envía la ficha. */
 export type ProductVariantItem = {
@@ -43,13 +45,6 @@ export type ProductVariantItem = {
     /** Con historial, el contenido no cambia: el servidor lo niega. */
     content_locked: boolean;
     unit_of_measure?: { name: string; symbol: string } | null;
-};
-
-export type VariantUnitOption = {
-    id: number;
-    name: string;
-    symbol: string;
-    is_active: boolean;
 };
 
 export type VariantPackageOption = {
@@ -73,7 +68,8 @@ type VariantFormDialogProps = {
     onClose: () => void;
     canViewCosts: boolean;
     hasPriceReferenceFormula: boolean;
-    units: VariantUnitOption[];
+    /** La unidad del producto: el contenido va en ella (la presentación no tiene unidad propia). */
+    unit: Pick<ProductUnit, 'name' | 'symbol'> | null;
     rawMaterials?: VariantPackageOption[];
     labelMaterials?: VariantLabelOption[];
 };
@@ -83,7 +79,6 @@ const NO_LABEL = 'none';
 
 const EMPTY_VARIANT_FORM = {
     code: '',
-    unit_of_measure_id: '',
     presentation_value: '',
     presentation_label: '',
     package_raw_material_id: '',
@@ -94,7 +89,6 @@ const EMPTY_VARIANT_FORM = {
 function variantFormData(variant: ProductVariantItem) {
     return {
         code: variant.code,
-        unit_of_measure_id: String(variant.unit_of_measure_id),
         presentation_value: String(variant.presentation_value),
         presentation_label: variant.presentation_label,
         package_raw_material_id:
@@ -120,7 +114,7 @@ export function VariantFormDialog({
     onClose,
     canViewCosts,
     hasPriceReferenceFormula,
-    units,
+    unit,
     rawMaterials,
     labelMaterials,
 }: VariantFormDialogProps) {
@@ -140,10 +134,6 @@ export function VariantFormDialog({
     const labelOptions = (labelMaterials ?? []).filter(
         (rm) => rm.is_active || rm.id === keptLabelId,
     );
-
-    // Igual con la unidad: una inactiva solo se ofrece a la presentación que ya la usa.
-    const keptUnitId = variant?.unit_of_measure_id;
-    const unitOptions = units.filter((u) => u.is_active || u.id === keptUnitId);
 
     const close = () => {
         onClose();
@@ -251,8 +241,8 @@ export function VariantFormDialog({
                             )}
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="unit_of_measure_id">
-                                Unidad de Medida
+                            <Label htmlFor="presentation_value">
+                                Contenido{unit ? ` (${unit.symbol})` : ''}
                                 <span
                                     className="ml-0.5 text-destructive"
                                     aria-hidden="true"
@@ -260,64 +250,34 @@ export function VariantFormDialog({
                                     *
                                 </span>
                             </Label>
-                            <Select
-                                value={form.data.unit_of_measure_id}
-                                onValueChange={(v) =>
-                                    form.setData('unit_of_measure_id', v)
-                                }
-                            >
-                                <SelectTrigger
-                                    id="unit_of_measure_id"
+                            <div className="flex items-center gap-2">
+                                <DecimalInput
+                                    id="presentation_value"
+                                    {...PRESENTATION_VALUE_LIMITS}
+                                    value={form.data.presentation_value}
+                                    onValueChange={(value) =>
+                                        form.setData(
+                                            'presentation_value',
+                                            value,
+                                        )
+                                    }
+                                    placeholder="Ej: 1, 5 o 0,25"
                                     aria-required
                                     aria-invalid={
-                                        !!form.errors.unit_of_measure_id
+                                        !!form.errors.presentation_value
                                     }
-                                >
-                                    <SelectValue placeholder="Selecciona..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {unitOptions.map((u) => (
-                                        <SelectItem
-                                            key={u.id}
-                                            value={String(u.id)}
-                                        >
-                                            {u.name} ({u.symbol})
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {form.errors.unit_of_measure_id && (
-                                <p className="text-xs text-destructive">
-                                    {form.errors.unit_of_measure_id}
-                                </p>
-                            )}
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="presentation_value">
-                                Valor Presentación (en galones)
-                                <span
-                                    className="ml-0.5 text-destructive"
-                                    aria-hidden="true"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <DecimalInput
-                                id="presentation_value"
-                                {...PRESENTATION_VALUE_LIMITS}
-                                value={form.data.presentation_value}
-                                onValueChange={(value) =>
-                                    form.setData('presentation_value', value)
-                                }
-                                placeholder="Ej: 1, 3, 5 o 0,25"
-                                aria-required
-                                aria-invalid={!!form.errors.presentation_value}
-                                disabled={variant?.content_locked}
-                            />
+                                    disabled={variant?.content_locked}
+                                />
+                                {unit && (
+                                    <span className="shrink-0 text-sm text-muted-foreground">
+                                        {unit.symbol}
+                                    </span>
+                                )}
+                            </div>
                             <p className="text-xs text-muted-foreground">
                                 {variant?.content_locked
                                     ? 'No se puede cambiar: la presentación ya tiene historial.'
-                                    : 'Ejemplos: 1 = Galón, 3 = Bidón 3gal, 5 = Cuñete 5gal, 0,25 = 1/4 galón'}
+                                    : `Lo que trae una unidad de esta presentación, en la unidad del producto (${unitNoun(unit)}).`}
                             </p>
                             <InputError
                                 message={form.errors.presentation_value}

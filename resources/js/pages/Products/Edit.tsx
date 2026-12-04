@@ -6,7 +6,11 @@ import { PageHeader } from '@/components/page-header';
 import { ProductForm } from '@/components/products/product-form';
 import type { ProductFormData } from '@/components/products/product-form';
 import { withDecimalPayloads } from '@/lib/numeric-input';
-import { PRODUCT_DECIMAL_FIELDS } from '@/lib/product-form';
+import {
+    PRODUCT_DECIMAL_FIELDS,
+    withoutFixedUnitReference,
+} from '@/lib/product-form';
+import type { ProductUnit } from '@/lib/product-unit';
 import {
     edit as productsEdit,
     index as productsIndex,
@@ -36,7 +40,8 @@ type Props = {
         is_active: boolean;
     };
     categories: Option[];
-    units: Option[];
+    units: (ProductUnit & { id: number })[];
+    unitLocked: boolean;
     can: { managePrices: boolean; viewCosts: boolean; deactivate: boolean };
     hasPriceReferenceFormula?: boolean;
 };
@@ -45,6 +50,7 @@ export default function ProductsEdit({
     product,
     categories,
     units,
+    unitLocked,
     can,
     hasPriceReferenceFormula,
 }: Props) {
@@ -79,7 +85,10 @@ export default function ProductsEdit({
         e.preventDefault();
         // Sin costs.view no llegan CIF ni umbral: no se envían y el servidor conserva los guardados.
         transform((rawForm) => {
-            const form = withDecimalPayloads(rawForm, PRODUCT_DECIMAL_FIELDS);
+            const form = withDecimalPayloads(
+                withoutFixedUnitReference(rawForm, units),
+                PRODUCT_DECIMAL_FIELDS,
+            );
 
             if (can.viewCosts) {
                 return form;
@@ -106,6 +115,7 @@ export default function ProductsEdit({
                     processing={processing}
                     categories={categories}
                     units={units}
+                    unitLocked={unitLocked}
                     onSubmit={handleSubmit}
                     submitLabel="Guardar cambios"
                     cancelHref={productsShow({ product: product.id }).url}

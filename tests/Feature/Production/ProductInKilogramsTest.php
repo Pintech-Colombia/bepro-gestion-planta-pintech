@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
 
@@ -214,4 +215,12 @@ it('sin historial cambia la unidad y sus presentaciones la siguen', function () 
 
     expect($fresh->fresh()->unit_of_measure_id)->toBe($this->kg->id)
         ->and($variant->fresh()->unit_of_measure_id)->toBe($this->kg->id);
+});
+
+it('la edición del producto avisa que la unidad está bloqueada y trae los kilos fijos de cada unidad', function () {
+    $this->get(route('products.edit', $this->paste))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('unitLocked', true)
+            ->where('units', fn ($units) => collect($units)->firstWhere('id', $this->kg->id)['kg_per_unit'] === '1.0000'
+                && collect($units)->firstWhere('id', $this->gallon->id)['kg_per_unit'] === null));
 });

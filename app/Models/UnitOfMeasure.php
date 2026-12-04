@@ -113,6 +113,22 @@ class UnitOfMeasure extends Model
     }
 
     /**
+     * La unidad como la ve la pantalla de un producto en ella: su nombre y símbolo para los textos («peso por galón
+     * (kg/gal)») y sus kilos por unidad fijos si es de peso (`kgPerUnit`; nulo si el peso por unidad se digita).
+     *
+     * @return array{id: int, name: string, symbol: string, kg_per_unit: string|null}
+     */
+    public function asProductUnit(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'symbol' => $this->symbol,
+            'kg_per_unit' => $this->kgPerUnit(),
+        ];
+    }
+
+    /**
      * Los kilos de una unidad, con la escala del peso por unidad de la OP y del saldo (`NumberType::Density`): es el peso
      * por unidad fijo de un producto en esta unidad. `null` si no es de peso o si su equivalencia no cabe en esa escala
      * (un miligramo daría 0): esa unidad no sirve para un producto.

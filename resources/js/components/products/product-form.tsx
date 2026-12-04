@@ -20,6 +20,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { PRODUCT_DECIMAL_LIMITS } from '@/lib/product-form';
+import type { ProductUnit } from '@/lib/product-unit';
+import { formatKgPerUnit, kgPerUnitLabel, unitNoun } from '@/lib/product-unit';
 import { QUOTATION_ITEM_DESCRIPTION_MAX_LENGTH } from '@/lib/quotation-item';
 
 type Option = { id: number; name: string; symbol?: string };
@@ -52,7 +54,9 @@ type Props = {
     errors: Partial<Record<keyof ProductFormData, string>>;
     processing: boolean;
     categories: Option[];
-    units: Option[];
+    units: (ProductUnit & { id: number })[];
+    /** Con fórmulas, OP o presentaciones con historial: la unidad ya no cambia. */
+    unitLocked?: boolean;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
     submitLabel: string;
     cancelHref: string;
@@ -75,6 +79,7 @@ export function ProductForm({
     processing,
     categories,
     units,
+    unitLocked = false,
     onSubmit,
     submitLabel,
     cancelHref,
@@ -84,6 +89,12 @@ export function ProductForm({
     costHelp,
     showActive = false,
 }: Props) {
+    const selectedUnit = units.find(
+        (unit) => String(unit.id) === data.unit_of_measure_id,
+    );
+    // En una unidad de peso los kilos por unidad salen de la unidad (1 en kg): no hay peso de referencia que digitar.
+    const fixedKgPerUnit = selectedUnit?.kg_per_unit ?? null;
+
     /** Un rango de calidad: mínimo y máximo, agrupados bajo su medida. */
     const qualityRange = (
         legend: string,
@@ -178,11 +189,17 @@ export function ProductForm({
                             id="unit_of_measure_id"
                             label="Unidad de medida"
                             required
+                            help={
+                                unitLocked
+                                    ? 'No se puede cambiar: el producto ya tiene fórmulas, órdenes de producción o presentaciones con historial, y todo eso está en esta unidad.'
+                                    : 'La fórmula, la OP, el contenido de las presentaciones y los saldos van en esta unidad.'
+                            }
                             error={errors.unit_of_measure_id}
                         >
                             {(control) => (
                                 <Select
                                     value={data.unit_of_measure_id}
+                                    disabled={unitLocked}
                                     onValueChange={(v) =>
                                         setData('unit_of_measure_id', v)
                                     }
@@ -225,24 +242,46 @@ export function ProductForm({
                             />
                         </FormField>
 
-                        <FormField
-                            id="reference_kg_per_product_unit"
-                            label="Peso por galón de referencia (kg/gal)"
-                            help="Para la lista de precios cuando este producto va dentro de la fórmula de otro. Si está vacío, se usa el peso del último lote. La OP siempre pide el peso real."
-                            error={errors.reference_kg_per_product_unit}
-                            className="md:col-span-2"
-                        >
-                            <DecimalInput
-                                {...PRODUCT_DECIMAL_LIMITS.reference_kg_per_product_unit}
-                                value={data.reference_kg_per_product_unit}
-                                onValueChange={(value) =>
-                                    setData(
-                                        'reference_kg_per_product_unit',
-                                        value,
-                                    )
-                                }
-                            />
-                        </FormField>
+                        {fixedKgPerUnit !== null && selectedUnit ? (
+                            // Un dato, no un campo: en una unidad de peso no hay nada que digitar.
+                            <div className="space-y-1 md:col-span-2">
+                                <p className="text-sm font-medium">
+                                    Peso por unidad
+                                </p>
+                                <p className="text-sm">
+                                    {`${formatKgPerUnit(fixedKgPerUnit)} por ${unitNoun(selectedUnit)}`}{' '}
+                                    <span className="text-muted-foreground">
+                                        · fijo por la unidad
+                                    </span>
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    No se digita: la OP y la lista de precios lo
+                                    toman de la unidad.
+                                </p>
+                            </div>
+                        ) : (
+                            <FormField
+                                id="reference_kg_per_product_unit"
+                                label={kgPerUnitLabel(
+                                    selectedUnit,
+                                    'de referencia',
+                                )}
+                                help="Para la lista de precios cuando este producto va dentro de la fórmula de otro. Si está vacío, se usa el peso del último lote. La OP siempre pide el peso real."
+                                error={errors.reference_kg_per_product_unit}
+                                className="md:col-span-2"
+                            >
+                                <DecimalInput
+                                    {...PRODUCT_DECIMAL_LIMITS.reference_kg_per_product_unit}
+                                    value={data.reference_kg_per_product_unit}
+                                    onValueChange={(value) =>
+                                        setData(
+                                            'reference_kg_per_product_unit',
+                                            value,
+                                        )
+                                    }
+                                />
+                            </FormField>
+                        )}
                     </div>
 
                     {showActive && (

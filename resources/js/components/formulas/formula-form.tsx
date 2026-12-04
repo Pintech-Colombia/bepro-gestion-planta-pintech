@@ -26,9 +26,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { clearListErrors } from '@/lib/form-errors';
 import { withDecimalPayloads } from '@/lib/numeric-input';
+import { unitNoun } from '@/lib/product-unit';
 
 type RawMaterial = { id: number; code: string };
-type ProductOption = { id: number; name: string };
+/** `unit_name`: la fórmula es por 1 unidad de este producto («Cantidad (por galón)»). */
+type ProductOption = { id: number; name: string; unit_name?: string | null };
 /** `is_mass`: unidad de peso (kg, g); un producto como ingrediente solo va en una de estas. */
 export type UnitOption = {
     id: number;
@@ -163,6 +165,11 @@ export function FormulaForm({
     clearErrors,
     lockProduct = false,
 }: FormulaFormProps) {
+    // La fórmula es por 1 unidad del producto elegido: «por galón», «por kilogramo».
+    const perUnit = `por ${unitNoun({
+        name: products.find((product) => String(product.id) === data.product_id)
+            ?.unit_name,
+    })}`;
     const productOptions = products.map((product) => ({
         id: String(product.id),
         label: product.name,
@@ -298,7 +305,7 @@ export function FormulaForm({
             <Card>
                 <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1.5">
-                        <CardTitle>Ingredientes por Galón</CardTitle>
+                        <CardTitle>Ingredientes {perUnit}</CardTitle>
                         <CardDescription>{description}</CardDescription>
                     </div>
                     <Button
@@ -420,7 +427,7 @@ export function FormulaForm({
 
                                 <FormField
                                     id={`details.${index}.quantity`}
-                                    label="Cantidad (por galón)"
+                                    label={`Cantidad (${perUnit})`}
                                     required
                                     error={errors[`details.${index}.quantity`]}
                                     className="md:col-span-2"

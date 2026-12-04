@@ -88,7 +88,7 @@ class ProductController extends Controller
 
         return Inertia::render('Products/Create', [
             'categories' => ProductCategory::query()->selectable()->select('id', 'name')->orderBy('name')->get(),
-            'units' => UnitOfMeasure::query()->selectable()->select('id', 'name', 'symbol')->orderBy('name')->get(),
+            'units' => $this->productUnits(),
             'can' => [
                 'managePrices' => Gate::allows(Permission::CostsUpdate->value),
             ],
@@ -147,14 +147,6 @@ class ProductController extends Controller
                     'label' => QrDocumentType::SafetyDataSheet->label(),
                 ],
             ],
-            // Unidades activas, más las inactivas que ya usa alguna presentación: al editarla se muestra la que tiene.
-            'units' => fn () => $canManageVariants
-                ? UnitOfMeasure::query()
-                    ->selectable($product->variants()->pluck('unit_of_measure_id')->all())
-                    ->select('id', 'name', 'symbol', 'is_active')
-                    ->orderBy('name')
-                    ->get()
-                : [],
             // Envases activos, más los inactivos que ya usa alguna presentación: al editarla se muestra el que tiene.
             'rawMaterials' => fn () => $canManageVariants
                 ? RawMaterial::query()
@@ -215,7 +207,9 @@ class ProductController extends Controller
             ],
             'hasPriceReferenceFormula' => $product->priceReferenceFormula()->exists(),
             'categories' => ProductCategory::query()->selectable([$product->category_id])->select('id', 'name')->orderBy('name')->get(),
-            'units' => UnitOfMeasure::query()->selectable([$product->unit_of_measure_id])->select('id', 'name', 'symbol')->orderBy('name')->get(),
+            'units' => $this->productUnits([$product->unit_of_measure_id]),
+            // Con fórmulas, OP o presentaciones con historial la unidad no cambia (el servidor lo rechaza igual).
+            'unitLocked' => $product->unitLocked(),
             'can' => [
                 'managePrices' => Gate::allows(Permission::CostsUpdate->value),
                 'viewCosts' => $canViewCosts,
@@ -308,6 +302,24 @@ class ProductController extends Controller
     }
 
     /**
+     * Las unidades que puede tener un producto, con sus kilos por unidad fijos si son de peso: el formulario no pide el
+     * peso de referencia en una de ellas.
+     *
+     * @param  list<int|null>  $keepIds  las inactivas que ya usa el producto
+     * @return list<array{id: int, name: string, symbol: string, kg_per_unit: string|null}>
+     */
+    private function productUnits(array $keepIds = []): array
+    {
+        return UnitOfMeasure::query()
+            ->selectable($keepIds)
+            ->select('id', 'name', 'symbol', 'to_kg_conversion')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (UnitOfMeasure $unit): array => $unit->asProductUnit())
+            ->all();
+    }
+
+    /**
      * Ficha del producto con arrays explícitos (B22): solo viajan los campos que la pantalla usa, y los de costo solo con
      * `costs.view`. Una columna de costo nueva en el modelo no se envía al navegador por accidente.
      *
@@ -317,7 +329,7 @@ class ProductController extends Controller
     {
         $product->load([
             'category:id,name',
-            'unitOfMeasure:id,name,symbol',
+            'unitOfMeasure:id,name,symbol,to_kg_conversion',
             'variants' => fn ($query) => $query->with(['unitOfMeasure:id,name,symbol', 'packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->withExists(ProductVariant::HISTORY_RELATIONS)->orderBy('code'),
             'productDocuments' => fn ($query) => $query->current()->latest('id'),
         ]);
@@ -332,9 +344,7 @@ class ProductController extends Controller
             'description' => $product->description,
             'is_active' => $product->is_active,
             'category' => $product->category ? ['name' => $product->category->name] : null,
-            'unit_of_measure' => $product->unitOfMeasure
-                ? ['name' => $product->unitOfMeasure->name, 'symbol' => $product->unitOfMeasure->symbol]
-                : null,
+            'unit_of_measure' => $product->unitOfMeasure?->asProductUnit(),
             'quality_viscosity_lower' => $product->quality_viscosity_lower,
             'quality_viscosity_upper' => $product->quality_viscosity_upper,
             'quality_fineness_lower' => $product->quality_fineness_lower,

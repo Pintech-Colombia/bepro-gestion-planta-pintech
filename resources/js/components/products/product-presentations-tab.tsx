@@ -12,7 +12,6 @@ import type {
     ProductVariantItem,
     VariantLabelOption,
     VariantPackageOption,
-    VariantUnitOption,
 } from '@/components/products/variant-form-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -22,6 +21,8 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useConfirm } from '@/hooks/use-confirm';
+import type { ProductUnit } from '@/lib/product-unit';
+import { unitNoun } from '@/lib/product-unit';
 
 type ProductPresentationsTabProps = {
     productId: number;
@@ -29,7 +30,8 @@ type ProductPresentationsTabProps = {
     canManageVariants: boolean;
     canViewCosts: boolean;
     hasPriceReferenceFormula: boolean;
-    units: VariantUnitOption[];
+    /** La unidad del producto: el contenido de cada presentación va en ella. */
+    unit: Pick<ProductUnit, 'name' | 'symbol'> | null;
     rawMaterials?: VariantPackageOption[];
     labelMaterials?: VariantLabelOption[];
 };
@@ -48,7 +50,7 @@ export function ProductPresentationsTab({
     canManageVariants,
     canViewCosts,
     hasPriceReferenceFormula,
-    units,
+    unit,
     rawMaterials,
     labelMaterials,
 }: ProductPresentationsTabProps) {
@@ -108,7 +110,7 @@ export function ProductPresentationsTab({
             <div className="flex items-start justify-between gap-4">
                 <Heading
                     title="Presentaciones"
-                    description="Presentaciones de venta: galón, bidón, cuñete, etc. El valor se define en galones."
+                    description={`Presentaciones de venta: galón, bidón, cuñete, etc. El contenido va en la unidad del producto (${unitNoun(unit)}).`}
                 />
                 {canManageVariants && (
                     <Button size="sm" onClick={openCreate}>
@@ -142,7 +144,7 @@ export function ProductPresentationsTab({
                     onClose={closeDialog}
                     canViewCosts={canViewCosts}
                     hasPriceReferenceFormula={hasPriceReferenceFormula}
-                    units={units}
+                    unit={unit}
                     rawMaterials={rawMaterials}
                     labelMaterials={labelMaterials}
                 />
