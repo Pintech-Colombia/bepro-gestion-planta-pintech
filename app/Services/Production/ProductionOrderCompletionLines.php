@@ -74,9 +74,9 @@ class ProductionOrderCompletionLines
      *
      * @param  list<array<string, mixed>>  $packaging
      */
-    public function packedSomething(array $packaging, mixed $remnantGallons): bool
+    public function packedSomething(array $packaging, mixed $remnantQuantity): bool
     {
-        return $this->hasRemnant($remnantGallons)
+        return $this->hasRemnant($remnantQuantity)
             || collect($packaging)->contains(fn (array $row) => $this->calculator->isPositive((string) ($row['actual_units'] ?? '0')));
     }
 
@@ -85,9 +85,9 @@ class ProductionOrderCompletionLines
      * registro del saldo y la vista previa de costos. `ProductionCostCalculatorService` repite la comparación como defensa: no sabe quién lo
      * llama.
      */
-    public function hasRemnant(mixed $remnantGallons): bool
+    public function hasRemnant(mixed $remnantQuantity): bool
     {
-        return $this->isPositiveAmount($remnantGallons);
+        return $this->isPositiveAmount($remnantQuantity);
     }
 
     /**
@@ -97,12 +97,12 @@ class ProductionOrderCompletionLines
      *
      * @param  array<int|string, array<string, mixed>>  $packaging  las presentaciones con sus unidades reales
      */
-    public function realYield(ProductionOrder $order, array $packaging, ?string $remnantGallons): string
+    public function realYield(ProductionOrder $order, array $packaging, ?string $remnantQuantity): string
     {
         $packaged = $this->packagedEquivalent($order, $packaging);
 
-        return $this->hasRemnant($remnantGallons)
-            ? $this->calculator->add($packaged, (string) $remnantGallons, 4)
+        return $this->hasRemnant($remnantQuantity)
+            ? $this->calculator->add($packaged, (string) $remnantQuantity, 4)
             : $packaged;
     }
 
@@ -137,7 +137,7 @@ class ProductionOrderCompletionLines
      * Los galones de un sobrante pesado: la planta digita kilos y los galones definen el reparto de costos. Solo el
      * servidor los calcula, y solo aquí. `null` si no hay kilos mayores a 0 o no hay peso por galón.
      */
-    public function remnantGallons(mixed $kilos, mixed $density): ?string
+    public function remnantQuantity(mixed $kilos, mixed $density): ?string
     {
         if (! $this->isPositiveAmount($kilos) || ! $this->isPositiveAmount($density)) {
             return null;

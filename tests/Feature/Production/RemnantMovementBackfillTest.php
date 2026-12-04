@@ -33,7 +33,7 @@ beforeEach(function (): void {
         'product_id' => $this->sourceOrder->product_id,
         'warehouse_id' => $this->sourceOrder->warehouse_id,
         'available_quantity_kg' => '17.5',
-        'available_quantity_gallons' => '3.5',
+        'available_quantity' => '3.5',
         'status' => RemnantStatus::PartiallyConsumed,
         'created_by' => $this->admin->id,
         'created_at' => Carbon::parse('2026-10-01 14:00:00'),
@@ -52,7 +52,7 @@ function backfillLine(object $test, string $kilos, ?string $appliedAt, Productio
         'remnant_id' => $test->remnant->id,
         'target_order_id' => $order->id,
         'quantity_kg' => $kilos,
-        'quantity_gallons' => '1',
+        'quantity' => '1',
         'consumed_by' => $test->planner->id,
         'consumed_at' => now(),
         'applied_at' => $appliedAt === null ? null : Carbon::parse($appliedAt),
@@ -133,7 +133,7 @@ it('es idempotente y no toca los saldos que ya tienen historial', function () {
 });
 
 it('un saldo sin consumos queda solo con su nacimiento', function () {
-    $this->remnant->update(['available_quantity_kg' => 50, 'available_quantity_gallons' => 10, 'status' => RemnantStatus::Available]);
+    $this->remnant->update(['available_quantity_kg' => 50, 'available_quantity' => 10, 'status' => RemnantStatus::Available]);
 
     app(RemnantMovementBackfill::class)->run();
 

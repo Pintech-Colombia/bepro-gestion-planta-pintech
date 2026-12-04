@@ -154,12 +154,12 @@ function attachRemnantWithConsumption(ProductionOrder $order): void
         'source_order_id' => $order->id,
         'product_id' => $order->product_id,
         'warehouse_id' => $order->warehouse_id,
-        'original_quantity_gallons' => 10,
+        'original_quantity' => 10,
         'original_quantity_kg' => 50,
-        'available_quantity_gallons' => 8,
+        'available_quantity' => 8,
         'available_quantity_kg' => 40,
-        'density_kg_per_gallon' => 5,
-        'cost_per_gallon' => 5.5,
+        'kg_per_product_unit' => 5,
+        'unit_cost' => 5.5,
         'status' => RemnantStatus::Available,
         'created_by' => $order->created_by,
     ]);
@@ -167,7 +167,7 @@ function attachRemnantWithConsumption(ProductionOrder $order): void
     RemnantConsumption::forceCreate([
         'remnant_id' => $remnant->id,
         'target_order_id' => $order->id,
-        'quantity_gallons' => 2,
+        'quantity' => 2,
         'quantity_kg' => 10,
         'consumed_cost' => 11,
         'consumed_by' => $order->created_by,
@@ -183,10 +183,10 @@ test('roles without costs.view do not receive remnant costs or CIF in the order 
         ->get(route('production-orders.show', $this->productionOrder))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('order.remnant.available_quantity_gallons', 8)
-            ->where('order.remnant_consumptions.0.quantity_gallons', 2)
+            ->where('order.remnant.available_quantity', 8)
+            ->where('order.remnant_consumptions.0.quantity', 2)
             ->missing('order.product.cif_percentage')
-            ->missing('order.remnant.cost_per_gallon')
+            ->missing('order.remnant.unit_cost')
             ->missing('order.remnant_consumptions.0.consumed_cost'));
 })->with([SystemRole::Production, SystemRole::Operator]);
 
@@ -199,7 +199,7 @@ test('admin receives remnant costs in the order detail, and the CIF only inside 
         ->assertInertia(fn (AssertableInertia $page) => $page
             // El CIF se usa en las cuentas del resumen; no viaja como dato suelto.
             ->missing('order.product.cif_percentage')
-            ->where('order.remnant.cost_per_gallon', 5.5)
+            ->where('order.remnant.unit_cost', 5.5)
             ->where('order.remnant_consumptions.0.consumed_cost', 11));
 });
 
@@ -210,7 +210,7 @@ test('export payload without costs omits remnant costs and CIF', function () {
         ->execute($this->productionOrder);
 
     expect($payload['product'])->not->toHaveKey('cif_percentage')
-        ->and($payload['remnant'])->not->toHaveKey('cost_per_gallon')
+        ->and($payload['remnant'])->not->toHaveKey('unit_cost')
         ->and($payload['remnant_consumptions'][0])->not->toHaveKey('consumed_cost');
 });
 

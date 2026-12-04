@@ -63,7 +63,7 @@ function numericRequestFields(): array
             'packaging.*.new_containers_used' => 'production_order_packaging_plan.new_containers_used',
             'packaging.*.labels_used' => 'production_order_packaging_plan.labels_used',
             'remnant_quantity_kg' => 'production_orders.remnant_quantity_kg',
-            'density_kg_per_gallon' => 'production_orders.density_kg_per_gallon',
+            'kg_per_product_unit' => 'production_orders.kg_per_product_unit',
             'batch_consumptions.*.leftover_kg' => 'production_order_batch_consumptions.leftover_kg',
         ],
         'CompleteProductionOrderRequest|SubmitProductionOrderForReviewRequest' => [
@@ -94,7 +94,7 @@ function numericRequestFields(): array
         'StoreProductRequest|UpdateProductRequest' => [
             'cif_percentage' => 'products.cif_percentage',
             'price_threshold' => 'products.price_threshold',
-            'reference_density_kg_per_gallon' => 'products.reference_density_kg_per_gallon',
+            'reference_kg_per_product_unit' => 'products.reference_kg_per_product_unit',
             'quality_viscosity_lower' => 'products.quality_viscosity_lower',
             'quality_viscosity_upper' => 'products.quality_viscosity_upper',
             'quality_fineness_lower' => 'products.quality_fineness_lower',

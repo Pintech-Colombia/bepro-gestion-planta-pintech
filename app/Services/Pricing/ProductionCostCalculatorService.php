@@ -60,7 +60,7 @@ class ProductionCostCalculatorService
      * @param  array<int, array{id:int,actual_units:float|int}>  $packagingData
      * @return array{distributedCosts: array<int, string>, bulkCostPerUnit: string|null}
      */
-    public function calculateDistributedBulkCosts(ProductionOrder $order, array $packagingData, string|float $totalBulkCost, ?string $remnantGallons = null): array
+    public function calculateDistributedBulkCosts(ProductionOrder $order, array $packagingData, string|float $totalBulkCost, ?string $remnantQuantity = null): array
     {
         $totalBulkCostStr = (string) $totalBulkCost;
 
@@ -78,7 +78,7 @@ class ProductionCostCalculatorService
         $plans = $order->packagingPlans;
 
         // El costo se reparte entre lo que de verdad salió: la misma cuenta que el rendimiento real que se guarda.
-        $totalEquivalentYield = $this->completionLines->realYield($order, array_values($packagingDataByPlanId), $remnantGallons);
+        $totalEquivalentYield = $this->completionLines->realYield($order, array_values($packagingDataByPlanId), $remnantQuantity);
 
         if ($this->calculator->isZero($totalEquivalentYield)) {
             return ['distributedCosts' => [], 'bulkCostPerUnit' => null];

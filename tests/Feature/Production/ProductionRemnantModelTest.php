@@ -60,11 +60,11 @@ beforeEach(function () {
         'source_order_id' => $this->sourceOrder->id,
         'product_id' => $this->product->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 10,
-        'available_quantity_gallons' => 10,
+        'original_quantity' => 10,
+        'available_quantity' => 10,
         'original_quantity_kg' => 50,
         'available_quantity_kg' => 50,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
@@ -72,7 +72,7 @@ beforeEach(function () {
 
 it('can create a remnant', function () {
     expect($this->remnant->id)->toBeInt()
-        ->and((float) $this->remnant->original_quantity_gallons)->toBe(10.0);
+        ->and((float) $this->remnant->original_quantity)->toBe(10.0);
 });
 
 it('belongs to source order', function () {
@@ -126,11 +126,11 @@ it('scope available returns only remnants with stock', function () {
         'source_order_id' => $order2->id,
         'product_id' => $this->product->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 5,
-        'available_quantity_gallons' => 5,
+        'original_quantity' => 5,
+        'available_quantity' => 5,
         'original_quantity_kg' => 25,
         'available_quantity_kg' => 25,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'status' => RemnantStatus::PartiallyConsumed,
         'created_by' => $this->user->id,
     ]);
@@ -150,11 +150,11 @@ it('scope available returns only remnants with stock', function () {
         'source_order_id' => $order3->id,
         'product_id' => $this->product->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 3,
-        'available_quantity_gallons' => 0,
+        'original_quantity' => 3,
+        'available_quantity' => 0,
         'original_quantity_kg' => 15,
         'available_quantity_kg' => 0,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'status' => RemnantStatus::Consumed,
         'created_by' => $this->user->id,
     ]);
@@ -183,22 +183,22 @@ it('decimal fields are cast correctly', function () {
         'source_order_id' => $decimalOrder->id,
         'product_id' => $this->product->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 15.5,
-        'available_quantity_gallons' => 10.25,
+        'original_quantity' => 15.5,
+        'available_quantity' => 10.25,
         'original_quantity_kg' => 77.5,
         'available_quantity_kg' => 51.25,
-        'density_kg_per_gallon' => 5.0,
+        'kg_per_product_unit' => 5.0,
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
 
     $fresh = $remnant->fresh();
 
-    expect((float) $fresh->original_quantity_gallons)->toBe(15.5)
-        ->and((float) $fresh->available_quantity_gallons)->toBe(10.25)
+    expect((float) $fresh->original_quantity)->toBe(15.5)
+        ->and((float) $fresh->available_quantity)->toBe(10.25)
         ->and((float) $fresh->original_quantity_kg)->toBe(77.5)
         ->and((float) $fresh->available_quantity_kg)->toBe(51.25)
-        ->and((float) $fresh->density_kg_per_gallon)->toBe(5.0);
+        ->and((float) $fresh->kg_per_product_unit)->toBe(5.0);
 });
 
 it('factory creates a remnant with default values', function () {

@@ -11,7 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { formatQuantity } from '@/lib/formatters';
 import { parseDecimal } from '@/lib/numeric-input';
-import { remnantGallonsForDisplay } from '@/lib/remnant-quantity';
+import { remnantQuantityForDisplay } from '@/lib/remnant-quantity';
 import type {
     LabelMaterialOption,
     ProductionOrderErrors,
@@ -55,13 +55,13 @@ export function OpPackagingSection({
     canPrintLabels,
 }: OpPackagingSectionProps) {
     const remnantKilos = parseDecimal(data.remnant_quantity_kg);
-    const remnantGallons = remnantGallonsForDisplay(
+    const remnantQuantity = remnantQuantityForDisplay(
         data.remnant_quantity_kg,
-        data.density_kg_per_gallon,
+        data.kg_per_product_unit,
     );
     const remnantHelp =
-        remnantGallons !== null
-            ? `≈ ${formatQuantity(remnantGallons, { maxDecimals: 2, trimTrailingZeros: true })} gal`
+        remnantQuantity !== null
+            ? `≈ ${formatQuantity(remnantQuantity, { maxDecimals: 2, trimTrailingZeros: true })} gal`
             : remnantKilos !== null && remnantKilos > 0
               ? 'Digita el peso por galón para ver los galones.'
               : 'Producto sin envasar, pesado sin el envase.';
@@ -107,17 +107,17 @@ export function OpPackagingSection({
                         />
                     </FormField>
                     <FormField
-                        id="density_kg_per_gallon"
+                        id="kg_per_product_unit"
                         label="Peso por galón (kg/gal)"
                         help="Obligatorio al aprobar."
-                        error={errors.density_kg_per_gallon}
+                        error={errors.kg_per_product_unit}
                         required
                     >
                         <DecimalInput
                             maxIntegerDigits={6}
-                            value={data.density_kg_per_gallon}
+                            value={data.kg_per_product_unit}
                             onValueChange={(value) =>
-                                setData('density_kg_per_gallon', value)
+                                setData('kg_per_product_unit', value)
                             }
                             disabled={isReadOnly}
                         />

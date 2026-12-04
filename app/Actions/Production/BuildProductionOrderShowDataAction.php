@@ -132,10 +132,10 @@ class BuildProductionOrderShowDataAction
             'responsible_name' => $productionOrder->responsible_name,
             'spillage_quantity' => (float) $productionOrder->spillage_quantity,
             // Texto, no float: el formulario lo vuelve a enviar y un float puede perder decimales.
-            'remnant_quantity_gallons' => $productionOrder->remnant_quantity_gallons,
+            'remnant_quantity' => $productionOrder->remnant_quantity,
             'remnant_quantity_kg' => $productionOrder->remnant_quantity_kg,
             'remnant_notes' => $productionOrder->remnant_notes,
-            'density_kg_per_gallon' => $productionOrder->density_kg_per_gallon !== null ? (float) $productionOrder->density_kg_per_gallon : null,
+            'kg_per_product_unit' => $productionOrder->kg_per_product_unit !== null ? (float) $productionOrder->kg_per_product_unit : null,
             'notes' => $productionOrder->notes,
             'submitted_at' => $productionOrder->submitted_at?->toISOString(),
             'reviewed_at' => $productionOrder->reviewed_at?->toISOString(),
@@ -321,13 +321,13 @@ class BuildProductionOrderShowDataAction
             ])->values(),
             'remnant' => $productionOrder->remnant ? [
                 'id' => $productionOrder->remnant->id,
-                'original_quantity_gallons' => (float) $productionOrder->remnant->original_quantity_gallons,
-                'available_quantity_gallons' => (float) $productionOrder->remnant->available_quantity_gallons,
+                'original_quantity' => (float) $productionOrder->remnant->original_quantity,
+                'available_quantity' => (float) $productionOrder->remnant->available_quantity,
                 'original_quantity_kg' => (float) $productionOrder->remnant->original_quantity_kg,
                 'available_quantity_kg' => (float) $productionOrder->remnant->available_quantity_kg,
-                'density_kg_per_gallon' => (float) $productionOrder->remnant->density_kg_per_gallon,
+                'kg_per_product_unit' => (float) $productionOrder->remnant->kg_per_product_unit,
                 ...($includeCosts ? [
-                    'cost_per_gallon' => $productionOrder->remnant->cost_per_gallon !== null ? (float) $productionOrder->remnant->cost_per_gallon : null,
+                    'unit_cost' => $productionOrder->remnant->unit_cost !== null ? (float) $productionOrder->remnant->unit_cost : null,
                 ] : []),
                 'status' => $productionOrder->remnant->status->value,
                 'status_label' => $productionOrder->remnant->status->label(),
@@ -353,7 +353,7 @@ class BuildProductionOrderShowDataAction
                     'source_lot_number' => $consumption->remnant?->sourceOrder?->lot_number,
                     // Qué se mezcla en esta orden: el producto con el color de la orden de origen.
                     'source_product_name' => ProductionOrder::nameWithColor($consumption->remnant->product->name, $consumption->remnant->sourceOrder->color),
-                    'quantity_gallons' => (float) $consumption->quantity_gallons,
+                    'quantity' => (float) $consumption->quantity,
                     'quantity_kg' => (float) $consumption->quantity_kg,
                     ...($includeCosts ? [
                         'consumed_cost' => $cost !== null ? (float) $cost : null,

@@ -400,7 +400,7 @@ function dashboardCompletedOrder(string $number, string $date, string $gallons, 
         'planned_date' => $date,
         'completion_date' => $date,
         'yield_real_quantity' => $gallons,
-        'density_kg_per_gallon' => '4',
+        'kg_per_product_unit' => '4',
         'yield_percentage' => $yield,
         'created_by' => User::query()->firstOrFail()->id,
     ]);

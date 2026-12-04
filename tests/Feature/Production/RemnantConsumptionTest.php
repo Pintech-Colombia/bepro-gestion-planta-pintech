@@ -113,7 +113,7 @@ beforeEach(function () {
         'status' => ProductionOrderStatus::Completed->value,
         'planned_date' => now(),
         'created_by' => $this->user->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
     ]);
 
     ProductionOrderDetail::create([
@@ -129,12 +129,12 @@ beforeEach(function () {
         'source_order_id' => $this->sourceOrder->id,
         'product_id' => $this->sourceProduct->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 10,
+        'original_quantity' => 10,
         'original_quantity_kg' => 50,
-        'available_quantity_gallons' => 10,
+        'available_quantity' => 10,
         'available_quantity_kg' => 50,
-        'density_kg_per_gallon' => 5,
-        'cost_per_gallon' => 5.5,
+        'kg_per_product_unit' => 5,
+        'unit_cost' => 5.5,
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
@@ -150,19 +150,19 @@ beforeEach(function () {
         'status' => ProductionOrderStatus::Completed->value,
         'planned_date' => now(),
         'created_by' => $this->user->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
     ]);
 
     $this->remnant2 = ProductionRemnant::create([
         'source_order_id' => $this->sourceOrder2->id,
         'product_id' => $this->sourceProduct->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 5,
+        'original_quantity' => 5,
         'original_quantity_kg' => 25,
-        'available_quantity_gallons' => 5,
+        'available_quantity' => 5,
         'available_quantity_kg' => 25,
-        'density_kg_per_gallon' => 5,
-        'cost_per_gallon' => 5.5,
+        'kg_per_product_unit' => 5,
+        'unit_cost' => 5.5,
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
@@ -249,7 +249,7 @@ function completeTargetOrder(object $test): TestResponse
     ]);
 
     return $test->post(route('production-orders.complete', $test->targetOrder), [
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->user->id,
         'line_adjustment_ids' => [],
         // Los saldos que muestra la pantalla.
@@ -272,12 +272,12 @@ function completeTargetOrder(object $test): TestResponse
 function weighedRemnant(object $test, string $kilos = '1.0001', string $gallons = '0.2128', string $density = '4.7'): ProductionRemnant
 {
     $test->remnant->update([
-        'original_quantity_gallons' => $gallons,
-        'available_quantity_gallons' => $gallons,
+        'original_quantity' => $gallons,
+        'available_quantity' => $gallons,
         'original_quantity_kg' => $kilos,
         'available_quantity_kg' => $kilos,
-        'density_kg_per_gallon' => $density,
-        'cost_per_gallon' => '100',
+        'kg_per_product_unit' => $density,
+        'unit_cost' => '100',
     ]);
 
     return $test->remnant;
@@ -296,12 +296,12 @@ it('plans a remnant without touching it, with the order pending or in progress',
     $line = $this->remnant->consumptions()->firstOrFail();
 
     expect($this->remnant->available_quantity_kg)->toBe('50.0000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('10.0000')
+        ->and($this->remnant->available_quantity)->toBe('10.0000')
         ->and($this->remnant->status)->toBe(RemnantStatus::Available)
         ->and((int) $line->target_order_id)->toBe($this->targetOrder->id)
         ->and($line->quantity_kg)->toBe('20.0000')
         // Estimado: 20 kg a 5 kg/gal. El costo se calcula al completar.
-        ->and($line->quantity_gallons)->toBe('4.0000')
+        ->and($line->quantity)->toBe('4.0000')
         ->and($line->consumed_cost)->toBeNull()
         ->and($line->applied_at)->toBeNull()
         ->and((int) $line->consumed_by)->toBe($this->user->id)
@@ -321,7 +321,7 @@ it('allows planning a remnant of a different product', function () {
 
 it('validates remnant must be available or partially consumed', function () {
     $this->remnant->update([
-        'available_quantity_gallons' => 0,
+        'available_quantity' => 0,
         'available_quantity_kg' => 0,
         'status' => RemnantStatus::Consumed,
     ]);
@@ -408,16 +408,16 @@ it('ignora los galones que envíe el cliente al planear', function () {
 
     $this->post(route('production-orders.consume-remnant', $this->targetOrder), [
         'remnant_id' => $remnant->id,
-        'quantity_gallons' => '0.2',
+        'quantity' => '0.2',
     ])->assertSessionHasErrors(['quantity_kg' => 'El campo kilos a usar es obligatorio.']);
 
     $this->post(route('production-orders.consume-remnant', $this->targetOrder), [
         'remnant_id' => $remnant->id,
         'quantity_kg' => '0.5',
-        'quantity_gallons' => '0.2',
+        'quantity' => '0.2',
     ])->assertSessionHasNoErrors();
 
-    expect($remnant->consumptions()->firstOrFail()->quantity_gallons)->toBe('0.1064');
+    expect($remnant->consumptions()->firstOrFail()->quantity)->toBe('0.1064');
 });
 
 // --- Lo libre: dos órdenes no planean el mismo saldo ---
@@ -502,15 +502,15 @@ it('offers each remnant in the order detail with only the fields the picker need
         ->toHaveKey('available_quantity_kg')
         // El buscador de cada línea de «Productos a usar» solo ofrece saldos de su producto.
         ->toHaveKey('product_id')
-        ->not->toHaveKey('available_quantity_gallons')
-        ->not->toHaveKey('density_kg_per_gallon')
-        ->not->toHaveKey('cost_per_gallon')
+        ->not->toHaveKey('available_quantity')
+        ->not->toHaveKey('kg_per_product_unit')
+        ->not->toHaveKey('unit_cost')
         ->not->toHaveKey('notes');
 });
 
 it('does not offer consumed remnants in the order detail', function () {
     $this->remnant->update([
-        'available_quantity_gallons' => 0,
+        'available_quantity' => 0,
         'available_quantity_kg' => 0,
         'status' => RemnantStatus::Consumed,
     ]);
@@ -549,7 +549,7 @@ it('removes a planned line while the order is open, without touching the remnant
 it('does not remove a line that was already drawn down', function () {
     $line = RemnantConsumption::create([
         'remnant_id' => $this->remnant->id, 'target_order_id' => $this->targetOrder->id, 'quantity_kg' => '5',
-        'quantity_gallons' => '1', 'consumed_cost' => '5.5', 'consumed_by' => $this->user->id,
+        'quantity' => '1', 'consumed_cost' => '5.5', 'consumed_by' => $this->user->id,
         'consumed_at' => now(), 'applied_at' => now(),
     ]);
 
@@ -598,10 +598,10 @@ it('completing the order draws down the remnant and records the real gallons and
     $line = $this->remnant->consumptions()->firstOrFail();
 
     expect($this->remnant->available_quantity_kg)->toBe('30.0000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('6.0000')
+        ->and($this->remnant->available_quantity)->toBe('6.0000')
         ->and($this->remnant->status)->toBe(RemnantStatus::PartiallyConsumed)
         ->and($line->quantity_kg)->toBe('20.0000')
-        ->and($line->quantity_gallons)->toBe('4.0000')
+        ->and($line->quantity)->toBe('4.0000')
         // 4 gal × $5,5
         ->and($line->consumed_cost)->toBe('22.0000')
         ->and($line->applied_at)->not->toBeNull()
@@ -633,7 +633,7 @@ it('completar escribe un movimiento de consumo por línea y los kilos que quedan
 it('un saldo que no alcanza al completar no deja movimientos', function () {
     planRemnant($this, $this->targetOrder, $this->remnant, 20)->assertSessionHasNoErrors();
     // Otro camino lo dejó en 10 kg después de planear (con su propio movimiento, que aquí no interesa).
-    $this->remnant->update(['available_quantity_kg' => 10, 'available_quantity_gallons' => 2]);
+    $this->remnant->update(['available_quantity_kg' => 10, 'available_quantity' => 2]);
 
     completeTargetOrder($this)->assertSessionHasErrors(RemnantDrawdown::APPLY_ERROR_KEY);
 
@@ -648,12 +648,12 @@ it('completing with the whole remnant leaves it consumed', function () {
     $this->remnant->refresh();
 
     expect($this->remnant->available_quantity_kg)->toBe('0.0000')
-        ->and($this->remnant->available_quantity_gallons)->toBe('0.0000')
+        ->and($this->remnant->available_quantity)->toBe('0.0000')
         ->and($this->remnant->status)->toBe(RemnantStatus::Consumed);
 });
 
-it('stores null consumed_cost when remnant has no cost_per_gallon', function () {
-    $this->remnant->update(['cost_per_gallon' => null]);
+it('stores null consumed_cost when remnant has no unit_cost', function () {
+    $this->remnant->update(['unit_cost' => null]);
     planRemnant($this, $this->targetOrder, $this->remnant, 20)->assertSessionHasNoErrors();
 
     completeTargetOrder($this)->assertSessionHasNoErrors();
@@ -677,10 +677,10 @@ it('dos líneas hasta agotarlo dejan el saldo en 0 exacto y suman los galones or
     $lines = $remnant->consumptions()->orderBy('id')->get();
 
     expect($remnant->available_quantity_kg)->toBe('0.0000')
-        ->and($remnant->available_quantity_gallons)->toBe('0.0000')
+        ->and($remnant->available_quantity)->toBe('0.0000')
         ->and($remnant->status)->toBe(RemnantStatus::Consumed)
-        ->and($lines->pluck('quantity_gallons')->all())->toBe($expectedGallons)
-        ->and(bcadd($lines[0]->quantity_gallons, $lines[1]->quantity_gallons, 4))->toBe($gallons)
+        ->and($lines->pluck('quantity')->all())->toBe($expectedGallons)
+        ->and(bcadd($lines[0]->quantity, $lines[1]->quantity, 4))->toBe($gallons)
         ->and(bcadd($lines[0]->quantity_kg, $lines[1]->quantity_kg, 4))->toBe(bcadd($total, '0', 4));
 })->with([
     'un saldo de 1,0001 kg' => ['1.0001', '0.2128', '4.7', ['0.5', '0.5001'], ['0.1064', '0.1064']],
@@ -698,10 +698,10 @@ it('un resto de menos de 0,0001 gal deja el saldo consumido con todos los kilos 
     $line = $remnant->consumptions()->firstOrFail();
 
     expect($remnant->available_quantity_kg)->toBe('0.0000')
-        ->and($remnant->available_quantity_gallons)->toBe('0.0000')
+        ->and($remnant->available_quantity)->toBe('0.0000')
         ->and($remnant->status)->toBe(RemnantStatus::Consumed)
         ->and($line->quantity_kg)->toBe('2.5000')
-        ->and($line->quantity_gallons)->toBe('0.5319');
+        ->and($line->quantity)->toBe('0.5319');
 });
 
 it('un consumo parcial baja los kilos y recalcula los galones de los que quedan', function () {
@@ -714,10 +714,10 @@ it('un consumo parcial baja los kilos y recalcula los galones de los que quedan'
     $line = $remnant->consumptions()->firstOrFail();
 
     expect($remnant->available_quantity_kg)->toBe('0.5001')
-        ->and($remnant->available_quantity_gallons)->toBe('0.1064')
+        ->and($remnant->available_quantity)->toBe('0.1064')
         ->and($remnant->status)->toBe(RemnantStatus::PartiallyConsumed)
         ->and($line->quantity_kg)->toBe('0.5000')
-        ->and($line->quantity_gallons)->toBe('0.1064')
+        ->and($line->quantity)->toBe('0.1064')
         // 0,1064 gal × $100
         ->and($line->consumed_cost)->toBe('10.6400');
 });
@@ -725,7 +725,7 @@ it('un consumo parcial baja los kilos y recalcula los galones de los que quedan'
 it('does not complete the order when a planned remnant no longer has enough, and changes nothing', function () {
     planRemnant($this, $this->targetOrder, $this->remnant, 20)->assertSessionHasNoErrors();
     // Caso raro forzado: el saldo bajó por fuera de lo planeado.
-    $this->remnant->update(['available_quantity_kg' => '10', 'available_quantity_gallons' => '2', 'status' => RemnantStatus::PartiallyConsumed]);
+    $this->remnant->update(['available_quantity_kg' => '10', 'available_quantity' => '2', 'status' => RemnantStatus::PartiallyConsumed]);
 
     completeTargetOrder($this)->assertSessionHasErrors([
         'remnant_consumption_ids' => "El saldo de {$this->sourceOrder->order_number} ya no alcanza: quedan 10 kg y la orden planeó 20 kg. Quita la línea y vuelve a agregarla con lo que queda.",
@@ -743,10 +743,10 @@ it('does not complete the order when a planned remnant no longer has enough, and
 it('a line drawn down before planning existed only adds its cost when completing', function () {
     RemnantConsumption::create([
         'remnant_id' => $this->remnant->id, 'target_order_id' => $this->targetOrder->id, 'quantity_kg' => '20',
-        'quantity_gallons' => '4', 'consumed_cost' => '22', 'consumed_by' => $this->user->id,
+        'quantity' => '4', 'consumed_cost' => '22', 'consumed_by' => $this->user->id,
         'consumed_at' => now(), 'applied_at' => now(),
     ]);
-    $this->remnant->update(['available_quantity_kg' => '30', 'available_quantity_gallons' => '6', 'status' => RemnantStatus::PartiallyConsumed]);
+    $this->remnant->update(['available_quantity_kg' => '30', 'available_quantity' => '6', 'status' => RemnantStatus::PartiallyConsumed]);
 
     completeTargetOrder($this)->assertSessionHasNoErrors();
 
@@ -807,7 +807,7 @@ it('shows each line with its product, lot, state and whether it can be removed',
             ->where('order.remnant_consumptions.0.source_order_number', $this->sourceOrder->order_number)
             ->where('order.remnant_consumptions.0.source_lot_number', $this->sourceOrder->lot_number)
             ->where('order.remnant_consumptions.0.quantity_kg', 20)
-            ->where('order.remnant_consumptions.0.quantity_gallons', 4)
+            ->where('order.remnant_consumptions.0.quantity', 4)
             // Estimado: 4 gal × $5,5.
             ->where('order.remnant_consumptions.0.consumed_cost', 22)
             ->where('order.remnant_consumptions.0.state', 'planned')
@@ -857,10 +857,10 @@ it('gives no estimated cost to a planned line whose remnant was used up by anoth
     $other = otherOpenOrder($this);
     RemnantConsumption::create([
         'remnant_id' => $this->remnant->id, 'target_order_id' => $other->id, 'quantity_kg' => '50',
-        'quantity_gallons' => '10', 'consumed_cost' => '55', 'consumed_by' => $this->user->id,
+        'quantity' => '10', 'consumed_cost' => '55', 'consumed_by' => $this->user->id,
         'consumed_at' => now(), 'applied_at' => now(),
     ]);
-    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity_gallons' => 0, 'status' => RemnantStatus::Consumed]);
+    $this->remnant->update(['available_quantity_kg' => 0, 'available_quantity' => 0, 'status' => RemnantStatus::Consumed]);
 
     expect(app(RemnantDrawdown::class)->lineCost($line->fresh()))->toBeNull();
 
@@ -873,7 +873,7 @@ it('gives no estimated cost to a planned line whose remnant was used up by anoth
 
 it('gives no estimated cost to a planned line when the remnant has fewer kilos left than the line', function () {
     planRemnant($this, $this->targetOrder, $this->remnant, 20)->assertSessionHasNoErrors();
-    $this->remnant->update(['available_quantity_kg' => '10', 'available_quantity_gallons' => '2', 'status' => RemnantStatus::PartiallyConsumed]);
+    $this->remnant->update(['available_quantity_kg' => '10', 'available_quantity' => '2', 'status' => RemnantStatus::PartiallyConsumed]);
 
     expect(app(RemnantDrawdown::class)->lineCost($this->remnant->consumptions()->firstOrFail()))->toBeNull();
 });
@@ -942,7 +942,7 @@ it('the migration marks the existing rows as already applied', function () {
 
     DB::table('remnant_consumptions')->insert([
         'remnant_id' => $this->remnant->id, 'target_order_id' => $this->targetOrder->id, 'quantity_kg' => '5',
-        'quantity_gallons' => '1', 'consumed_by' => $this->user->id, 'consumed_at' => '2026-10-01 10:00:00',
+        'quantity' => '1', 'consumed_by' => $this->user->id, 'consumed_at' => '2026-10-01 10:00:00',
         'created_at' => now(), 'updated_at' => now(),
     ]);
 

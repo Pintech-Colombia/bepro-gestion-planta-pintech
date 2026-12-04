@@ -81,10 +81,10 @@ function CostBlock({ summary }: { summary: ProductionOrderCostSummary }) {
                 <Money value={summary.bulk.products_used} />
             </InfoRow>
             <InfoRow label="Costo por galón (sin CIF)">
-                <Money value={summary.cost_per_gallon} />
+                <Money value={summary.unit_cost} />
             </InfoRow>
             <InfoRow label="Costo por galón (con CIF)">
-                <Money value={summary.cost_per_gallon_with_cif} />
+                <Money value={summary.unit_cost_with_cif} />
             </InfoRow>
             <InfoRow label="Costo por kg (sin CIF)">
                 <Money
@@ -134,7 +134,7 @@ function ComparisonBlock({ summary }: { summary: ProductionOrderCostSummary }) {
             <BlockTitle>Comparación con la lista de hoy</BlockTitle>
             <InfoRow label="Teórico por galón (referencia)">
                 <Money
-                    value={comparison.reference_cost_per_gallon}
+                    value={comparison.reference_unit_cost}
                     emptyValue="Sin costo teórico"
                 />
             </InfoRow>
@@ -145,7 +145,7 @@ function ComparisonBlock({ summary }: { summary: ProductionOrderCostSummary }) {
                     />
                 </InfoRow>
             )}
-            {comparison.reference_cost_per_gallon !== null &&
+            {comparison.reference_unit_cost !== null &&
                 !comparison.uses_reference_formula && (
                     <p className="text-muted-foreground">
                         La orden usó otra fórmula que la de referencia de hoy.

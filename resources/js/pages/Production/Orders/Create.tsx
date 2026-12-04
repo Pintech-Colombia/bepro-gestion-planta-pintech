@@ -182,7 +182,7 @@ export default function ProductionOrdersCreate({
     const plannedQuantity = parseDecimal(data.quantity);
 
     // Calcular total de galones planificados
-    const totalPlannedGallons = data.packaging.reduce((sum, pack) => {
+    const totalPlannedQuantity = data.packaging.reduce((sum, pack) => {
         const variant = availableVariants.find(
             (v) => v.id === Number(pack.product_variant_id),
         );
@@ -196,7 +196,7 @@ export default function ProductionOrdersCreate({
     const plannedDifference =
         plannedQuantity === null
             ? null
-            : Number((plannedQuantity - totalPlannedGallons).toFixed(4));
+            : Number((plannedQuantity - totalPlannedQuantity).toFixed(4));
     const packagingMatches = plannedDifference === 0;
 
     return (
@@ -396,13 +396,13 @@ export default function ProductionOrdersCreate({
                                     qué cantidad. Total planificado:{' '}
                                     <strong>
                                         {formatKind(
-                                            totalPlannedGallons,
+                                            totalPlannedQuantity,
                                             'quantity',
                                         )}{' '}
                                         gal
                                     </strong>
                                     {plannedDifference !== null &&
-                                        totalPlannedGallons > 0 && (
+                                        totalPlannedQuantity > 0 && (
                                             <span
                                                 className={
                                                     packagingMatches

@@ -120,19 +120,19 @@ beforeEach(function () {
         'status' => ProductionOrderStatus::Completed->value,
         'planned_date' => now(),
         'created_by' => $this->user->id,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
     ]);
 
     $this->usedRemnant = ProductionRemnant::create([
         'source_order_id' => $sourceOrder->id,
         'product_id' => $this->product->id,
         'warehouse_id' => $this->warehouse->id,
-        'original_quantity_gallons' => 10,
+        'original_quantity' => 10,
         'original_quantity_kg' => 50,
-        'available_quantity_gallons' => 10,
+        'available_quantity' => 10,
         'available_quantity_kg' => 50,
-        'density_kg_per_gallon' => 5,
-        'cost_per_gallon' => 5.5,
+        'kg_per_product_unit' => 5,
+        'unit_cost' => 5.5,
         'status' => RemnantStatus::Available,
         'created_by' => $this->user->id,
     ]);
@@ -197,7 +197,7 @@ function summaryTypedData(object $test): array
             ])
             ->all(),
         'remnant_quantity_kg' => 10,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
     ];
 }
 
@@ -254,8 +254,8 @@ it('the preview and the completed order give the same summary for the same order
         ->and($completed['basis'])->toBe('actual')
         ->and(Arr::except($completed, 'basis'))->toEqual(Arr::except($preview, 'basis'))
         // 192 ÷ 12 gal; con el 40 % de CIF; entre 5 kg/gal.
-        ->and($completed['cost_per_gallon'])->toBe('16.0000')
-        ->and($completed['cost_per_gallon_with_cif'])->toBe('22.4000')
+        ->and($completed['unit_cost'])->toBe('16.0000')
+        ->and($completed['unit_cost_with_cif'])->toBe('22.4000')
         ->and($completed['cost_per_kg'])->toBe('3.2000')
         ->and($completed['packaged'])->toBe([
             'total' => '160.0000',
@@ -273,11 +273,11 @@ it('a completed order with a remnant shows the remnant with CIF and the total wi
     $summary = shownCostSummary($this);
 
     expect($summary['remnant'])->toBe([
-        'gallons' => '2.0000',
-        'cost_with_cif' => bcmul($remnant->cost_per_gallon, $remnant->original_quantity_gallons, 4),
+        'quantity' => '2.0000',
+        'cost_with_cif' => bcmul($remnant->unit_cost, $remnant->original_quantity, 4),
         'total_with_remnant' => '268.8000',
     ])
-        ->and($remnant->cost_per_gallon)->toBe($summary['cost_per_gallon_with_cif']);
+        ->and($remnant->unit_cost)->toBe($summary['unit_cost_with_cif']);
 });
 
 it('keeps the CIF of the day the order was completed', function () {
@@ -289,7 +289,7 @@ it('keeps the CIF of the day the order was completed', function () {
     expect($this->order->fresh()->cif_percentage)->toBe('40.00')
         ->and($this->order->fresh()->cif_percentage_estimated)->toBeFalse()
         ->and(shownCostSummary($this))->toEqual($before)
-        ->and($before['cost_per_gallon_with_cif'])->toBe(bcmul($before['cost_per_gallon'], '1.4', 4));
+        ->and($before['unit_cost_with_cif'])->toBe(bcmul($before['unit_cost'], '1.4', 4));
 });
 
 it('the backfill takes the CIF from a real lot of the order, then from its remnant, and otherwise from the product, marked', function () {
@@ -307,7 +307,7 @@ it('the backfill takes the CIF from a real lot of the order, then from its remna
     ProductionCost::create(['product_id' => $this->product->id, 'formula_id' => $remnantOnly->formula_id, 'production_order_id' => $remnantOnly->id, 'cost' => 100, 'unit_cost' => 10, 'calculated_at' => now()]);
     ProductionRemnant::factory()->create([
         'source_order_id' => $remnantOnly->id, 'product_id' => $this->product->id, 'warehouse_id' => $this->warehouse->id,
-        'cost_per_gallon' => '12.5', 'created_by' => $this->user->id,
+        'unit_cost' => '12.5', 'created_by' => $this->user->id,
     ]);
 
     // Sin lote ni saldo: el CIF del producto hoy, marcado como estimado.
@@ -362,7 +362,7 @@ it('the backfill marks as estimated a CIF taken from a lot whose transfer cost w
     $this->order->forceFill(['cif_percentage' => null])->saveQuietly();
     estimateSummaryOrderBatch($this);
     // Un saldo sin costo por galón no fija ningún CIF.
-    ProductionRemnant::query()->where('source_order_id', $this->order->id)->update(['cost_per_gallon' => null]);
+    ProductionRemnant::query()->where('source_order_id', $this->order->id)->update(['unit_cost' => null]);
 
     app(ProductionOrderCifBackfill::class)->run();
 
@@ -380,7 +380,7 @@ it('a completed order without a saved CIF uses the CIF of the product today, mar
     $summary = shownCostSummary($this);
 
     expect($summary['cif_estimated'])->toBeTrue()
-        ->and($summary['cost_per_gallon_with_cif'])->toBe(bcmul($summary['cost_per_gallon'], '1.8', 4))
+        ->and($summary['unit_cost_with_cif'])->toBe(bcmul($summary['unit_cost'], '1.8', 4))
         ->and($this->order->fresh()->only(['cif_percentage', 'cif_percentage_estimated']))
         ->toBe(['cif_percentage' => null, 'cif_percentage_estimated' => false]);
 });
@@ -434,7 +434,7 @@ it('compares each presentation with the price list of today and its real margin'
     $gallon = collect($comparison['presentations'])->firstWhere('id', $this->plan->id);
     $bucket = collect($comparison['presentations'])->firstWhere('id', $noPricePlan->id);
 
-    expect($comparison['reference_cost_per_gallon'])->toBe('12.0000')
+    expect($comparison['reference_unit_cost'])->toBe('12.0000')
         ->and($comparison['reference_difference_percentage'])->toBe('-10.71')
         ->and($comparison['uses_reference_formula'])->toBe((bool) $this->formula->fresh()->is_price_reference)
         ->and($comparison['list_margin_percentage'])->toBe('30.00')

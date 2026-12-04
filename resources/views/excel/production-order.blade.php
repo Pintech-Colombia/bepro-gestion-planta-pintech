@@ -107,7 +107,7 @@
         <td colspan="2" style="{{ $label }}">FIN AGITACIÓN</td>
         <td colspan="2" style="{{ $value }} text-align: center;">{{ $plantTime($order['agitation_end_time'] ?? null) }}</td>
         <td colspan="2" style="{{ $label }}">PESO POR GALÓN (kg/gal)</td>
-        <td colspan="2" style="{{ $value }} text-align: center;">{{ ($order['density_kg_per_gallon'] ?? null) !== null ? NumberFormat::quantity($order['density_kg_per_gallon']).' kg/gal' : '' }}</td>
+        <td colspan="2" style="{{ $value }} text-align: center;">{{ ($order['kg_per_product_unit'] ?? null) !== null ? NumberFormat::quantity($order['kg_per_product_unit']).' kg/gal' : '' }}</td>
     </tr>
     <tr height="{{ $rowHeight(2) }}">
         <td colspan="2" style="{{ $label }}">INICIO ENVASADO</td>

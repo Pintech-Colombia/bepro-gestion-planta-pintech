@@ -185,7 +185,7 @@ export function ProductsToUseCard({
                             />{' '}
                             kg (≈{' '}
                             <FormattedNumber
-                                value={order.remnant.original_quantity_gallons}
+                                value={order.remnant.original_quantity}
                                 kind="quantity"
                             />{' '}
                             gal)

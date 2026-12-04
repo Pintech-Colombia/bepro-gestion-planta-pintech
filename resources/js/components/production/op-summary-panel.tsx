@@ -40,7 +40,7 @@ type OpSummaryPanelProps = {
     packagedEquivalent: number | null;
     /** Kilos pesados del sobrante; vacío si no hubo. */
     remnantKg?: FormNumberValue | null;
-    remnantGallons: number;
+    remnantQuantity: number;
     /** Lo envasado más el sobrante: no se digita. */
     realYield: number | null;
     yieldPercentage: number | null;
@@ -77,7 +77,7 @@ export function OpSummaryPanel({
     errors,
     packagedEquivalent,
     remnantKg,
-    remnantGallons,
+    remnantQuantity,
     realYield,
     yieldPercentage,
     costSummary,
@@ -103,7 +103,7 @@ export function OpSummaryPanel({
     // Todos los errores del servidor junto al botón, también los que no tienen un campo visible (OPL-11): la falta de
     // stock de un ajuste, una fila, o que la orden cambió mientras estaba abierta.
     const serverErrors = formErrorMessages(errors);
-    const hasRemnant = remnantGallons > 0;
+    const hasRemnant = remnantQuantity > 0;
     // En la ficha de lectura la firma va en el Cierre, con quién envió y quién aprobó.
     const showSignerPicker = showQualitySigner && !isReadOnly;
 
@@ -173,7 +173,7 @@ export function OpSummaryPanel({
                             }
                         >
                             <FormattedNumber
-                                value={remnantGallons}
+                                value={remnantQuantity}
                                 kind="quantity"
                             />{' '}
                             gal
@@ -197,12 +197,10 @@ export function OpSummaryPanel({
                                 <Money value={costSummary.bulk.total} />
                             </InfoRow>
                             <InfoRow label="Costo por galón (sin CIF)">
-                                <Money value={costSummary.cost_per_gallon} />
+                                <Money value={costSummary.unit_cost} />
                             </InfoRow>
                             <InfoRow label="Costo por galón (con CIF)" strong>
-                                <Money
-                                    value={costSummary.cost_per_gallon_with_cif}
-                                />
+                                <Money value={costSummary.unit_cost_with_cif} />
                             </InfoRow>
                             <OpCostBreakdownSheet summary={costSummary} />
                         </>

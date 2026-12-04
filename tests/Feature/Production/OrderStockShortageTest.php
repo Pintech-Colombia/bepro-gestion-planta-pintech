@@ -110,7 +110,7 @@ function shortageClosingPayload(ProductionOrderDetail $detail, string $consumed)
 {
     return [
         'remnant_quantity_kg' => 50,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => test()->user->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],

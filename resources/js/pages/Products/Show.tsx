@@ -51,7 +51,7 @@ type Props = {
         category?: { name: string } | null;
         unit_of_measure?: { name: string; symbol: string } | null;
         current_price?: string | null;
-        reference_density_kg_per_gallon: string | null;
+        reference_kg_per_product_unit: string | null;
         description?: string | null;
         quality_viscosity_lower?: number | string | null;
         quality_viscosity_upper?: number | string | null;
@@ -211,9 +211,9 @@ export default function ProductsShow({
                                 label="Peso por galón de referencia"
                                 value={
                                     // Medida: los 4 decimales de su columna, sin tipo (DESIGN.md §7).
-                                    product.reference_density_kg_per_gallon !==
+                                    product.reference_kg_per_product_unit !==
                                     null
-                                        ? `${formatNumber(product.reference_density_kg_per_gallon, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`
+                                        ? `${formatNumber(product.reference_kg_per_product_unit, { maxDecimals: 4, trimTrailingZeros: true })} kg/gal`
                                         : null
                                 }
                             />

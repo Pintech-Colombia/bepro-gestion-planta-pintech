@@ -34,10 +34,10 @@ final class NumberTypeColumns
             'production_order_line_adjustments.quantity',
             'production_orders.quantity', 'production_orders.actual_quantity', 'production_orders.yield_real_quantity',
             'production_orders.yield_theoretical_quantity', 'production_orders.yield_variance_quantity',
-            'production_orders.spillage_quantity', 'production_orders.remnant_quantity_gallons', 'production_orders.remnant_quantity_kg',
-            'production_remnants.original_quantity_gallons', 'production_remnants.original_quantity_kg',
-            'production_remnants.available_quantity_gallons', 'production_remnants.available_quantity_kg',
-            'remnant_consumptions.quantity_gallons', 'remnant_consumptions.quantity_kg',
+            'production_orders.spillage_quantity', 'production_orders.remnant_quantity', 'production_orders.remnant_quantity_kg',
+            'production_remnants.original_quantity', 'production_remnants.original_quantity_kg',
+            'production_remnants.available_quantity', 'production_remnants.available_quantity_kg',
+            'remnant_consumptions.quantity', 'remnant_consumptions.quantity_kg',
             'production_remnant_movements.quantity_kg', 'production_remnant_movements.balance_after_kg',
             'production_order_product_lines.planned_kg', 'production_order_product_lines.actual_kg',
             'production_order_batch_consumptions.leftover_kg',
@@ -70,7 +70,7 @@ final class NumberTypeColumns
             'raw_materials.current_price', 'raw_materials.previous_price',
             'products.current_cost', 'products.current_price',
             'product_variants.current_cost', 'product_variants.current_price',
-            'production_remnants.cost_per_gallon',
+            'production_remnants.unit_cost',
             'remnant_consumptions.consumed_cost',
             'production_order_batch_consumptions.consumed_cost',
             'shrink_wraps.total_cost', 'shrink_wrap_items.total_cost',
@@ -97,9 +97,9 @@ final class NumberTypeColumns
         ]);
 
         $add(NumberType::Density, [
-            'production_orders.density_kg_per_gallon',
-            'production_remnants.density_kg_per_gallon',
-            'products.reference_density_kg_per_gallon',
+            'production_orders.kg_per_product_unit',
+            'production_remnants.kg_per_product_unit',
+            'products.reference_kg_per_product_unit',
         ]);
 
         $add(NumberType::Quality, [

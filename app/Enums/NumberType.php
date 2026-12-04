@@ -36,7 +36,7 @@ enum NumberType
     /** Equivalencias entre unidades de medida: 6 decimales para que mL → galón no pierda precisión. */
     case Factor;
 
-    /** Densidad en kg por galón. */
+    /** Kilos por unidad del producto (por galón en pintura). */
     case Density;
 
     /** Mediciones de calidad (KU, Hegman, % de sólidos), con un decimal. */

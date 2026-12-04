@@ -37,7 +37,7 @@ class PreviewProductionOrderCostsRequest extends FormRequest
             [
                 'remnant_quantity_kg' => ['bail', 'nullable', ...NumberType::Quantity->rules(), 'min:0'],
                 // Opcional aquí: sin él, la vista previa calcula sin sobrante y no da error.
-                'density_kg_per_gallon' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
+                'kg_per_product_unit' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
                 // Lo que quedó en cada envase abierto, tal como se escribe: el costo de la pantalla es el de completar. Sin la
                 // lista, lo guardado. Que no pase de una unidad lo revisa completar; aquí solo la forma. Sin `exists`: un lote
                 // que otra persona quitó mientras la pantalla estaba abierta se ignora (el cálculo solo mira las fuentes de
@@ -59,7 +59,7 @@ class PreviewProductionOrderCostsRequest extends FormRequest
             $this->consumptionAttributes(),
             [
                 'remnant_quantity_kg' => 'sobrante pesado (kg)',
-                'density_kg_per_gallon' => $this->kgPerUnitAttribute(),
+                'kg_per_product_unit' => $this->kgPerUnitAttribute(),
             ]
         );
     }

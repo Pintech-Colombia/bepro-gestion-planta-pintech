@@ -156,7 +156,7 @@ export function RemnantSourceItem({
                         {' '}
                         ({isPlanned && '≈ '}
                         <FormattedNumber
-                            value={source.quantity_gallons}
+                            value={source.quantity}
                             kind="quantity"
                         />{' '}
                         gal)

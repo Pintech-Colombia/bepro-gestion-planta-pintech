@@ -8,7 +8,7 @@ const baseData = {
     grinding_hg: '',
     quality_solids: '',
     spillage_quantity: '',
-    density_kg_per_gallon: '3,8',
+    kg_per_product_unit: '3,8',
     remnant_quantity_kg: '',
     ingredients: [],
     packaging: [],
@@ -24,7 +24,7 @@ describe('normalizeProductionOrderFormData', () => {
         });
 
         expect(payload.product_lines).toEqual([{ id: 7, actual_kg: '2.5' }]);
-        expect(payload.density_kg_per_gallon).toBe('3.8');
+        expect(payload.kg_per_product_unit).toBe('3.8');
     });
 
     it('solo envía lo que quedó en el cuñete cuando la respuesta es sí', () => {

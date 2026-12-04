@@ -457,14 +457,14 @@ class ProductionOrderController extends Controller
     public function previewCosts(PreviewProductionOrderCostsRequest $request, ProductionOrder $productionOrder): JsonResponse
     {
         $validated = $request->validated();
-        $density = isset($validated['density_kg_per_gallon']) ? (string) $validated['density_kg_per_gallon'] : null;
+        $density = isset($validated['kg_per_product_unit']) ? (string) $validated['kg_per_product_unit'] : null;
 
         return response()->json(
             $this->productionOrderCostSummary->preview(
                 order: $productionOrder,
                 ingredients: $validated['ingredients'],
                 packaging: $validated['packaging'] ?? [],
-                remnantGallons: $this->completionLines->remnantGallons($validated['remnant_quantity_kg'] ?? null, $density),
+                remnantQuantity: $this->completionLines->remnantQuantity($validated['remnant_quantity_kg'] ?? null, $density),
                 density: $density,
                 batchUsage: isset($validated['batch_consumptions']) ? $this->batchSources->typedUsage($validated['batch_consumptions']) : null,
             )

@@ -82,7 +82,7 @@ it('no desactiva una bodega con saldos de producción disponibles, pero sí con 
     expect($warehouse->fresh()->is_active)->toBeTrue();
 
     $remnant->update([
-        'available_quantity_gallons' => 0,
+        'available_quantity' => 0,
         'available_quantity_kg' => 0,
         'status' => RemnantStatus::Consumed,
     ]);

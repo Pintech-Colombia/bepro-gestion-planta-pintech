@@ -22,12 +22,12 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int $source_order_id
  * @property int $product_id
  * @property int $warehouse_id
- * @property string $original_quantity_gallons
+ * @property string $original_quantity
  * @property string $original_quantity_kg
- * @property string $available_quantity_gallons
+ * @property string $available_quantity
  * @property string $available_quantity_kg
- * @property string $density_kg_per_gallon
- * @property string|null $cost_per_gallon
+ * @property string $kg_per_product_unit
+ * @property string|null $unit_cost
  * @property RemnantStatus $status
  * @property string|null $notes
  * @property int $created_by
@@ -44,12 +44,12 @@ use Spatie\Activitylog\Traits\LogsActivity;
     'source_order_id',
     'product_id',
     'warehouse_id',
-    'original_quantity_gallons',
+    'original_quantity',
     'original_quantity_kg',
-    'available_quantity_gallons',
+    'available_quantity',
     'available_quantity_kg',
-    'density_kg_per_gallon',
-    'cost_per_gallon',
+    'kg_per_product_unit',
+    'unit_cost',
     'status',
     'notes',
     'created_by',
@@ -81,12 +81,12 @@ class ProductionRemnant extends Model
     {
         return [
             'status' => RemnantStatus::class,
-            'original_quantity_gallons' => 'decimal:4',
+            'original_quantity' => 'decimal:4',
             'original_quantity_kg' => 'decimal:4',
-            'available_quantity_gallons' => 'decimal:4',
+            'available_quantity' => 'decimal:4',
             'available_quantity_kg' => 'decimal:4',
-            'density_kg_per_gallon' => 'decimal:4',
-            'cost_per_gallon' => 'decimal:4',
+            'kg_per_product_unit' => 'decimal:4',
+            'unit_cost' => 'decimal:4',
         ];
     }
 

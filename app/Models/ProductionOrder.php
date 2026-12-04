@@ -47,10 +47,10 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property Carbon|null $packaging_start_time
  * @property Carbon|null $packaging_end_time
  * @property string $spillage_quantity
- * @property string|null $remnant_quantity_gallons
+ * @property string|null $remnant_quantity
  * @property string|null $remnant_quantity_kg
  * @property string|null $remnant_notes
- * @property string|null $density_kg_per_gallon
+ * @property string|null $kg_per_product_unit
  * @property string|null $cif_percentage CIF del producto el día en que se completó
  * @property bool $cif_percentage_estimated
  * @property string|null $consumption_tolerance_percentage Tolerancia de consumo con que se evaluó al completar
@@ -108,10 +108,10 @@ use Spatie\Activitylog\Traits\LogsActivity;
     'packaging_start_time',
     'packaging_end_time',
     'spillage_quantity',
-    'remnant_quantity_gallons',
+    'remnant_quantity',
     'remnant_quantity_kg',
     'remnant_notes',
-    'density_kg_per_gallon',
+    'kg_per_product_unit',
     'cif_percentage',
     'cif_percentage_estimated',
     'consumption_tolerance_percentage',
@@ -179,7 +179,7 @@ class ProductionOrder extends Model
                 'spillage_quantity',
                 'remnant_quantity_kg',
                 'remnant_notes',
-                'density_kg_per_gallon',
+                'kg_per_product_unit',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
@@ -206,9 +206,9 @@ class ProductionOrder extends Model
             'packaging_start_time' => 'datetime',
             'packaging_end_time' => 'datetime',
             'spillage_quantity' => 'decimal:4',
-            'remnant_quantity_gallons' => 'decimal:4',
+            'remnant_quantity' => 'decimal:4',
             'remnant_quantity_kg' => 'decimal:4',
-            'density_kg_per_gallon' => 'decimal:4',
+            'kg_per_product_unit' => 'decimal:4',
             'cif_percentage' => 'decimal:2',
             'cif_percentage_estimated' => 'boolean',
             'consumption_tolerance_percentage' => 'decimal:2',

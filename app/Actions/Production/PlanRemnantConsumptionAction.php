@@ -61,7 +61,7 @@ class PlanRemnantConsumptionAction
 
             $estimate = $this->drawdown->estimate($lockedRemnant, $quantityKg);
 
-            if (! $this->calculator->isPositive($estimate['quantity_gallons'])) {
+            if (! $this->calculator->isPositive($estimate['quantity'])) {
                 throw ValidationException::withMessages([
                     'quantity_kg' => __('La cantidad es demasiado pequeña para registrarla.'),
                 ]);
@@ -75,7 +75,7 @@ class PlanRemnantConsumptionAction
                 'production_order_product_line_id' => $line->id,
                 // Los kilos digitados: si al completar agotan el saldo por un resto mínimo, ahí se ajustan.
                 'quantity_kg' => $quantityKg,
-                'quantity_gallons' => $estimate['quantity_gallons'],
+                'quantity' => $estimate['quantity'],
                 'consumed_cost' => null,
                 'consumed_by' => $user->id,
                 'consumed_at' => now(),

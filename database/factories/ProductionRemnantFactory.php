@@ -21,11 +21,11 @@ class ProductionRemnantFactory extends Factory
     public function definition(): array
     {
         return [
-            'original_quantity_gallons' => 10,
-            'available_quantity_gallons' => 10,
+            'original_quantity' => 10,
+            'available_quantity' => 10,
             'original_quantity_kg' => 50,
             'available_quantity_kg' => 50,
-            'density_kg_per_gallon' => 5,
+            'kg_per_product_unit' => 5,
             'status' => RemnantStatus::Available,
         ];
     }

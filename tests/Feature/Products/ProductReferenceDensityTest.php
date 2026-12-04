@@ -44,7 +44,7 @@ function referenceDensityPayload(Product $product, mixed $density): array
         'unit_of_measure_id' => $product->unit_of_measure_id,
         'cif_percentage' => '10',
         'price_threshold' => '3',
-        'reference_density_kg_per_gallon' => $density,
+        'reference_kg_per_product_unit' => $density,
         'is_active' => true,
     ];
 }
@@ -55,28 +55,28 @@ it('guarda el peso de referencia, lo audita y lo muestra en la ficha y el formul
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('products.index'));
 
-    expect($this->product->fresh()->reference_density_kg_per_gallon)->toBe('4.2156');
+    expect($this->product->fresh()->reference_kg_per_product_unit)->toBe('4.2156');
 
     $activity = Activity::query()->where('log_name', 'productos')->where('event', 'updated')->latest('id')->firstOrFail();
-    expect($activity->properties['attributes'])->toBe(['reference_density_kg_per_gallon' => '4.2156'])
-        ->and($activity->properties['old'])->toBe(['reference_density_kg_per_gallon' => null]);
+    expect($activity->properties['attributes'])->toBe(['reference_kg_per_product_unit' => '4.2156'])
+        ->and($activity->properties['old'])->toBe(['reference_kg_per_product_unit' => null]);
 
     actingAs($this->admin)
         ->get(route('products.show', $this->product))
-        ->assertInertia(fn (Assert $page) => $page->where('product.reference_density_kg_per_gallon', '4.2156'));
+        ->assertInertia(fn (Assert $page) => $page->where('product.reference_kg_per_product_unit', '4.2156'));
     actingAs($this->admin)
         ->get(route('products.edit', $this->product))
-        ->assertInertia(fn (Assert $page) => $page->where('product.reference_density_kg_per_gallon', '4.2156'));
+        ->assertInertia(fn (Assert $page) => $page->where('product.reference_kg_per_product_unit', '4.2156'));
 });
 
 it('acepta vaciarlo y crearlo sin él', function (): void {
-    $this->product->update(['reference_density_kg_per_gallon' => '4.2']);
+    $this->product->update(['reference_kg_per_product_unit' => '4.2']);
 
     actingAs($this->admin)
         ->put(route('products.update', $this->product), referenceDensityPayload($this->product, ''))
         ->assertSessionHasNoErrors();
 
-    expect($this->product->fresh()->reference_density_kg_per_gallon)->toBeNull();
+    expect($this->product->fresh()->reference_kg_per_product_unit)->toBeNull();
 
     actingAs($this->admin)
         ->post(route('products.store'), [
@@ -85,15 +85,15 @@ it('acepta vaciarlo y crearlo sin él', function (): void {
         ])
         ->assertSessionHasNoErrors();
 
-    expect(Product::query()->where('name', 'PRODUCTO NUEVO')->sole()->reference_density_kg_per_gallon)->toBeNull();
+    expect(Product::query()->where('name', 'PRODUCTO NUEVO')->sole()->reference_kg_per_product_unit)->toBeNull();
 });
 
 it('rechaza un peso inválido', function (mixed $density): void {
     actingAs($this->admin)
         ->put(route('products.update', $this->product), referenceDensityPayload($this->product, $density))
-        ->assertSessionHasErrors('reference_density_kg_per_gallon');
+        ->assertSessionHasErrors('reference_kg_per_product_unit');
 
-    expect($this->product->fresh()->reference_density_kg_per_gallon)->toBeNull();
+    expect($this->product->fresh()->reference_kg_per_product_unit)->toBeNull();
 })->with([
     'cero' => ['0'],
     'negativo' => ['-4.2'],
@@ -118,12 +118,12 @@ it('lo edita y lo ve quien edita productos sin ver costos', function (): void {
         ->assertRedirect(route('products.index'));
 
     expect($this->product->fresh())
-        ->reference_density_kg_per_gallon->toBe('3.9000')
+        ->reference_kg_per_product_unit->toBe('3.9000')
         ->cif_percentage->toBe('10.00');
 
     actingAs($editor)
         ->get(route('products.edit', $this->product))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('product.reference_density_kg_per_gallon', '3.9000')
+            ->where('product.reference_kg_per_product_unit', '3.9000')
             ->missing('product.cif_percentage'));
 });

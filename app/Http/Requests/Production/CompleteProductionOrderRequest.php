@@ -51,7 +51,7 @@ class CompleteProductionOrderRequest extends FormRequest
                 // calcula el servidor (lo envasado más el sobrante).
                 'quality_responsible_user_id' => ['bail', 'required', 'integer', 'exists:users,id'],
                 'spillage_quantity' => ['bail', 'nullable', ...NumberType::Quantity->rules(), 'min:0'],
-                'density_kg_per_gallon' => ['bail', 'required', ...NumberType::Density->rules(), 'min:0.0001'],
+                'kg_per_product_unit' => ['bail', 'required', ...NumberType::Density->rules(), 'min:0.0001'],
                 'remnant_quantity_kg' => ['bail', 'nullable', ...NumberType::Quantity->rules(), 'min:0'],
                 'remnant_notes' => ['nullable', 'string', 'max:1000'],
                 'notes' => ['nullable', 'string', 'max:2000'],
@@ -86,7 +86,7 @@ class CompleteProductionOrderRequest extends FormRequest
                 $realYield = $lines->realYield(
                     $order,
                     is_array($packaging) ? $packaging : [],
-                    $lines->remnantGallons($this->input('remnant_quantity_kg'), $this->input('density_kg_per_gallon')),
+                    $lines->remnantQuantity($this->input('remnant_quantity_kg'), $this->input('kg_per_product_unit')),
                 );
                 $planned = (string) $order->quantity;
 
@@ -154,7 +154,7 @@ class CompleteProductionOrderRequest extends FormRequest
                 'responsible_name' => 'responsable',
                 'quality_responsible_user_id' => 'responsable de calidad',
                 'spillage_quantity' => 'derrame (kg)',
-                'density_kg_per_gallon' => $this->kgPerUnitAttribute(),
+                'kg_per_product_unit' => $this->kgPerUnitAttribute(),
                 'remnant_quantity_kg' => 'sobrante pesado (kg)',
                 'remnant_notes' => 'observaciones del saldo',
                 'notes' => 'observaciones',

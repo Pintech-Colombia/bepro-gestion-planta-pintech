@@ -443,7 +443,7 @@ test('the order pdf shows formula instructions, density per gallon, solids and e
     ]);
     $order->update([
         'notes' => 'Revisar filtro antes de envasar.',
-        'density_kg_per_gallon' => '6.25',
+        'kg_per_product_unit' => '6.25',
         'quality_solids' => '64.2',
     ]);
 

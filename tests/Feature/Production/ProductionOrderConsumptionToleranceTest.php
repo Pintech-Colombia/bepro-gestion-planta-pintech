@@ -170,7 +170,7 @@ function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7
             ['id' => $test->s7Step3->id, 'actual_quantity' => $s7Step3],
         ],
         'packaging' => [['id' => $test->plan->id, 'actual_units' => 20]],
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->admin->id,
         'responsible_name' => 'Operario',
         'line_adjustment_ids' => $test->order->lineAdjustments()->pluck('id')->all(),

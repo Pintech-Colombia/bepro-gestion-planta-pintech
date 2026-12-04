@@ -124,7 +124,7 @@ test('it rejects completing a pending order', function () {
 
     $response = $this->post(route('production-orders.complete', $order), [
         'remnant_quantity_kg' => 500,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
@@ -144,7 +144,7 @@ test('it allows completing an in_progress order', function () {
 
     $response = $this->post(route('production-orders.complete', $order), [
         'remnant_quantity_kg' => 500,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
@@ -214,7 +214,7 @@ test('it records final approver after submit reject resubmit complete cycle', fu
 
     $operationalPayload = [
         'remnant_quantity_kg' => 500,
-        'density_kg_per_gallon' => 5,
+        'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $reviewer->id,
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],

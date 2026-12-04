@@ -173,7 +173,7 @@ it('no agrega un saldo si la orden se completó mientras esperaba', function () 
         // Como error de validación también: Inertia llama a onError y el formulario conserva lo escrito.
         ->assertSessionHasErrors(['production_order' => "No se puede agregar un saldo a una orden en estado 'Completada'."]);
 
-    expect((string) $remnant->fresh()->available_quantity_gallons)->toBe('10.0000')
+    expect((string) $remnant->fresh()->available_quantity)->toBe('10.0000')
         ->and($remnant->consumptions()->count())->toBe(0);
 });
 

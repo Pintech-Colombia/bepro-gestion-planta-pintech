@@ -53,7 +53,7 @@ class StoreProductRequest extends FormRequest
             // Kilos por unidad del producto (por galón en pintura) para la lista de precios cuando el producto va dentro de
             // la fórmula de otro. No es un costo: lo edita quien edita el producto. Mismas reglas que la densidad de la OP.
             // En una unidad de peso no va (`assertProductUnit`).
-            'reference_density_kg_per_gallon' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
+            'reference_kg_per_product_unit' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
             // Un decimal y el tope de cada medición, los mismos que al medir en la OP (PRD-01).
             'quality_viscosity_lower' => ['bail', 'nullable', ...QualityMeasurement::Viscosity->rules()],
             'quality_viscosity_upper' => ['bail', 'nullable', ...QualityMeasurement::Viscosity->rules()],
@@ -114,8 +114,8 @@ class StoreProductRequest extends FormRequest
 
         if ($unit->kgPerUnit() === null) {
             $validator->errors()->add('unit_of_measure_id', __('La equivalencia de :unit a kilos es demasiado pequeña para un producto: usa una unidad más grande (kg).', ['unit' => $unit->symbol]));
-        } elseif ($this->input('reference_density_kg_per_gallon') !== null && ! $validator->errors()->has('reference_density_kg_per_gallon')) {
-            $validator->errors()->add('reference_density_kg_per_gallon', __('Un producto en :unit no lleva peso de referencia: sus kilos por unidad salen de la unidad.', ['unit' => $unit->symbol]));
+        } elseif ($this->input('reference_kg_per_product_unit') !== null && ! $validator->errors()->has('reference_kg_per_product_unit')) {
+            $validator->errors()->add('reference_kg_per_product_unit', __('Un producto en :unit no lleva peso de referencia: sus kilos por unidad salen de la unidad.', ['unit' => $unit->symbol]));
         }
     }
 
@@ -133,7 +133,7 @@ class StoreProductRequest extends FormRequest
             'cif_percentage' => 'porcentaje CIF',
             'current_price' => 'precio interno',
             'price_threshold' => 'umbral de precio',
-            'reference_density_kg_per_gallon' => 'peso por galón de referencia',
+            'reference_kg_per_product_unit' => 'peso por galón de referencia',
             'quality_viscosity_lower' => 'viscosidad mínima',
             'quality_viscosity_upper' => 'viscosidad máxima',
             'quality_fineness_lower' => 'molienda mínima',
@@ -148,7 +148,7 @@ class StoreProductRequest extends FormRequest
     {
         $keys = [
             'description',
-            'reference_density_kg_per_gallon',
+            'reference_kg_per_product_unit',
             'quality_viscosity_lower',
             'quality_viscosity_upper',
             'quality_fineness_lower',

@@ -118,16 +118,16 @@ class FinishedProductBatch extends Model
     {
         $this->loadMissing(['productVariant', 'productionOrder']);
 
-        $density = $this->productionOrder?->density_kg_per_gallon;
+        $density = $this->productionOrder?->kg_per_product_unit;
         $calculator = app(DecimalCalculator::class);
 
         if ($density === null || ! $calculator->isPositive((string) $density)) {
             return null;
         }
 
-        $gallons = (string) $this->productVariant->presentation_value;
+        $quantity = (string) $this->productVariant->presentation_value;
 
-        return $calculator->round($calculator->mul($gallons, (string) $density, 8), 4);
+        return $calculator->round($calculator->mul($quantity, (string) $density, 8), 4);
     }
 
     /**

@@ -252,7 +252,7 @@ Productos terminados.
 
 **Unidad del producto.** Todo lo del producto va en su unidad (`unit_of_measure_id`): la fórmula es por 1 unidad, la OP,
 el contenido de las presentaciones, el saldo y el costo `current_cost`. Las columnas que dicen «galones» (`*_gallons`,
-`density_kg_per_gallon`, `cost_per_gallon`, `reference_density_kg_per_gallon`) son en realidad «unidades del producto» y
+`kg_per_product_unit`, `unit_cost`, `reference_kg_per_product_unit`) son en realidad «unidades del producto» y
 «kilos por unidad»: en pintura, galones y kg/gal. En una unidad de peso (kg) los kilos por unidad salen de su
 equivalencia (`Product::fixedKgPerUnit`, 1 en kg): la OP los fija en el servidor y el producto no lleva peso de
 referencia. En las demás (galón, litro, unidad) se digitan. La unidad no cambia con fórmulas, OP o presentaciones con
@@ -270,7 +270,7 @@ historial.
 | `sales_margin` | DECIMAL(5,2) | sí |  |
 | `current_price` | DECIMAL(16,4) | sí |  |
 | `price_threshold` | DECIMAL(5,2) |  | default `3` |
-| `reference_density_kg_per_gallon` | DECIMAL(10,4) | sí | Kilos por unidad de referencia (kg/gal en pintura; vacío y prohibido en una unidad de peso), para la lista de precios cuando el producto va dentro de la fórmula de otro. Vacío: se usa el peso del último lote. La OP siempre pide el peso real. No es un costo: viaja sin `costs.view` |
+| `reference_kg_per_product_unit` | DECIMAL(10,4) | sí | Kilos por unidad de referencia (kg/gal en pintura; vacío y prohibido en una unidad de peso), para la lista de precios cuando el producto va dentro de la fórmula de otro. Vacío: se usa el peso del último lote. La OP siempre pide el peso real. No es un costo: viaja sin `costs.view` |
 | `quality_viscosity_lower` | DECIMAL(4,1) | sí |  |
 | `quality_viscosity_upper` | DECIMAL(4,1) | sí |  |
 | `quality_fineness_lower` | DECIMAL(4,1) | sí |  |
@@ -402,10 +402,10 @@ Ingredientes de cada fórmula: una materia prima **o** un producto (PT consumibl
 | `packaging_start_time` | TIMESTAMP | sí |  |
 | `packaging_end_time` | TIMESTAMP | sí |  |
 | `spillage_quantity` | DECIMAL(12,4) |  | default `0`; en kg |
-| `remnant_quantity_gallons` | DECIMAL(12,4) | sí | Calculada por el servidor: `remnant_quantity_kg` ÷ `density_kg_per_gallon` |
+| `remnant_quantity` | DECIMAL(12,4) | sí | Calculada por el servidor: `remnant_quantity_kg` ÷ `kg_per_product_unit` |
 | `remnant_quantity_kg` | DECIMAL(12,4) | sí | Sobrante pesado, tal como se digitó, al enviar a revisión o al completar; el saldo de PT (`production_remnants`) nace al completar |
 | `remnant_notes` | TEXT | sí | Observaciones del saldo sobrante |
-| `density_kg_per_gallon` | DECIMAL(10,4) | sí | Kilos por unidad del producto. En una unidad de peso lo fija el servidor (1 en kg) |
+| `kg_per_product_unit` | DECIMAL(10,4) | sí | Kilos por unidad del producto. En una unidad de peso lo fija el servidor (1 en kg) |
 | `cif_percentage` | DECIMAL(5,2) | sí | CIF del producto el día en que se completó: el de sus lotes y su saldo. Nulo mientras está abierta (usa el del producto) |
 | `cif_percentage_estimated` | BOOLEAN |  | Default false. true = completada antes de la columna, sin lote ni saldo que fijara el CIF: se tomó el del producto al migrar |
 | `consumption_tolerance_percentage` | DECIMAL(5,2) | sí | Tolerancia general con que se evaluó al completar (`config/production.php`): la del producto terminado que va como ingrediente y la de las líneas de MP completadas antes de la tolerancia por familia. Nula mientras está abierta y en las completadas antes de la columna (no se marcan) |
@@ -512,12 +512,12 @@ Saldos de producción sobrantes de una orden. Sus kilos disponibles solo cambian
 | `source_order_id` | BIGINT |  | FK → `production_orders` (RESTRICT); UNIQUE |
 | `product_id` | BIGINT |  | FK → `products` (RESTRICT) |
 | `warehouse_id` | BIGINT |  | FK → `warehouses` (RESTRICT) |
-| `original_quantity_gallons` | DECIMAL(12,4) |  |  |
+| `original_quantity` | DECIMAL(12,4) |  |  |
 | `original_quantity_kg` | DECIMAL(12,4) |  |  |
-| `available_quantity_gallons` | DECIMAL(12,4) |  |  |
+| `available_quantity` | DECIMAL(12,4) |  |  |
 | `available_quantity_kg` | DECIMAL(12,4) |  |  |
-| `density_kg_per_gallon` | DECIMAL(10,4) |  |  |
-| `cost_per_gallon` | DECIMAL(16,4) | sí |  |
+| `kg_per_product_unit` | DECIMAL(10,4) |  |  |
+| `unit_cost` | DECIMAL(16,4) | sí |  |
 | `status` | VARCHAR(255) |  | default `available` |
 | `notes` | TEXT | sí |  |
 | `created_by` | BIGINT |  | FK → `users` (RESTRICT) |
@@ -538,7 +538,7 @@ cancelada conserva sus líneas como historial, sin reservar nada.
 | `target_order_id` | BIGINT | sí | FK → `production_orders` (RESTRICT) |
 | `production_order_product_line_id` | BIGINT | sí | FK → `production_order_product_lines` (RESTRICT), con índice. La línea de «Productos a usar» de la que el saldo es fuente (la del producto del saldo; si la orden no la tiene, nace como agregada). Los consumos anteriores a las líneas recibieron una línea agregada de su producto en su OP (`RemnantConsumptionLineBackfill`). Nula solo si lo escribe una imagen anterior |
 | `consumed_cost` | DECIMAL(16,4) | sí | Nulo hasta aplicarse (y si el saldo no tiene costo) |
-| `quantity_gallons` | DECIMAL(12,4) |  | Estimado mientras está planeada; real al aplicarse |
+| `quantity` | DECIMAL(12,4) |  | Estimado mientras está planeada; real al aplicarse |
 | `quantity_kg` | DECIMAL(12,4) |  | Los kilos planeados; al aplicarse, los descontados (un resto de menos de 0,0001 gal agota el saldo) |
 | `consumed_by` | BIGINT |  | FK → `users` (RESTRICT). Quién planeó la línea |
 | `consumed_at` | TIMESTAMP |  | Cuándo se planeó |

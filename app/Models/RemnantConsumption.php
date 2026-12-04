@@ -16,7 +16,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
  * Un saldo de PT que usa una OP. Es una línea planeada hasta que la OP se completa: ahí se descuenta del saldo
- * (`applied_at`), con los galones y el costo reales. Mientras está planeada, `quantity_gallons` es un estimado y
+ * (`applied_at`), con los galones y el costo reales. Mientras está planeada, `quantity` es un estimado y
  * `consumed_cost` es nulo. `consumed_by` y `consumed_at` son quién la planeó y cuándo.
  *
  * @property int $id
@@ -24,7 +24,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int|null $target_order_id
  * @property int|null $production_order_product_line_id nulo solo en consumos de una imagen anterior a las líneas
  * @property string|null $consumed_cost
- * @property string $quantity_gallons
+ * @property string $quantity
  * @property string $quantity_kg
  * @property int $consumed_by
  * @property Carbon $consumed_at
@@ -42,7 +42,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
     'target_order_id',
     'production_order_product_line_id',
     'consumed_cost',
-    'quantity_gallons',
+    'quantity',
     'quantity_kg',
     'consumed_by',
     'consumed_at',
@@ -75,7 +75,7 @@ class RemnantConsumption extends Model
     {
         return [
             'consumed_cost' => 'decimal:4',
-            'quantity_gallons' => 'decimal:4',
+            'quantity' => 'decimal:4',
             'quantity_kg' => 'decimal:4',
             'consumed_at' => 'datetime',
             'applied_at' => 'datetime',

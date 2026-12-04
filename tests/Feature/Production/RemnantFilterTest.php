@@ -128,12 +128,12 @@ beforeEach(function (): void {
         'source_order_id' => $this->orderA->id,
         'product_id' => $this->productA->id,
         'warehouse_id' => $this->warehouseA->id,
-        'original_quantity_gallons' => 20,
-        'available_quantity_gallons' => 20,
+        'original_quantity' => 20,
+        'available_quantity' => 20,
         'original_quantity_kg' => 100,
         'available_quantity_kg' => 100,
-        'density_kg_per_gallon' => 5.0,
-        'cost_per_gallon' => 45.0,
+        'kg_per_product_unit' => 5.0,
+        'unit_cost' => 45.0,
         'status' => RemnantStatus::Available,
         'created_by' => $this->admin->id,
     ]);
@@ -142,12 +142,12 @@ beforeEach(function (): void {
         'source_order_id' => $this->orderB->id,
         'product_id' => $this->productB->id,
         'warehouse_id' => $this->warehouseB->id,
-        'original_quantity_gallons' => 15,
-        'available_quantity_gallons' => 5,
+        'original_quantity' => 15,
+        'available_quantity' => 5,
         'original_quantity_kg' => 75,
         'available_quantity_kg' => 25,
-        'density_kg_per_gallon' => 5.0,
-        'cost_per_gallon' => 35.0,
+        'kg_per_product_unit' => 5.0,
+        'unit_cost' => 35.0,
         'status' => RemnantStatus::PartiallyConsumed,
         'created_by' => $this->admin->id,
     ]);
@@ -156,12 +156,12 @@ beforeEach(function (): void {
         'source_order_id' => $this->orderC->id,
         'product_id' => $this->productA->id,
         'warehouse_id' => $this->warehouseB->id,
-        'original_quantity_gallons' => 10,
-        'available_quantity_gallons' => 0,
+        'original_quantity' => 10,
+        'available_quantity' => 0,
         'original_quantity_kg' => 50,
         'available_quantity_kg' => 0,
-        'density_kg_per_gallon' => 5.0,
-        'cost_per_gallon' => 45.0,
+        'kg_per_product_unit' => 5.0,
+        'unit_cost' => 45.0,
         'status' => RemnantStatus::Consumed,
         'created_by' => $this->admin->id,
     ]);
@@ -304,12 +304,12 @@ it('preserves query string in pagination links', function (): void {
             'source_order_id' => $order->id,
             'product_id' => $this->productA->id,
             'warehouse_id' => $this->warehouseA->id,
-            'original_quantity_gallons' => 10,
-            'available_quantity_gallons' => 10,
+            'original_quantity' => 10,
+            'available_quantity' => 10,
             'original_quantity_kg' => 50,
             'available_quantity_kg' => 50,
-            'density_kg_per_gallon' => 5.0,
-            'cost_per_gallon' => 40.0,
+            'kg_per_product_unit' => 5.0,
+            'unit_cost' => 40.0,
             'status' => RemnantStatus::Available,
             'created_by' => $this->admin->id,
         ]);
@@ -344,14 +344,14 @@ it('shows the remnant cost only to users with costs.view', function (): void {
         ->assertInertia(fn ($page) => $page
             ->where('can.viewCosts', false)
             ->where('remnants.data', fn ($rows) => count($rows) > 0
-                && collect($rows)->every(fn ($row) => $row['cost_per_gallon'] === null)));
+                && collect($rows)->every(fn ($row) => $row['unit_cost'] === null)));
 
     actingAs($this->admin);
     get(route('production.remnants.index'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('can.viewCosts', true)
-            ->where('remnants.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['cost_per_gallon'] !== null)));
+            ->where('remnants.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['unit_cost'] !== null)));
 });
 
 it('forbids unauthorized users from accessing remnants index', function (): void {

@@ -116,11 +116,11 @@ test('el saldo usado en una OP registra crear, los kilos que cambian y borrar; n
         'remnant_id' => $remnant->id,
         'target_order_id' => $this->order->id,
         'quantity_kg' => '5',
-        'quantity_gallons' => '1',
+        'quantity' => '1',
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
     ]);
-    $consumption->update(['quantity_gallons' => '1.2', 'consumed_cost' => '100', 'applied_at' => now()]);
+    $consumption->update(['quantity' => '1.2', 'consumed_cost' => '100', 'applied_at' => now()]);
     $consumption->update(['quantity_kg' => '4.8']);
     $consumption->delete();
 
@@ -205,7 +205,7 @@ test('un saldo usado sin OP destino se describe sin dejar «OP #» suelto', func
     RemnantConsumption::create([
         'remnant_id' => $remnant->id,
         'quantity_kg' => '5',
-        'quantity_gallons' => '1',
+        'quantity' => '1',
         'consumed_by' => $this->user->id,
         'consumed_at' => now(),
     ]);

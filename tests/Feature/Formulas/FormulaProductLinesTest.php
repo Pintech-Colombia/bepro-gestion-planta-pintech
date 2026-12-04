@@ -71,7 +71,7 @@ beforeEach(function () {
         'unit_of_measure_id' => $this->liter->id,
         'cif_percentage' => $cif,
         'price_threshold' => 0,
-        'reference_density_kg_per_gallon' => $density,
+        'reference_kg_per_product_unit' => $density,
         'is_active' => true,
     ]);
     $this->white = $product('Esmalte blanco', '20', '4.5');
@@ -237,7 +237,7 @@ it('costea el kilo a granel y con presentación con el ejemplo del alcance', fun
 });
 
 it('sin peso de referencia usa la densidad de la última OP completada, y sin ninguna dice el motivo', function () {
-    $this->white->update(['reference_density_kg_per_gallon' => null]);
+    $this->white->update(['reference_kg_per_product_unit' => null]);
     $line = ralWithWhite()->details->firstWhere('product_id', $this->white->id);
 
     expect(app(ProductLineTheoreticalCost::class)->forLines([$line])[$line->id])
@@ -247,7 +247,7 @@ it('sin peso de referencia usa la densidad de la última OP completada, y sin ni
         'product_id' => $this->white->id,
         'created_by' => $this->admin->id,
         'status' => ProductionOrderStatus::Completed,
-        'density_kg_per_gallon' => '4.0',
+        'kg_per_product_unit' => '4.0',
         'completion_date' => now(),
     ]);
 
@@ -257,7 +257,7 @@ it('sin peso de referencia usa la densidad de la última OP completada, y sin ni
 });
 
 it('un producto en kg como ingrediente pesa 1 kg por unidad: no necesita peso de referencia ni OP', function () {
-    $this->white->update(['unit_of_measure_id' => $this->kg->id, 'reference_density_kg_per_gallon' => null]);
+    $this->white->update(['unit_of_measure_id' => $this->kg->id, 'reference_kg_per_product_unit' => null]);
     $line = ralWithWhite()->details->firstWhere('product_id', $this->white->id);
 
     // 33.750 por kg × 1,20 ÷ 1 = 40.500.
@@ -290,7 +290,7 @@ it('con presentación suma el envase y la etiqueta: 3 kg × 11.400 + 20.000 = 54
 
 it('un cambio de precio de la MP del blanco llega a RAL 7016 y al que lleva RAL 7016 (cadena)', function () {
     ralWithWhite();
-    $this->ral->update(['reference_density_kg_per_gallon' => '4.5']);
+    $this->ral->update(['reference_kg_per_product_unit' => '4.5']);
     formulaWith($this->third, [['product_id' => $this->ral->id, 'costing_basis' => 'bulk', 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]]);
 
     // Gris oscuro: 1 kg de RAL 7016 = 47.000 × 1,25 ÷ 4,5.
@@ -311,7 +311,7 @@ it('cambiar el peso de referencia del blanco recalcula RAL 7016', function () {
 
     $this->put(route('products.update', $this->white), [
         ...$this->white->only(['name', 'category_id', 'unit_of_measure_id', 'cif_percentage', 'price_threshold', 'is_active']),
-        'reference_density_kg_per_gallon' => '5',
+        'reference_kg_per_product_unit' => '5',
     ])->assertSessionHasNoErrors();
 
     // 33.750 × 1,20 ÷ 5 = 8.100 → 3 × 8.100 + 20.000 = 44.300.
@@ -320,7 +320,7 @@ it('cambiar el peso de referencia del blanco recalcula RAL 7016', function () {
 
 it('si una línea no se puede costear, el producto conserva su costo', function () {
     ralWithWhite();
-    $this->white->update(['reference_density_kg_per_gallon' => null]);
+    $this->white->update(['reference_kg_per_product_unit' => null]);
 
     app(ProductionCostRecalculationService::class)->recalculateForProductOrLog($this->ral->id);
 
@@ -415,7 +415,7 @@ it('la ficha costea una línea «con presentación» aunque la pantalla cargue l
 });
 
 it('al corregir la equivalencia de la unidad de peso de un producto encola los que lo llevan', function () {
-    $this->white->update(['unit_of_measure_id' => $this->gram->id, 'reference_density_kg_per_gallon' => null]);
+    $this->white->update(['unit_of_measure_id' => $this->gram->id, 'reference_kg_per_product_unit' => null]);
     ralWithWhite();
     Queue::fake();
 
