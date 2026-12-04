@@ -7,6 +7,7 @@ import { formatSafeDate } from '@/components/formatted-date';
 import { IntegerInput } from '@/components/integer-input';
 import { PlantDateInput } from '@/components/plant-date-input';
 import { PresentationSelect } from '@/components/presentation-select';
+import { RetryableError } from '@/components/retryable-error';
 import { Combobox } from '@/components/ui/combobox';
 import {
     Select,
@@ -22,8 +23,11 @@ import { formatKind } from '@/lib/formatters';
 import { UNITS_MAX_DIGITS } from '@/lib/number-types';
 import type {
     FinishedBatchOption,
+    FinishedEntryVariantOption,
     FinishedMovementReason,
+    FinishedProductOption,
     FinishedReasonOption,
+    FinishedVariantOption,
     FinishedWarehouseOption,
 } from '@/types/finished-inventory';
 
@@ -45,6 +49,24 @@ type Props = {
     reasons?: FinishedReasonOption[];
     /** Solo en un traslado: cualquiera activa, aunque no sea suya. */
     destinationWarehouses?: FinishedWarehouseOption[];
+    /**
+     * Solo en una entrada: el producto y la presentación salen de aquí y no de `batches`, porque el lote puede estar
+     * agotado. `batches` trae entonces los lotes de la presentación elegida, que se piden con `onVariantChange` (D4).
+     */
+    variantChoices?: FinishedEntryVariantOption[];
+    onVariantChange?: (variantId: number | null) => void;
+    batchesLoading?: boolean;
+    /** Si los lotes de la presentación no cargaron: muestra el error con «Reintentar». */
+    onRetryBatches?: () => void;
+};
+
+/** Lo que necesita la cascada producto → presentación: un lote o una presentación de `variantChoices`. */
+type CascadeItem = {
+    product?: Pick<FinishedProductOption, 'id' | 'name'> | null;
+    product_id?: number;
+    product_variant?: FinishedVariantOption | null;
+    variant?: FinishedVariantOption | null;
+    product_variant_id?: number | null;
 };
 
 function batchLabel(batch: FinishedBatchOption): string {
@@ -54,7 +76,7 @@ function batchLabel(batch: FinishedBatchOption): string {
     return `${productName} · ${variantLabel} · Lote ${finishedLotLabel(batch.lot_number, batch.color)}`;
 }
 
-function variantLabelFor(batch: FinishedBatchOption): string {
+function variantLabelFor(batch: CascadeItem): string {
     return (
         batch.product_variant?.presentation_label ??
         batch.variant?.presentation_label ??
@@ -62,20 +84,29 @@ function variantLabelFor(batch: FinishedBatchOption): string {
     );
 }
 
-function productKeyFor(batch: FinishedBatchOption): string {
+function productKeyFor(batch: CascadeItem): string {
     return String(batch.product?.id ?? batch.product_id ?? 'product');
 }
 
 /** Producto y presentación: dos lotes de la misma presentación comparten esta clave. */
-function variantKeyFor(batch: FinishedBatchOption): string {
-    return `${productKeyFor(batch)}:${batch.product_variant?.id ?? batch.variant?.id ?? batch.product_variant_id ?? 'base'}`;
+function variantKeyFor(batch: CascadeItem): string {
+    return `${productKeyFor(batch)}:${variantIdFor(batch) ?? 'base'}`;
+}
+
+function variantIdFor(batch: CascadeItem): number | null {
+    return (
+        batch.product_variant?.id ??
+        batch.variant?.id ??
+        batch.product_variant_id ??
+        null
+    );
 }
 
 /** Opciones únicas por clave, en el orden en que aparecen los lotes. */
 function uniqueOptions(
-    batches: FinishedBatchOption[],
-    keyFor: (batch: FinishedBatchOption) => string,
-    labelFor: (batch: FinishedBatchOption) => string,
+    batches: CascadeItem[],
+    keyFor: (batch: CascadeItem) => string,
+    labelFor: (batch: CascadeItem) => string,
 ): Array<{ id: string; label: string }> {
     const options = new Map<string, { id: string; label: string }>();
 
@@ -135,6 +166,10 @@ export function FinishedMovementFormFields({
     warehouses,
     reasons,
     destinationWarehouses,
+    variantChoices,
+    onVariantChange,
+    batchesLoading = false,
+    onRetryBatches,
 }: Props) {
     const selectedOriginWarehouseId = Number(form.data.warehouse_id);
     const selectedOriginWarehouse =
@@ -163,14 +198,16 @@ export function FinishedMovementFormFields({
         [batches, selectedOriginWarehouse, shouldRequireWarehouseStock],
     );
     // Producto → presentación → lote, como en la cotización y el pedido.
+    const cascadeItems: CascadeItem[] =
+        variantChoices ?? warehouseFilteredBatches;
     const productOptions = useMemo(
         () =>
             uniqueOptions(
-                warehouseFilteredBatches,
+                cascadeItems,
                 productKeyFor,
                 (batch) => batch.product?.name ?? 'Producto terminado',
             ),
-        [warehouseFilteredBatches],
+        [cascadeItems],
     );
     const activeProductKey = productOptions.some(
         (option) => option.id === selectedProductKey,
@@ -181,14 +218,14 @@ export function FinishedMovementFormFields({
         () =>
             activeProductKey
                 ? uniqueOptions(
-                      warehouseFilteredBatches.filter(
+                      cascadeItems.filter(
                           (batch) => productKeyFor(batch) === activeProductKey,
                       ),
                       variantKeyFor,
                       variantLabelFor,
                   )
                 : [],
-        [activeProductKey, warehouseFilteredBatches],
+        [activeProductKey, cascadeItems],
     );
     // Con una sola presentación disponible no hay nada que elegir.
     const activeVariantKey =
@@ -197,6 +234,19 @@ export function FinishedMovementFormFields({
             : variantOptions.some((option) => option.id === selectedVariantKey)
               ? selectedVariantKey
               : '';
+    const activeVariantId = activeVariantKey
+        ? (variantIdFor(
+              cascadeItems.find(
+                  (item) => variantKeyFor(item) === activeVariantKey,
+              ) ?? {},
+          ) ?? null)
+        : null;
+
+    // En una entrada, los lotes de la presentación se piden al elegirla (también cuando se elige sola).
+    useEffect(() => {
+        onVariantChange?.(activeVariantId);
+    }, [activeVariantId, onVariantChange]);
+
     const filteredBatches = useMemo(
         () =>
             activeVariantKey
@@ -398,14 +448,25 @@ export function FinishedMovementFormFields({
                         form.setData('finished_product_batch_id', String(value))
                     }
                     placeholder={
-                        activeVariantKey
-                            ? 'Busca o selecciona lote...'
-                            : 'Selecciona presentación primero'
+                        !activeVariantKey
+                            ? 'Selecciona presentación primero'
+                            : batchesLoading
+                              ? 'Cargando lotes...'
+                              : 'Busca o selecciona lote...'
                     }
                     emptyText="No hay lotes disponibles"
-                    disabled={!activeVariantKey}
+                    disabled={!activeVariantKey || batchesLoading}
                 />
             </FormField>
+
+            {onRetryBatches && (
+                <div className="md:col-span-2">
+                    <RetryableError
+                        message="No se pudieron cargar los lotes de esta presentación."
+                        onRetry={onRetryBatches}
+                    />
+                </div>
+            )}
 
             <FormField
                 id="quantity"

@@ -51,6 +51,7 @@ dataset('drawer movement forms', [
         'Inventory/FinishedMovements/Index',
         [
             'batches' => 'finished-inventory-movements:batches',
+            'entryVariants' => 'finished-inventory-movements:entry-variants',
             'warehouses' => 'finished-inventory-movements:warehouses',
         ],
     ],

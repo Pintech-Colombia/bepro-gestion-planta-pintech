@@ -41,7 +41,10 @@ import type {
 
 type DrawerMode = 'entry' | 'exit' | 'transfer';
 
-const DRAWER_FORM_PROPS = [
+// Cada cajón pide solo lo suyo: la entrada elige entre presentaciones (`entryVariants`), la salida y el traslado entre
+// lotes con existencia (`batches`).
+const ENTRY_FORM_PROPS = ['entryVariants', 'warehouses', 'currentWarehouseId'];
+const STOCK_FORM_PROPS = [
     'batches',
     'warehouses',
     'destinationWarehouses',
@@ -83,6 +86,8 @@ const drawerCopy: Record<
 export default function FinishedMovementsIndex({
     movements,
     batches,
+    entryVariants,
+    entryBatches,
     warehouses,
     destinationWarehouses,
     warehouseOptions,
@@ -152,18 +157,24 @@ export default function FinishedMovementsIndex({
         mode: DrawerMode;
     }>({ isOpen: false, mode: 'entry' });
     const hasOpenedFromUrl = useRef(false);
-    const {
-        load: loadFormData,
-        isLoading: isLoadingFormData,
-        loadError: fetchError,
-    } = useDrawerFormProps(DRAWER_FORM_PROPS);
+    const entryFormProps = useDrawerFormProps(ENTRY_FORM_PROPS);
+    const stockFormProps = useDrawerFormProps(STOCK_FORM_PROPS);
+    const { isLoading: isLoadingFormData, loadError: fetchError } =
+        drawerState.mode === 'entry' ? entryFormProps : stockFormProps;
+    const loadEntryFormData = entryFormProps.load;
+    const loadStockFormData = stockFormProps.load;
 
     const openDrawer = useCallback(
         (mode: DrawerMode) => {
             setDrawerState({ isOpen: true, mode });
-            loadFormData();
+
+            if (mode === 'entry') {
+                loadEntryFormData();
+            } else {
+                loadStockFormData();
+            }
         },
-        [loadFormData],
+        [loadEntryFormData, loadStockFormData],
     );
 
     useEffect(() => {
@@ -427,35 +438,39 @@ export default function FinishedMovementsIndex({
                                 </AlertDescription>
                             </Alert>
                         </SheetBody>
-                    ) : batches && warehouses && destinationWarehouses ? (
-                        drawerState.mode === 'entry' ? (
-                            <FinishedEntryMovementForm
-                                batches={batches}
-                                warehouses={warehouses}
-                                reasons={entryReasonOptions}
-                                defaultWarehouseId={currentWarehouseId}
-                                onSuccess={closeDrawerAfterSuccess}
-                                onCancel={closeDrawer}
-                            />
-                        ) : drawerState.mode === 'exit' ? (
-                            <FinishedExitMovementForm
-                                batches={batches}
-                                warehouses={warehouses}
-                                reasons={exitReasonOptions}
-                                defaultWarehouseId={currentWarehouseId}
-                                onSuccess={closeDrawerAfterSuccess}
-                                onCancel={closeDrawer}
-                            />
-                        ) : (
-                            <FinishedTransferMovementForm
-                                batches={batches}
-                                warehouses={warehouses}
-                                destinationWarehouses={destinationWarehouses}
-                                defaultWarehouseId={currentWarehouseId}
-                                onSuccess={closeDrawerAfterSuccess}
-                                onCancel={closeDrawer}
-                            />
-                        )
+                    ) : drawerState.mode === 'entry' &&
+                      entryVariants &&
+                      warehouses ? (
+                        <FinishedEntryMovementForm
+                            variantChoices={entryVariants}
+                            batches={entryBatches ?? []}
+                            warehouses={warehouses}
+                            reasons={entryReasonOptions}
+                            defaultWarehouseId={currentWarehouseId}
+                            onSuccess={closeDrawerAfterSuccess}
+                            onCancel={closeDrawer}
+                        />
+                    ) : drawerState.mode === 'exit' && batches && warehouses ? (
+                        <FinishedExitMovementForm
+                            batches={batches}
+                            warehouses={warehouses}
+                            reasons={exitReasonOptions}
+                            defaultWarehouseId={currentWarehouseId}
+                            onSuccess={closeDrawerAfterSuccess}
+                            onCancel={closeDrawer}
+                        />
+                    ) : drawerState.mode === 'transfer' &&
+                      batches &&
+                      warehouses &&
+                      destinationWarehouses ? (
+                        <FinishedTransferMovementForm
+                            batches={batches}
+                            warehouses={warehouses}
+                            destinationWarehouses={destinationWarehouses}
+                            defaultWarehouseId={currentWarehouseId}
+                            onSuccess={closeDrawerAfterSuccess}
+                            onCancel={closeDrawer}
+                        />
                     ) : (
                         <SheetBody>
                             <div className="py-8 text-center text-muted-foreground">

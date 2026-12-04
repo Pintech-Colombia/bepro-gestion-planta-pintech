@@ -213,6 +213,7 @@ return [
         'to_liter_conversion' => 'equivalencia en litros',
         'confirm_factor_change' => 'confirmación del cambio de equivalencia',
         'product_variant_id' => 'presentación',
+        'entry_variant_id' => 'presentación',
         'batch_id' => 'lote',
         'finished_product_batch_id' => 'lote de producto terminado',
         'remnant_id' => 'saldo sobrante',
