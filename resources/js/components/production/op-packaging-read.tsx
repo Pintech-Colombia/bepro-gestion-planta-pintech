@@ -66,7 +66,12 @@ export function OpPackagingRead({
     canPrintLabels,
 }: OpPackagingReadProps) {
     const unit = order.product?.unit ?? null;
-    const fixedKgPerUnit = unit?.kg_per_unit ?? null;
+    // En una unidad de peso se lee como «1 kg por kilogramo»: el guardado en la orden (historia) y, si aún no tiene, el de
+    // la unidad.
+    const fixedKgPerUnit =
+        unit?.kg_per_unit != null
+            ? (order.kg_per_product_unit ?? unit.kg_per_unit)
+            : null;
     const changedRows = rows.filter(hasMaterialDifference).length;
     const [materialsOpen, setMaterialsOpen] = useState(changedRows > 0);
     const labelCodes = new Map(
@@ -322,7 +327,7 @@ export function OpPackagingRead({
                         {fixedKgPerUnit !== null ? (
                             <DetailItem
                                 label="Peso por unidad"
-                                value={`${formatKgPerUnit(fixedKgPerUnit)} por ${unitNoun(unit)} · fijo por la unidad`}
+                                value={`${formatKgPerUnit(fixedKgPerUnit)} por ${unitNoun(unit)}`}
                             />
                         ) : (
                             <DetailItem

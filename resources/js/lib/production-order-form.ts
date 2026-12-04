@@ -94,6 +94,11 @@ export function mapProductLineToUsageRow(
     return edited ?? { id: line.id, actual_kg: formatForInput(line.actual_kg) };
 }
 
+/** Completada o cancelada: sus cifras ya no cambian. */
+function isClosedOrder(order: ProductionOrder): boolean {
+    return order.status === 'completed' || order.status === 'cancelled';
+}
+
 /** Lo que el formulario de la OP trae al abrir: lo guardado en la orden. */
 export function initialProductionOrderFormData(
     order: ProductionOrder,
@@ -109,10 +114,12 @@ export function initialProductionOrderFormData(
         responsible_name: order.responsible_name ?? '',
         quality_responsible_user_id: order.quality_responsible_user_id ?? null,
         spillage_quantity: order.spillage_quantity ?? 0,
-        // En una unidad de peso, los kilos por unidad son los de la unidad (1 en kg), como los fija el servidor: la pantalla
-        // calcula el sobrante y el rendimiento con ellos y no los que se hayan escrito antes.
+        // En una unidad de peso y con la orden abierta, los kilos por unidad son los de la unidad (1 en kg), como los fija el
+        // servidor. Una orden cerrada es historia: conserva los que usó.
         kg_per_product_unit:
-            order.product?.unit?.kg_per_unit ?? order.kg_per_product_unit ?? '',
+            (isClosedOrder(order) ? null : order.product?.unit?.kg_per_unit) ??
+            order.kg_per_product_unit ??
+            '',
         // Lo que la planta informó al enviar a revisión: quien aprueba lo ve y lo confirma.
         remnant_quantity_kg: formatForInput(order.remnant_quantity_kg),
         remnant_notes: order.remnant_notes ?? '',

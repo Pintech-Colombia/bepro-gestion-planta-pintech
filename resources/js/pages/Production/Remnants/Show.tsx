@@ -19,12 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatKind } from '@/lib/formatters';
 import { parseDecimal } from '@/lib/numeric-input';
-import {
-    formatKgPerUnit,
-    kgPerUnitLabel,
-    unitNoun,
-    unitSuffix,
-} from '@/lib/product-unit';
+import { formatKgPerUnit, unitNoun, unitSuffix } from '@/lib/product-unit';
 import {
     index as remnantsIndex,
     show as remnantShow,
@@ -343,12 +338,9 @@ export default function RemnantShow({ remnant, movements, can }: Props) {
                                 }
                             />
                             <DetailItem
-                                label={kgPerUnitLabel(remnant.unit)}
+                                label="Peso por unidad"
                                 // Una medida, con los decimales de su columna: sin tipo de número.
-                                value={formatKgPerUnit(
-                                    remnant.kg_per_product_unit,
-                                    remnant.unit?.symbol,
-                                )}
+                                value={`${formatKgPerUnit(remnant.kg_per_product_unit)} por ${unitNoun(remnant.unit)}`}
                             />
                             {can.viewCosts && (
                                 <DetailItem

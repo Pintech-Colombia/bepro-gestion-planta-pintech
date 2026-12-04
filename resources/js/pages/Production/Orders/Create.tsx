@@ -28,7 +28,7 @@ import { clearListErrors } from '@/lib/form-errors';
 import { formatKind } from '@/lib/formatters';
 import { PRODUCTION_ORDER_QUANTITY_LIMITS } from '@/lib/number-types';
 import { parseDecimal, toDecimalPayload } from '@/lib/numeric-input';
-import { unitNoun, unitSuffix } from '@/lib/product-unit';
+import { unitSuffix } from '@/lib/product-unit';
 import { variantPresentationLabel } from '@/lib/variant-label';
 import {
     create as productionOrderCreate,
@@ -296,7 +296,7 @@ export default function ProductionOrdersCreate({
                                 label={`Cantidad a producir${selectedProduct?.unit ? ` (${selectedProduct.unit.symbol})` : ''}`}
                                 required
                                 error={errors.quantity}
-                                help={`Total de producto a fabricar, en ${unitNoun(selectedProduct?.unit)}.`}
+                                help={`Total a fabricar, en la unidad del producto${selectedProduct?.unit ? ` (${selectedProduct.unit.symbol})` : ''}.`}
                             >
                                 <DecimalInput
                                     {...PRODUCTION_ORDER_QUANTITY_LIMITS}

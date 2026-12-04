@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeProductionOrderFormData } from '@/lib/production-order-form';
-import type { ProductionOrderFormData } from '@/types/production-orders';
+import {
+    initialProductionOrderFormData,
+    normalizeProductionOrderFormData,
+} from '@/lib/production-order-form';
+import type {
+    ProductionOrder,
+    ProductionOrderFormData,
+} from '@/types/production-orders';
 
 const baseData = {
     viscosity_ku: '',
@@ -65,5 +71,34 @@ describe('normalizeProductionOrderFormData', () => {
                 labels_used: null,
             },
         ]);
+    });
+});
+
+describe('initialProductionOrderFormData', () => {
+    const kilogramOrder = (status: string) =>
+        ({
+            status,
+            kg_per_product_unit: '1.3500',
+            product: {
+                unit: {
+                    name: 'Kilogramo',
+                    symbol: 'kg',
+                    kg_per_unit: '1.0000',
+                },
+            },
+        }) as unknown as ProductionOrder;
+
+    it('en una orden abierta de un producto en kilos toma el peso fijo de la unidad', () => {
+        expect(
+            initialProductionOrderFormData(kilogramOrder('in_progress'))
+                .kg_per_product_unit,
+        ).toBe('1.0000');
+    });
+
+    it('una orden cerrada conserva el peso que usó', () => {
+        expect(
+            initialProductionOrderFormData(kilogramOrder('completed'))
+                .kg_per_product_unit,
+        ).toBe('1.3500');
     });
 });

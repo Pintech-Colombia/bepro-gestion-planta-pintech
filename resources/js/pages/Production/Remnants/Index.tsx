@@ -16,7 +16,7 @@ import {
 import type { RemnantPlannedOrder } from '@/components/production/remnant-adjust-dialogs';
 import { StatusBadge } from '@/components/status-badge';
 import { useFilters } from '@/hooks/use-filters';
-import { unitSuffix } from '@/lib/product-unit';
+import { unitNoun, unitSuffix } from '@/lib/product-unit';
 import {
     index as remnantsIndex,
     show as remnantShow,
@@ -147,7 +147,7 @@ export default function RemnantsIndex({
                         maxDecimals={4}
                     />{' '}
                     <span className="text-xs text-muted-foreground">
-                        {remnant.unit ? `kg/${remnant.unit.symbol}` : 'kg'}
+                        kg por {unitNoun(remnant.unit)}
                     </span>
                 </>
             ),

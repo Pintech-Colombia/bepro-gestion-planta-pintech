@@ -77,7 +77,7 @@ export function OpPackagingSection({
         : remnantQuantity !== null
           ? `≈ ${formatQuantity(remnantQuantity, { maxDecimals: 2, trimTrailingZeros: true })}${unitSuffix(unit)}`
           : remnantKilos !== null && remnantKilos > 0
-            ? `Digita el peso por ${unitNoun(unit)} para ver el sobrante en ${unitNoun(unit)}.`
+            ? `Digita el peso por ${unitNoun(unit)} para ver el sobrante en la unidad del producto.`
             : 'Producto sin envasar, pesado sin el envase.';
 
     return (
