@@ -8,6 +8,8 @@ declare(strict_types=1);
  */
 return [
     // Un `log_name` por módulo; `auth` y `security` son los registros manuales de sesión, roles y permisos.
+    // El filtro de la pantalla sale de esta lista: al retirar o renombrar un `log_name`, conservar su etiqueta 180 días
+    // (lo que guarda `activitylog:clean`) para poder seguir filtrando sus registros.
     'modules' => [
         'auth' => 'Inicio de sesión',
         'bodegas' => 'Bodegas',
