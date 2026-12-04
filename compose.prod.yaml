@@ -55,8 +55,8 @@ services:
     <<: *app
     command: ['php', 'artisan', 'queue:work', '--sleep=3', '--tries=3', '--timeout=60']
     stop_signal: SIGTERM
-    # Deja terminar el trabajo en curso antes de reemplazar el contenedor.
-    stop_grace_period: 30s
+    # Deja terminar el trabajo en curso antes de reemplazar el contenedor: el más largo (recálculos de costos) tiene 120 s.
+    stop_grace_period: 130s
     healthcheck:
       test: ['CMD', 'healthcheck-queue']
       start_period: 10s

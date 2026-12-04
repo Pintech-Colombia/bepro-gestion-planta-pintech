@@ -213,15 +213,13 @@ test('la pantalla recibe los registros presentados y los filtros con su etiqueta
             ->component('Admin/AuditLogs/Index')
             ->where('logs.data.0.module', 'Inicio de sesión')
             ->missing('logs.data.0.properties')
-            ->where('options.logNames', [
-                ['value' => 'auth', 'label' => 'Inicio de sesión'],
-                ['value' => 'ordenes_produccion', 'label' => 'Órdenes de producción'],
-                ['value' => 'usuarios', 'label' => 'Usuarios'],
-            ])
-            ->where('options.events', [
-                ['value' => 'created', 'label' => 'Creado'],
-                ['value' => 'failed_login', 'label' => 'Inicio de sesión fallido'],
-            ])
+            // Todos los módulos y eventos con texto, aunque aún no tengan registros, ordenados sin tildes.
+            ->has('options.logNames', count(__('audit.modules')))
+            ->has('options.events', count(__('audit.events')))
+            ->where('options.logNames.0', ['value' => 'bodegas', 'label' => 'Bodegas'])
+            ->where('options.logNames', fn ($options): bool => collect($options)->pluck('label')->search('Órdenes de producción')
+                < collect($options)->pluck('label')->search('Pedidos'))
+            ->where('options.events.0', ['value' => 'updated', 'label' => 'Actualizado'])
         );
 });
 

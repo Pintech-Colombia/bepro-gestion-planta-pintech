@@ -240,6 +240,8 @@ Movimientos de materia prima (libro contable: inmutable).
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
 
+Índices: (`movement_date`, `id`) (orden del historial) · `batch_id` (movimientos de un lote).
+
 Restricciones: `((quantity > (0)::numeric))` · `((cost_price >= (0)::numeric))`
 
 ## 2.4 Productos y fórmulas
@@ -429,6 +431,8 @@ Consumo de materia prima por lote en cada orden.
 | `updated_at` | TIMESTAMP | sí |  |
 | `step_order` | SMALLINT |  | default `0` |
 
+Índices: `raw_material_id` (uso de la MP en su listado y su ficha).
+
 ### 2.5.3 `production_order_line_adjustments`
 
 Ajustes de línea registrados durante la orden.
@@ -444,6 +448,8 @@ Ajustes de línea registrados durante la orden.
 | `created_by` | BIGINT |  | FK → `users` (RESTRICT) |
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
+
+Índices: `raw_material_id` (uso de la MP en su listado y su ficha).
 
 ### 2.5.3b `production_order_consumption_reasons`
 
@@ -700,6 +706,8 @@ Lotes de producto terminado.
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
 
+Índices: `product_variant_id` (historial de la presentación en la ficha de producto).
+
 Restricciones: `UNIQUE (production_order_id, product_variant_id)`. El lote se identifica por el `lot_number` de su OP más la presentación.
 
 ### 2.6.3 `finished_product_batch_stocks`
@@ -738,6 +746,8 @@ Movimientos de producto terminado (libro contable: inmutable).
 | `updated_at` | TIMESTAMP | sí |  |
 | `cost_price` | DECIMAL(16,4) | sí |  |
 | `finished_product_batch_id` | BIGINT |  | FK → `finished_product_batches` (RESTRICT) |
+
+Índices: `production_order_id` (detalle de la OP) · `finished_product_batch_id` (devoluciones de un lote).
 
 ## 2.7 QR
 
@@ -849,6 +859,8 @@ Cotizaciones (COT-YYYY-XXXX). Se cancelan por estado, nunca se eliminan.
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
 
+Índices: `product_variant_id` (historial de la presentación en la ficha de producto).
+
 ### 2.8.4 `sales_orders`
 
 Pedidos de venta. Se cancelan por estado, nunca se eliminan. Todo pedido nace «Por aprobar» (`pending_approval`):
@@ -885,6 +897,8 @@ motivo; sus líneas se mueven (0 aprobado) o se reducen y la diferencia se crea 
 | `hold_reason` | TEXT | sí | motivo de la retención |
 | `parent_sales_order_id` | BIGINT | sí | FK → `sales_orders` (RESTRICT), con índice; pedido del que salió este como resto de una aprobación parcial. Un resto aprobado parcial otra vez cuelga del segundo, no del primero |
 
+Índices: (`status`, `created_by`) · `created_by` (pedidos por aprobar en cada página; listado de quien ve los suyos).
+
 ### 2.8.5 `sales_order_items`
 
 Ítems de cada pedido.
@@ -899,6 +913,8 @@ motivo; sus líneas se mueven (0 aprobado) o se reducen y la diferencia se crea 
 | `color` | VARCHAR(100) | sí | Color que pide el cliente («RAL 3020»): heredado del ítem de la cotización o escrito a mano |
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
+
+Índices: `sales_order_id` · `product_variant_id` (líneas del pedido; historial de la presentación).
 
 ### 2.8.6 `paint_development_requests`
 

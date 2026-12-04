@@ -15,7 +15,7 @@ Para mantener la salud de la base de datos y evitar el crecimiento infinito (blo
 
 ### 2.2 Limpieza Automática
 Se ha programado una tarea en el Scheduler de Laravel (`routes/console.php`):
-- **Comando**: `activitylog:clean`
+- **Comando**: `activitylog:clean --force` (sin `--force`, en producción pide confirmación y el programador lo cancela)
 - **Frecuencia**: Diario (mientras sea posible) -> `dailyAt('03:00')`.
 
 ## 3. Implementación en Modelos

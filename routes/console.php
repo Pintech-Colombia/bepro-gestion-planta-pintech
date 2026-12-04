@@ -16,7 +16,8 @@ use Symfony\Component\Console\Command\Command;
 
 $plantTimezone = (string) config('app.plant_timezone', 'America/Bogota');
 
-Schedule::command('activitylog:clean')->dailyAt('03:00')->timezone($plantTimezone);
+// `--force`: en producción el comando pide confirmación, y el programador no tiene quién la dé (salía cancelado cada día).
+Schedule::command('activitylog:clean --force')->dailyAt('03:00')->timezone($plantTimezone);
 Schedule::command('alerts:check-expiry')->dailyAt('06:00')->timezone($plantTimezone);
 
 Artisan::command('inspire', function () {
