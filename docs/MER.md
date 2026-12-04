@@ -250,19 +250,27 @@ Restricciones: `((quantity > (0)::numeric))` · `((cost_price >= (0)::numeric))`
 
 Productos terminados.
 
+**Unidad del producto.** Todo lo del producto va en su unidad (`unit_of_measure_id`): la fórmula es por 1 unidad, la OP,
+el contenido de las presentaciones, el saldo y el costo `current_cost`. Las columnas que dicen «galones» (`*_gallons`,
+`density_kg_per_gallon`, `cost_per_gallon`, `reference_density_kg_per_gallon`) son en realidad «unidades del producto» y
+«kilos por unidad»: en pintura, galones y kg/gal. En una unidad de peso (kg) los kilos por unidad salen de su
+equivalencia (`Product::fixedKgPerUnit`, 1 en kg): la OP los fija en el servidor y el producto no lleva peso de
+referencia. En las demás (galón, litro, unidad) se digitan. La unidad no cambia con fórmulas, OP o presentaciones con
+historial.
+
 | Columna | Tipo | Nulo | Notas |
 | --- | --- | :-: | --- |
 | `id` | BIGINT |  | PK |
 | `name` | VARCHAR(150) |  | UNIQUE. Único identificador del producto, en mayúsculas (`TextFormat::ProductName`) |
 | `description` | TEXT | sí |  |
 | `category_id` | BIGINT |  | FK → `product_categories` (RESTRICT) |
-| `unit_of_measure_id` | BIGINT |  | FK → `unit_of_measures` (RESTRICT) |
+| `unit_of_measure_id` | BIGINT |  | FK → `unit_of_measures` (RESTRICT). La unidad del producto (ver arriba). Una de peso debe caber en 4 decimales a kg |
 | `current_cost` | DECIMAL(16,4) | sí |  |
 | `cif_percentage` | DECIMAL(5,2) | sí |  |
 | `sales_margin` | DECIMAL(5,2) | sí |  |
 | `current_price` | DECIMAL(16,4) | sí |  |
 | `price_threshold` | DECIMAL(5,2) |  | default `3` |
-| `reference_density_kg_per_gallon` | DECIMAL(10,4) | sí | Peso por galón de referencia (kg/gal), para la lista de precios cuando el producto va dentro de la fórmula de otro. Vacío: se usa el peso del último lote. La OP siempre pide el peso real. No es un costo: viaja sin `costs.view` |
+| `reference_density_kg_per_gallon` | DECIMAL(10,4) | sí | Kilos por unidad de referencia (kg/gal en pintura; vacío y prohibido en una unidad de peso), para la lista de precios cuando el producto va dentro de la fórmula de otro. Vacío: se usa el peso del último lote. La OP siempre pide el peso real. No es un costo: viaja sin `costs.view` |
 | `quality_viscosity_lower` | DECIMAL(4,1) | sí |  |
 | `quality_viscosity_upper` | DECIMAL(4,1) | sí |  |
 | `quality_fineness_lower` | DECIMAL(4,1) | sí |  |
@@ -283,8 +291,8 @@ se ve el producto, se nombra «Producto · Presentación» (`ProductVariant::dis
 | `id` | BIGINT |  | PK |
 | `product_id` | BIGINT |  | FK → `products` (RESTRICT) |
 | `code` | VARCHAR(80) |  | UNIQUE. En mayúsculas (`TextFormat::Code`) |
-| `unit_of_measure_id` | BIGINT |  | FK → `unit_of_measures` (RESTRICT) |
-| `presentation_value` | DECIMAL(12,4) |  | Contenido en galones, obligatorio (antes vacío contaba como 1) |
+| `unit_of_measure_id` | BIGINT |  | FK → `unit_of_measures` (RESTRICT). Siempre la del producto: no se digita, se copia al guardar |
+| `presentation_value` | DECIMAL(12,4) |  | Contenido en la unidad del producto, obligatorio (antes vacío contaba como 1) |
 | `presentation_label` | VARCHAR(50) |  | UNIQUE por producto sin distinguir mayúsculas, contando las inactivas (`product_variants_product_presentation_lower_unique` sobre `(product_id, LOWER(presentation_label))`) |
 | `current_cost` | DECIMAL(16,4) | sí |  |
 | `current_price` | DECIMAL(16,4) | sí |  |
@@ -397,7 +405,7 @@ Ingredientes de cada fórmula: una materia prima **o** un producto (PT consumibl
 | `remnant_quantity_gallons` | DECIMAL(12,4) | sí | Calculada por el servidor: `remnant_quantity_kg` ÷ `density_kg_per_gallon` |
 | `remnant_quantity_kg` | DECIMAL(12,4) | sí | Sobrante pesado, tal como se digitó, al enviar a revisión o al completar; el saldo de PT (`production_remnants`) nace al completar |
 | `remnant_notes` | TEXT | sí | Observaciones del saldo sobrante |
-| `density_kg_per_gallon` | DECIMAL(10,4) | sí |  |
+| `density_kg_per_gallon` | DECIMAL(10,4) | sí | Kilos por unidad del producto. En una unidad de peso lo fija el servidor (1 en kg) |
 | `cif_percentage` | DECIMAL(5,2) | sí | CIF del producto el día en que se completó: el de sus lotes y su saldo. Nulo mientras está abierta (usa el del producto) |
 | `cif_percentage_estimated` | BOOLEAN |  | Default false. true = completada antes de la columna, sin lote ni saldo que fijara el CIF: se tomó el del producto al migrar |
 | `consumption_tolerance_percentage` | DECIMAL(5,2) | sí | Tolerancia general con que se evaluó al completar (`config/production.php`): la del producto terminado que va como ingrediente y la de las líneas de MP completadas antes de la tolerancia por familia. Nula mientras está abierta y en las completadas antes de la columna (no se marcan) |

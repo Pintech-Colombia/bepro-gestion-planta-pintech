@@ -29,6 +29,7 @@ class ProductVariantController extends Controller
 
         $validated = $request->validated();
         $validated['product_id'] = $product->id;
+        $validated['unit_of_measure_id'] = $product->unit_of_measure_id;
 
         DB::transaction(function () use ($validated, $product): void {
             ProductVariant::create($validated);

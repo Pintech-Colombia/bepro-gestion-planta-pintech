@@ -21,6 +21,11 @@ class SubmitProductionOrderForReviewRequest extends FormRequest
         return $this->user()?->can('submitForReview', $this->route('production_order')) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->pinFixedKgPerUnit();
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -74,7 +79,7 @@ class SubmitProductionOrderForReviewRequest extends FormRequest
                 'packaging_end_time' => 'hora de fin de envasado',
                 'responsible_name' => 'responsable',
                 'spillage_quantity' => 'derrame (kg)',
-                'density_kg_per_gallon' => 'peso por galón (kg/gal)',
+                'density_kg_per_gallon' => $this->kgPerUnitAttribute(),
                 'remnant_quantity_kg' => 'sobrante pesado (kg)',
                 'remnant_notes' => 'observaciones del saldo',
                 'notes' => 'observaciones',

@@ -77,6 +77,8 @@ class Product extends Model
     /** @use HasFactory<ProductFactory> */
     use HasAuditDescription, HasFactory, LogsActivity;
 
+    public const UNIT_LOCKED_MESSAGE = 'No se puede cambiar la unidad: el producto ya tiene fórmulas, órdenes de producción o presentaciones con historial, y todo eso está en la unidad actual.';
+
     protected string $auditLabel = 'Producto';
 
     protected string $auditIdentifierAttribute = 'name';
@@ -199,5 +201,37 @@ class Product extends Model
     public function variants(): HasMany
     {
         return $this->hasMany(ProductVariant::class, 'product_id')->chaperone();
+    }
+
+    /**
+     * Los kilos de una unidad del producto cuando su unidad es de peso (1 en kg): la OP y el costo como insumo los toman
+     * de aquí y nadie los digita. `null` en las demás unidades (galón, litro, unidad), donde el peso por unidad se digita
+     * en la OP y, como referencia, en el producto. Todo lo que el sistema guarda «por galón» (`*_gallons`,
+     * `density_kg_per_gallon`, `cost_per_gallon`) es en realidad por unidad del producto.
+     */
+    public function fixedKgPerUnit(): ?string
+    {
+        return $this->unitOfMeasure?->kgPerUnit();
+    }
+
+    /** El nombre de su unidad para los mensajes («galón», «kilogramo», «litro»). */
+    public function unitName(): string
+    {
+        $name = $this->unitOfMeasure?->name;
+
+        return $name !== null && $name !== '' ? mb_strtolower($name) : __('unidad');
+    }
+
+    /**
+     * Si la unidad ya no se puede cambiar: sus fórmulas son por una unidad, sus OP y saldos están en ella y el contenido de
+     * sus presentaciones también. Cambiarla reinterpretaría todo eso.
+     */
+    public function unitLocked(): bool
+    {
+        return $this->formulas()->exists()
+            || $this->productionOrders()->exists()
+            || $this->variants()->withExists(ProductVariant::HISTORY_RELATIONS)->get()->contains(
+                fn (ProductVariant $variant): bool => $variant->hasHistory()
+            );
     }
 }

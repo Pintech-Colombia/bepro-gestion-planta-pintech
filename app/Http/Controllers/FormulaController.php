@@ -98,6 +98,8 @@ class FormulaController extends Controller
             'details.rawMaterial:id,code,current_price',
             'details.unitOfMeasure:id,name,symbol',
             'details.product',
+            // La unidad del producto nombra el peso que le falta a una línea que no se puede costear.
+            'details.product.unitOfMeasure:id,name',
             'details.costingVariant:id,presentation_label',
             'createdBy:id,name',
         ]);
@@ -147,7 +149,7 @@ class FormulaController extends Controller
         foreach ($costs as $lineId => $cost) {
             if ($cost['reason'] !== null) {
                 $line = $formula->details->firstWhere('id', $lineId);
-                $costs[$lineId]['reason'] = $this->productLineCost->reasonLabel($cost['reason'], (string) $line?->product?->name);
+                $costs[$lineId]['reason'] = $this->productLineCost->reasonLabel($cost['reason'], (string) $line?->product?->name, $line?->product?->unitName() ?? __('unidad'));
             }
         }
 

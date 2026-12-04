@@ -37,7 +37,7 @@ beforeEach(function () {
     $this->actingAs($this->user);
 
     $category = ProductCategory::create(['name' => 'Test Category']);
-    $uom = UnitOfMeasure::create(['code' => 'gal', 'name' => 'Galon', 'symbol' => 'gal']);
+    $uom = UnitOfMeasure::create(['code' => 'gal', 'name' => 'Galón', 'symbol' => 'gal']);
 
     $this->product = Product::create([
         'name' => 'Test Product',

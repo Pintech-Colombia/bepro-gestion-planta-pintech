@@ -49,7 +49,8 @@ class UpdateProductVariantAction
                 }
             }
 
-            $locked->update($validated);
+            // La unidad es la del producto (la presentación no tiene una propia): una vieja distinta se corrige al editar.
+            $locked->update([...$validated, 'unit_of_measure_id' => $product->unit_of_measure_id]);
             $this->productionCostRecalculationService->repriceEditedVariant($product, $locked);
 
             return null;

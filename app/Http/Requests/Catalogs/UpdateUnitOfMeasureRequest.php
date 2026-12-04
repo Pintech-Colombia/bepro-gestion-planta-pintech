@@ -69,6 +69,31 @@ class UpdateUnitOfMeasureRequest extends StoreUnitOfMeasureRequest
                         $unit->to_liter_conversion !== null ? 'to_liter_conversion' : 'to_kg_conversion',
                         __('Esta unidad está en uso: puedes corregir su equivalencia, pero no pasarla de volumen a peso (ni al revés) ni dejarla sin equivalencia. Para otra base, crea otra unidad.'),
                     );
+
+                    return;
+                }
+
+                // La primera equivalencia sí se puede dar, salvo la de peso a la unidad de un producto: sus kilos por
+                // unidad pasarían de digitarse en cada OP a ser fijos, y sus OP y saldos ya guardados no los cambian.
+                if ($currentBasis === null && $this->incomingBasis($unit) === 'kg' && $unit->products()->exists()) {
+                    $validator->errors()->add(
+                        'to_kg_conversion',
+                        __('Esta unidad es la de un producto: no puede pasar a ser de peso, porque su peso por unidad dejaría de digitarse. Para un producto en kilos, usa una unidad de peso.'),
+                    );
+                }
+            },
+            // La equivalencia a kilos de la unidad de un producto son sus kilos por unidad, con 4 decimales: una que no
+            // cabe (0,000001) los dejaría en 0.
+            function (Validator $validator): void {
+                $unit = $this->route('unit_of_measure');
+                $toKg = $this->input('to_kg_conversion');
+
+                if (! $unit instanceof UnitOfMeasure || $validator->errors()->isNotEmpty() || $toKg === null || $toKg === '') {
+                    return;
+                }
+
+                if (! UnitOfMeasure::fitsDensityScale($toKg) && $unit->products()->exists()) {
+                    $validator->errors()->add('to_kg_conversion', __('Esta unidad es la de un producto: su equivalencia a kilos debe caber en 4 decimales (son sus kilos por unidad).'));
                 }
             },
             function (Validator $validator): void {

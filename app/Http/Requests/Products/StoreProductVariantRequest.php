@@ -7,7 +7,6 @@ namespace App\Http\Requests\Products;
 use App\Enums\NumberType;
 use App\Enums\RawMaterialType;
 use App\Enums\TextFormat;
-use App\Http\Requests\Concerns\CatalogSelectionRules;
 use App\Http\Requests\Concerns\NormalizesText;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -18,12 +17,11 @@ use Illuminate\Validation\Rule;
 
 /**
  * Crear y editar una presentación validan igual (`UpdateProductVariantRequest` hereda de esta): al editar, la variante
- * actual sale de la ruta y conserva lo suyo (su código, su presentación y la unidad, el envase o la etiqueta aunque se
- * hayan desactivado); al crear no hay variante actual y todo debe estar activo y libre.
+ * actual sale de la ruta y conserva lo suyo (su código, su presentación y el envase o la etiqueta aunque se hayan
+ * desactivado); al crear no hay variante actual y todo debe estar activo y libre.
  */
 class StoreProductVariantRequest extends FormRequest
 {
-    use CatalogSelectionRules;
     use NormalizesText;
 
     public function authorize(): bool
@@ -45,7 +43,7 @@ class StoreProductVariantRequest extends FormRequest
 
         return [
             'code' => ['bail', 'required', 'string', 'max:80', ...TextFormat::Code->rules(), Rule::unique('product_variants', 'code')->ignore($current?->id)],
-            'unit_of_measure_id' => $this->activeOrCurrentRules('unit_of_measures', 'unit_of_measure_id', $current?->unit_of_measure_id),
+            // Sin unidad propia: el contenido va en la unidad del producto y la presentación la copia al guardarse.
             'presentation_value' => ['bail', 'required', ...NumberType::Quantity->rules(ProductVariant::MAX_PRESENTATION_VALUE), 'gt:0'],
             // La presentación identifica la variante: única dentro del producto sin distinguir mayúsculas, contando las
             // desactivadas (esas se reactivan, no se repiten). La cuida también el índice de la base.

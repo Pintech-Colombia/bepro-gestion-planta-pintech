@@ -11,6 +11,7 @@ use App\Http\Requests\Concerns\CatalogSelectionRules;
 use App\Http\Requests\Concerns\NormalizesText;
 use App\Models\Product;
 use App\Models\QuotationItem;
+use App\Models\UnitOfMeasure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -49,8 +50,9 @@ class StoreProductRequest extends FormRequest
             // El CIF es un recargo sobre el costo (costo × (1 + CIF)): puede pasar de 100 %, hasta el tope de su columna.
             'cif_percentage' => ['bail', 'required', ...NumberType::Percentage->rules(), 'min:0'],
             'price_threshold' => ['bail', 'required', ...NumberType::Percentage->rules('100'), 'min:0'],
-            // Kg por galón para la lista de precios cuando el producto va dentro de la fórmula de otro. No es un costo:
-            // lo edita quien edita el producto. Mismas reglas que la densidad de la OP.
+            // Kilos por unidad del producto (por galón en pintura) para la lista de precios cuando el producto va dentro de
+            // la fórmula de otro. No es un costo: lo edita quien edita el producto. Mismas reglas que la densidad de la OP.
+            // En una unidad de peso no va (`assertProductUnit`).
             'reference_density_kg_per_gallon' => ['bail', 'nullable', ...NumberType::Density->rules(), 'min:0.0001'],
             // Un decimal y el tope de cada medición, los mismos que al medir en la OP (PRD-01).
             'quality_viscosity_lower' => ['bail', 'nullable', ...QualityMeasurement::Viscosity->rules()],
@@ -80,7 +82,41 @@ class StoreProductRequest extends FormRequest
                 $this->assertQualityRange($validator, 'quality_fineness_lower', 'quality_fineness_upper', QualityMeasurement::Fineness->label());
                 $this->assertQualityRange($validator, 'quality_solids_lower', 'quality_solids_upper', QualityMeasurement::Solids->label());
             },
+            fn (Validator $validator) => $this->assertProductUnit($validator),
         ];
+    }
+
+    /**
+     * La unidad del producto. Cualquiera del catálogo sirve; en una de peso los kilos por unidad son su equivalencia, así
+     * que debe caber en la escala del peso por unidad y el producto no lleva peso de referencia. Con historial (fórmulas,
+     * OP, presentaciones usadas) ya no cambia: todo eso está en la unidad actual.
+     */
+    protected function assertProductUnit(Validator $validator): void
+    {
+        if ($validator->errors()->has('unit_of_measure_id') || ! is_numeric($this->input('unit_of_measure_id'))) {
+            return;
+        }
+
+        $unitId = (int) $this->input('unit_of_measure_id');
+        $product = $this->route('product');
+
+        if ($product instanceof Product && $product->unit_of_measure_id !== $unitId && $product->unitLocked()) {
+            $validator->errors()->add('unit_of_measure_id', __(Product::UNIT_LOCKED_MESSAGE));
+
+            return;
+        }
+
+        $unit = UnitOfMeasure::query()->find($unitId, ['id', 'symbol', 'to_kg_conversion']);
+
+        if ($unit === null || ! $unit->isMass()) {
+            return;
+        }
+
+        if ($unit->kgPerUnit() === null) {
+            $validator->errors()->add('unit_of_measure_id', __('La equivalencia de :unit a kilos es demasiado pequeña para un producto: usa una unidad más grande (kg).', ['unit' => $unit->symbol]));
+        } elseif ($this->input('reference_density_kg_per_gallon') !== null && ! $validator->errors()->has('reference_density_kg_per_gallon')) {
+            $validator->errors()->add('reference_density_kg_per_gallon', __('Un producto en :unit no lleva peso de referencia: sus kilos por unidad salen de la unidad.', ['unit' => $unit->symbol]));
+        }
     }
 
     /**
