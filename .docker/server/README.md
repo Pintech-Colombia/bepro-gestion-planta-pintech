@@ -40,6 +40,13 @@ Es automático, con el workflow `cd` de GitHub Actions:
 
 **Aprobar producción:** Actions → la corrida de `cd` → «Review deployments» → `production` → «Approve and deploy».
 
+**Correrlo a mano (solo `develop`):** Actions → `cd` → «Run workflow» → `develop`. Hace lo mismo que un merge, con el
+último commit de `develop`. Sirve cuando la corrida del merge no pudo arrancar: si GitHub Actions está caído, la corrida
+queda en «startup failure» y GitHub no deja relanzarla. Esperar a que vuelva
+([githubstatus.com](https://www.githubstatus.com)) y correrlo a mano. Desde otra rama no hace nada. En `main` no se
+habilita todavía: una segunda corrida de un hotfix se saltaría staging (B70). Si una corrida de `main` falló a medias,
+usar «Re-run failed jobs» en esa misma corrida, nunca «Re-run all jobs».
+
 Si dos merges a `develop` corren a la vez, despliega solo el último: el más viejo lo avisa y deja staging como está.
 
 **Después de un hotfix,** el arreglo tiene que volver a `develop` con otro PR. Si no, el siguiente merge a `develop`
