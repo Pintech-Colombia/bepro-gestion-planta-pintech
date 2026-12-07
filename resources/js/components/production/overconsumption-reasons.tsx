@@ -2,12 +2,35 @@ import { FormField } from '@/components/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { formatKind, formatPercent } from '@/lib/formatters';
 import type {
+    OverconsumptionExplainedBy,
     ProductionOrderFormData,
     ProductionOrderSetData,
 } from '@/types/production-orders';
 
 /** Tope del motivo, el mismo del servidor (`ProductionOrderConsumptionCheck::REASON_MAX_LENGTH`). */
 const REASON_MAX_LENGTH = 500;
+
+/** Por qué un exceso no pide motivo: ya lo explica lo registrado. */
+const EXPLAINED_BY: Record<OverconsumptionExplainedBy, string> = {
+    line_adjustments:
+        'El exceso viene de ajustes de línea, que ya tienen su motivo.',
+    spillage: 'El exceso lo cubre el derrame registrado.',
+    spillage_and_line_adjustments:
+        'El exceso lo cubren el derrame registrado y los ajustes de línea, que ya tienen su motivo.',
+};
+
+/**
+ * El tooltip del badge de exceso: contra lo planeado o, con el lote escalado, contra lo esperado para el lote (el % del
+ * badge se mide contra eso). `scope`: «todos sus pasos y ajustes» o «todas sus líneas».
+ */
+export function excessTitle(
+    row: { batch_scale_percentage: string | null },
+    scope: string,
+): string {
+    return row.batch_scale_percentage === null
+        ? `Se pasó de lo planeado (${scope})`
+        : `Se pasó de lo esperado para el lote al ${formatPercent(row.batch_scale_percentage, 1)} (${scope})`;
+}
 
 /** El exceso como lo dice el servidor, con un decimal: «+43,9%». */
 export function excessLabel(row: { excess_percentage: string }): string {
@@ -20,11 +43,22 @@ export type OverconsumptionReasonRow = {
     label: string | null;
     unit: string | null;
     planned: string;
+    /** Lo planeado × el factor del lote escalado; igual a lo planeado si no se escaló. */
+    expected: string;
+    /** El lote escalado, «125.00»; null si no se escaló. */
+    batch_scale_percentage: string | null;
     consumed: string;
     excess_percentage: string;
     tolerance_percentage: string;
-    /** false: el exceso viene de ajustes de línea, que ya traen su motivo (solo materias primas). */
+    /** false: el exceso lo cubren ajustes de línea o el derrame registrado (`explained_by`). */
     needs_reason: boolean;
+    /** Las cifras con que se pidió el motivo (con el derrame, sin los ajustes de línea): las mismas del 422. */
+    reason_consumed: string;
+    reason_expected: string;
+    reason_batch_scale_percentage: string | null;
+    reason_excess_percentage: string;
+    spillage_in_scale: boolean;
+    explained_by?: OverconsumptionExplainedBy | null;
     reason: string | null;
     extra_cost?: string | null;
 };
@@ -113,12 +147,45 @@ export function OverconsumptionReasons({
         return null;
     }
 
-    const summary = (row: OverconsumptionReasonRow) =>
-        `${formatKind(row.consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${formatKind(row.planned, 'quantity')} planeados (${excessLabel(row)}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
+    // Las cifras como las dice el servidor. Lo que pide motivo, con las que lo pidieron (el 422: con el derrame y sin
+    // los ajustes de línea); lo que se pasa sin pedirlo, con las de la alerta.
+    const figures = (row: OverconsumptionReasonRow) =>
+        row.needs_reason
+            ? {
+                  consumed: row.reason_consumed,
+                  expected: row.reason_expected,
+                  scale: row.reason_batch_scale_percentage,
+                  excess: row.reason_excess_percentage,
+                  withSpillage: row.spillage_in_scale,
+              }
+            : {
+                  consumed: row.consumed,
+                  expected: row.expected,
+                  scale: row.batch_scale_percentage,
+                  excess: row.excess_percentage,
+                  withSpillage: false,
+              };
 
+    // Contra qué se midió: lo planeado o, con el lote escalado, lo esperado para el lote.
+    const summary = (row: OverconsumptionReasonRow) => {
+        const { consumed, expected, scale, excess, withSpillage } =
+            figures(row);
+        const base =
+            scale === null
+                ? `${formatKind(row.planned, 'quantity')} planeados`
+                : `${formatKind(expected, 'quantity')} esperados con el lote al ${formatPercent(scale, 1)}${withSpillage ? ' (derrame incluido)' : ''}, ${formatKind(row.planned, 'quantity')} planeados`;
+
+        return `${formatKind(consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${base} (${excessLabel({ excess_percentage: excess })}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
+    };
+
+    const explainedBy = (row: OverconsumptionReasonRow) =>
+        EXPLAINED_BY[row.explained_by ?? 'line_adjustments'];
+
+    // El costo es el de la alerta: sin el derrame, porque lo derramado se gastó. Si las cifras de arriba lo incluyeron
+    // (el motivo se pidió con él), se dice, para que el costo no parezca de otro exceso.
     const extraCost = (row: OverconsumptionReasonRow) =>
         showCosts && row.extra_cost != null
-            ? ` · Costo del exceso: ${formatKind(row.extra_cost, 'cost')}`
+            ? ` · Costo del exceso${row.needs_reason && row.spillage_in_scale ? ' (lo derramado cuenta como gasto)' : ''}: ${formatKind(row.extra_cost, 'cost')}`
             : '';
 
     return (
@@ -141,7 +208,7 @@ export function OverconsumptionReasons({
                                 {row.reason ??
                                     (row.needs_reason
                                         ? 'Sin motivo registrado.'
-                                        : 'El exceso viene de ajustes de línea, que ya tienen su motivo.')}
+                                        : explainedBy(row))}
                             </p>
                         </li>
                     ))}
@@ -185,8 +252,8 @@ export function OverconsumptionReasons({
                             key={row.id}
                             className="text-sm text-muted-foreground"
                         >
-                            {labelOf(row.id)}: {summary(row)}. El exceso viene
-                            de ajustes de línea, que ya tienen su motivo.
+                            {labelOf(row.id)}: {summary(row)}.{' '}
+                            {explainedBy(row)}
                         </p>
                     ))}
                 </div>

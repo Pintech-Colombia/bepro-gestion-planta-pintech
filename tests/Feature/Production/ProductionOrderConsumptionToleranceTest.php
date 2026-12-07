@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
+use App\Enums\ProductionOrderProductLineOrigin;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
 use App\Models\Alert;
@@ -17,6 +18,7 @@ use App\Models\ProductionOrderConsumptionReason;
 use App\Models\ProductionOrderDetail;
 use App\Models\ProductionOrderLineAdjustment;
 use App\Models\ProductionOrderPackagingPlan;
+use App\Models\ProductionOrderProductLine;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
@@ -156,12 +158,13 @@ function toleranceLine(object $test, RawMaterial $material, int $step, string $p
 }
 
 /**
- * Lo que entrega la planta: lo real de cada línea (S-7 paso 1, S-11, S-7 paso 3) y 20 galones envasados.
+ * Lo que entrega la planta: lo real de cada línea (S-7 paso 1, S-11, S-7 paso 3) y los galones envasados (20 si no se
+ * dice).
  *
  * @param  array<int, string>  $reasons  id de la materia prima => motivo
  * @return array<string, mixed>
  */
-function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7Step3, array $reasons = []): array
+function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7Step3, array $reasons = [], int $units = 20): array
 {
     return [
         'ingredients' => [
@@ -169,7 +172,7 @@ function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7
             ['id' => $test->s11Step2->id, 'actual_quantity' => $s11],
             ['id' => $test->s7Step3->id, 'actual_quantity' => $s7Step3],
         ],
-        'packaging' => [['id' => $test->plan->id, 'actual_units' => 20]],
+        'packaging' => [['id' => $test->plan->id, 'actual_units' => $units]],
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->admin->id,
         'responsible_name' => 'Operario',
@@ -637,4 +640,238 @@ it('the evaluation uses the tolerances it is given, the same ones completing sto
 
     expect($row['tolerance_percentage'])->toBe('10.00')
         ->and($row['exceeds'])->toBeTrue();
+});
+
+// ─── 8. Lote escalado ─────────────────────────────────────────────────────────────────────────────────────────────
+// La planta hizo un lote más grande que el planeado (la OP 378 en papel: 5 bidones en vez de 4). Con 20 galones
+// proyectados, S-7 60 kg y S-11 10 kg: 25 galones parejos son S-7 75 y S-11 12,5.
+
+it('the batch scale is the smallest growth of the yield and of every raw material, never below 1', function (string $s7Step1, string $s11, string $s7Step3, string $yield, string $scale) {
+    $actual = [$this->s7Step1->id => $s7Step1, $this->s11Step2->id => $s11, $this->s7Step3->id => $s7Step3];
+
+    expect(app(ProductionOrderConsumptionCheck::class)->batchScale($this->order->fresh(), $yield, $actual))->toBe($scale);
+})->with([
+    'one more drum: everything grew 25 %' => ['37.5', '12.5', '37.5', '25', '1.25000000'],
+    'grew evenly and S-7 a bit more' => ['42.5', '12.5', '42.5', '25', '1.25000000'],
+    'the yield grew less than the materials' => ['37.5', '12.5', '37.5', '22', '1.10000000'],
+    'only S-7 grew: stretched with one input' => ['37.5', '10', '37.5', '24', '1'],
+    'more came out without using more' => ['30', '10', '30', '21.5', '1'],
+    'a spill: less came out' => ['30', '10', '30', '18', '1'],
+    'without a yield' => ['37.5', '12.5', '37.5', '0', '1'],
+]);
+
+it('a batch scaled evenly asks for no reason and the order shows the scale', function () {
+    toleranceSubmit($this, tolerancePayload($this, '37.5', '12.5', '37.5', units: 25))
+        ->assertSessionHasNoErrors();
+
+    $shown = toleranceShownOrder($this, $this->admin);
+
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview)
+        ->and(ProductionOrderConsumptionReason::query()->count())->toBe(0)
+        ->and($shown['batch_scale_percentage'])->toBe('125.00')
+        ->and($shown['overconsumption'])->toBe([]);
+});
+
+it('the remnant counts in the yield that scales the batch', function () {
+    // 20 galones envasados + 25 kg de sobrante a 5 kg por galón = 25 galones.
+    toleranceSubmit($this, [...tolerancePayload($this, '37.5', '12.5', '37.5'), 'remnant_quantity_kg' => '25'])
+        ->assertSessionHasNoErrors();
+
+    expect(toleranceShownOrder($this, $this->admin)['batch_scale_percentage'])->toBe('125.00');
+});
+
+it('in a scaled batch the excess is measured against what is expected for it', function () {
+    toleranceSubmit($this, tolerancePayload($this, '42.5', '12.5', '42.5', units: 25))
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 85 kg de 75 esperados con el lote al 125%, 60 planeados (+13,3%). Se pasó más del 10% de lo esperado para el lote: escribe el motivo.')
+        ->and(session('errors')->has("overconsumption_reasons.{$this->s11->id}"))->toBeFalse();
+});
+
+it('a batch stretched with one raw material is measured against the plan, as without the scale', function () {
+    toleranceSubmit($this, tolerancePayload($this, '37.5', '10', '37.5', units: 24))
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 75 kg de 60 planeados (+25%). Se pasó más del 10% de lo planeado: escribe el motivo.');
+});
+
+it('a batch scaled evenly creates no alert when completed', function () {
+    toleranceComplete($this, tolerancePayload($this, '37.5', '12.5', '37.5', units: 25))
+        ->assertSessionHasNoErrors();
+
+    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->exists())->toBeFalse();
+});
+
+it('the alert and the extra cost of a scaled batch count only what passed the expected', function () {
+    toleranceComplete($this, tolerancePayload($this, '42.5', '12.5', '42.5', [$this->s7->id => 'Viscosidad'], 25))
+        ->assertSessionHasNoErrors();
+
+    $alert = Alert::query()->where('type', AlertType::Sobreconsumo)->sole();
+    $row = toleranceShownOrder($this, $this->admin)['overconsumption'][0];
+
+    // 85 kg contra 75 esperados: el exceso son 10 kg × $1.000, no los 25 sobre lo planeado.
+    expect($alert->message)->toContain('S-7 +13,3% (85 kg de 75 esperados con el lote al 125%, 60 planeados, +$10.000)')
+        ->and($row)->toMatchArray([
+            'planned' => '60.0000',
+            'expected' => '75.0000',
+            'batch_scale_percentage' => '125.00',
+            'consumed' => '85.0000',
+            'excess_percentage' => '13.33',
+            'extra_cost' => '10000.0000',
+        ]);
+});
+
+// ─── 9. El derrame en el lote escalado ────────────────────────────────────────────────────────────────────────────
+// El derrame registrado ya explica su parte: no pide motivo, pero la alerta lo cuenta porque se gastó. A 5 kg por galón,
+// 20 kg de derrame son 4 galones: un lote de 25 del que se envasan 21.
+
+it('a spill in a scaled batch asks for no reason, but the alert counts it', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '37.5', '12.5', '37.5', units: 21), 'spillage_quantity' => '20'])
+        ->assertSessionHasNoErrors();
+
+    $shown = toleranceShownOrder($this, $this->admin);
+    $s7 = collect($shown['overconsumption'])->firstWhere('raw_material_id', $this->s7->id);
+
+    // Sin el derrame salieron 21 de 20 galones (105 %); con él, 25 (125 %).
+    expect(ProductionOrderConsumptionReason::query()->count())->toBe(0)
+        ->and($shown['batch_scale_percentage'])->toBe('105.00')
+        ->and($shown['batch_scale_with_spillage_percentage'])->toBe('125.00')
+        ->and($s7)->toMatchArray([
+            'expected' => '63.0000',
+            'consumed' => '75.0000',
+            'needs_reason' => false,
+            'explained_by' => ProductionOrderConsumptionCheck::EXPLAINED_BY_SPILLAGE,
+        ]);
+
+    toleranceComplete($this, [...tolerancePayload($this, '37.5', '12.5', '37.5', units: 21), 'spillage_quantity' => '20'])
+        ->assertSessionHasNoErrors();
+
+    // 75 kg contra 63 esperados para 21 galones: 12 kg × $1.000 se gastaron en lo derramado.
+    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->sole()->message)
+        ->toContain('(75 kg de 63 esperados con el lote al 105%, 60 planeados, +$12.000)')
+        ->toContain('Derrame registrado: 20 kg.');
+});
+
+it('a spill does not cover an excess beyond what is expected for the whole batch', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '42.5', '12.5', '42.5', units: 21), 'spillage_quantity' => '20'])
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 85 kg de 75 esperados con el lote al 125% (derrame incluido), 60 planeados (+13,3%). Se pasó más del 10% de lo esperado para el lote: escribe el motivo.');
+});
+
+it('a spill does not scale a batch stretched with one raw material', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '37.5', '10', '37.5'), 'spillage_quantity' => '25'])
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 75 kg de 60 planeados (+25%). Se pasó más del 10% de lo planeado: escribe el motivo.');
+});
+
+it('an excess covered only by line adjustments says so', function () {
+    toleranceAdjustment($this, $this->s7, '10');
+
+    $row = toleranceRow($this, $this->s7, [$this->s7Step1->id => '30', $this->s7Step3->id => '30']);
+
+    expect($row['explained_by'])->toBe(ProductionOrderConsumptionCheck::EXPLAINED_BY_LINE_ADJUSTMENTS);
+});
+
+// ─── 10. Lo que entra por fuera de la fórmula ─────────────────────────────────────────────────────────────────────
+// Un saldo agregado en la orden o un ajuste de línea también salen envasados: lo que salió se cuenta sin ellos, o un
+// desperdicio pasaría por un lote más grande. A 5 kg por galón, 25 kg son 5 galones.
+
+/** Lo que salió: 25 galones a 5 kg por galón, sin derrame. */
+function toleranceOutput(string $yield = '25'): array
+{
+    return ['yield' => $yield, 'spilled' => null, 'density' => '5'];
+}
+
+it('a saldo added in the order does not make wasted materials look like a bigger batch', function () {
+    // Todas las materias primas 20 % por encima y 5 galones de un saldo agregado: salen 25 de 20 proyectados.
+    $actual = [$this->s7Step1->id => '36', $this->s11Step2->id => '12', $this->s7Step3->id => '36'];
+    $check = app(ProductionOrderConsumptionCheck::class);
+
+    expect($check->scales($this->order->fresh(), toleranceOutput('24'), $actual))->toBe(['1.20000000', '1.20000000']);
+
+    $added = ProductionOrderProductLine::create([
+        'production_order_id' => $this->order->id,
+        'product_id' => $this->product->id,
+        'step_order' => 4,
+        'planned_kg' => null,
+        'actual_kg' => '25',
+        'origin' => ProductionOrderProductLineOrigin::Added,
+    ]);
+
+    // Sin el saldo salieron 20 galones de la fórmula: el lote no creció y el 20 % se mide como siempre.
+    expect($check->scales($this->order->fresh(), toleranceOutput(), $actual))->toBe(['1', '1'])
+        ->and($check->scales($this->order->fresh(), toleranceOutput(), $actual, [$added->id => '25']))->toBe(['1', '1']);
+});
+
+it('a line adjustment counts outside the formula, and one that cannot be passed to kilos keeps the scale at 1', function () {
+    $actual = [$this->s7Step1->id => '37.5', $this->s11Step2->id => '12.5', $this->s7Step3->id => '37.5'];
+    $check = app(ProductionOrderConsumptionCheck::class);
+    // 5 kg de S-7 por ajuste: 1 galón. Salen 26: 25 de la fórmula, parejo al 125 %.
+    toleranceAdjustment($this, $this->s7, '5');
+
+    // El kilo de estas pruebas no tiene equivalencia: no se sabe cuánto aportó el ajuste.
+    expect($check->scales($this->order->fresh(), toleranceOutput('26'), $actual))->toBe(['1', '1']);
+
+    $this->kg->update(['to_kg_conversion' => 1]);
+
+    expect($check->scales($this->order->fresh(), toleranceOutput('26'), $actual))->toBe(['1.25000000', '1.25000000']);
+});
+
+it('without the weight per unit, what came in from outside cannot be measured and the scale is 1', function () {
+    $this->kg->update(['to_kg_conversion' => 1]);
+    toleranceAdjustment($this, $this->s7, '5');
+    $actual = [$this->s7Step1->id => '37.5', $this->s11Step2->id => '12.5', $this->s7Step3->id => '37.5'];
+
+    expect(app(ProductionOrderConsumptionCheck::class)->scales($this->order->fresh(), ['yield' => '26', 'spilled' => null, 'density' => null], $actual))
+        ->toBe(['1', '1']);
+});
+
+it('a spill needs the weight per unit when submitting for review', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '30', '10', '30'), 'spillage_quantity' => '20', 'kg_per_product_unit' => null])
+        ->assertSessionHasErrors('kg_per_product_unit');
+
+    expect(session('errors')->first('kg_per_product_unit'))->toContain('para registrar el derrame');
+});
+
+it('the reason message and the screen measure without the line adjustments, as the decision does', function () {
+    // 70 kg de las líneas (pasa 66) más 10 kg de ajuste: el motivo es por 70 contra 60, no por 80.
+    toleranceAdjustment($this, $this->s7, '10');
+
+    toleranceSubmit($this, tolerancePayload($this, '40', '10', '30'))
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 70 kg de 60 planeados (+16,7%). Se pasó más del 10% de lo planeado: escribe el motivo.');
+
+    toleranceSubmit($this, tolerancePayload($this, '40', '10', '30', [$this->s7->id => 'Viscosidad']))
+        ->assertSessionHasNoErrors();
+
+    expect(toleranceShownOrder($this, $this->admin)['overconsumption'][0])->toMatchArray([
+        'consumed' => '80.0000',
+        'excess_percentage' => '33.33',
+        'reason_consumed' => '70.0000',
+        'reason_excess_percentage' => '16.67',
+        'needs_reason' => true,
+    ]);
+});
+
+it('with a 0 % tolerance, the raw material that sets the scale is not over by the rounding of the scale', function () {
+    config(['production.consumption_tolerance_percentage' => '0.00']);
+    // S-7 80 de 60: el factor es 4 ÷ 3, que a 8 decimales queda por debajo. Sin redondear lo esperado sería 79,9999998.
+    $actual = [$this->s7Step1->id => '40', $this->s11Step2->id => '14', $this->s7Step3->id => '40'];
+    $check = app(ProductionOrderConsumptionCheck::class);
+    [$scale] = $check->scales($this->order->fresh(), toleranceOutput('28'), $actual);
+
+    $rows = collect($check->evaluate($this->order->fresh(), $actual, null, null, $scale, $scale))->keyBy('raw_material_id');
+
+    expect($scale)->toBe('1.33333333')
+        ->and($rows[$this->s7->id]['expected'])->toBe('80.0000')
+        ->and($rows[$this->s7->id]['needs_reason'])->toBeFalse()
+        ->and($rows[$this->s11->id]['needs_reason'])->toBeTrue();
 });

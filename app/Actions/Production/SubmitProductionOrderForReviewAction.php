@@ -47,6 +47,8 @@ class SubmitProductionOrderForReviewAction
                 (int) $user->id,
                 $data['product_lines'] ?? [],
                 $data['product_overconsumption_reasons'] ?? [],
+                // Lo que salió y lo derramado, para medir el lote escalado: se guardan después, con los datos de planta.
+                output: $this->completionLines->outputFromData($lockedOrder, $data),
             );
 
             // Lo real gastado de cada producto y, por lote, lo que quedó pesado. Toda línea de la fórmula con alguna fuente.

@@ -22,7 +22,7 @@ class SaveProductionOrderOperationalDataAction
     public function execute(ProductionOrder $order, array $data): ProductionOrder
     {
         $density = $data['kg_per_product_unit'] ?? $order->kg_per_product_unit;
-        $remnantQuantity = $this->completionLines->remnantQuantity($data['remnant_quantity_kg'] ?? null, $density);
+        $remnantQuantity = $this->completionLines->remnantFromData($order, $data);
 
         // Los kilos y el peso por unidad caben cada uno en su columna, las unidades que salen de ellos pueden no caber.
         if ($remnantQuantity !== null) {

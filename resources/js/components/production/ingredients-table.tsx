@@ -3,7 +3,10 @@ import { Fragment } from 'react';
 import { DecimalInput } from '@/components/decimal-input';
 import { FormError } from '@/components/form-field';
 import { FormattedNumber } from '@/components/formatted-number';
-import { excessLabel } from '@/components/production/overconsumption-reasons';
+import {
+    excessLabel,
+    excessTitle,
+} from '@/components/production/overconsumption-reasons';
 import { orderByStep } from '@/lib/production-consumption';
 import { pillClasses, toneClasses } from '@/lib/tones';
 import type {
@@ -140,7 +143,12 @@ export function IngredientsTable({
                                             ) && (
                                                 <span
                                                     className={`${pillClasses} ${toneClasses.warning}`}
-                                                    title="Se pasó de lo planeado (todos sus pasos y ajustes)"
+                                                    title={excessTitle(
+                                                        exceeding.get(
+                                                            ingredient.raw_material_id,
+                                                        )!,
+                                                        'todos sus pasos y ajustes',
+                                                    )}
                                                 >
                                                     {excessLabel(
                                                         exceeding.get(
@@ -275,7 +283,10 @@ function ProductRow({
                         {exceeding && (
                             <span
                                 className={`${pillClasses} ${toneClasses.warning}`}
-                                title="Se pasó de lo planeado (todas sus líneas)"
+                                title={excessTitle(
+                                    exceeding,
+                                    'todas sus líneas',
+                                )}
                             >
                                 {excessLabel(exceeding)}
                             </span>

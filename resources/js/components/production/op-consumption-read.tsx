@@ -5,6 +5,7 @@ import Heading from '@/components/heading';
 import { LineAdjustmentsPanel } from '@/components/production/line-adjustments-panel';
 import {
     excessLabel,
+    excessTitle,
     OverconsumptionReasons,
 } from '@/components/production/overconsumption-reasons';
 import { ToneBadge } from '@/components/tone-badge';
@@ -34,6 +35,7 @@ type ConsumptionRow = {
     name: string;
     isProduct: boolean;
     excess: string | null;
+    excessTitle: string | null;
     planned: string | number | null;
     actual: string | number | null;
     unit: string | null;
@@ -96,6 +98,9 @@ export function OpConsumptionRead({
                         `MP #${ingredient.raw_material_id}`,
                     isProduct: false,
                     excess: excess ? excessLabel(excess) : null,
+                    excessTitle: excess
+                        ? excessTitle(excess, 'todos sus pasos y ajustes')
+                        : null,
                     planned:
                         ingredient.display_quantity ??
                         ingredient.planned_quantity,
@@ -117,6 +122,9 @@ export function OpConsumptionRead({
                     name: line.product_name ?? `PT #${line.product_id}`,
                     isProduct: true,
                     excess: excess ? excessLabel(excess) : null,
+                    excessTitle: excess
+                        ? excessTitle(excess, 'todas sus líneas')
+                        : null,
                     planned: line.planned_kg,
                     actual: actualKg,
                     unit: 'kg',
@@ -159,7 +167,7 @@ export function OpConsumptionRead({
                     {row.excess && (
                         <ToneBadge
                             tone="warning"
-                            title="Se pasó de lo planeado (todos sus pasos y ajustes)"
+                            title={row.excessTitle ?? undefined}
                         >
                             {row.excess}
                         </ToneBadge>

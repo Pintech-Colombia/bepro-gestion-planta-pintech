@@ -237,6 +237,35 @@ trait ProductionConsumptionRules
     }
 
     /**
+     * Un derrame registrado necesita el peso por unidad del producto, como el sobrante: con él se pasa a galones para
+     * medir el lote escalado (`ProductionOrderConsumptionCheck`). Sin él, el derrame no contaría y se pedirían motivos
+     * que el derrame ya explica. Al completar el peso ya es obligatorio.
+     *
+     * @return callable(Validator): void
+     */
+    protected function spillageWeightCheck(): callable
+    {
+        return function (Validator $validator): void {
+            if ($validator->errors()->hasAny(['spillage_quantity', 'kg_per_product_unit'])) {
+                return;
+            }
+
+            $lines = app(ProductionOrderCompletionLines::class);
+
+            if (! $lines->hasRemnant($this->input('spillage_quantity'))) {
+                return;
+            }
+
+            if ($lines->remnantQuantity($this->input('spillage_quantity'), $this->input('kg_per_product_unit')) === null) {
+                $order = $this->route('production_order');
+                $validator->errors()->add('kg_per_product_unit', __('Digita el peso por :unit para registrar el derrame.', [
+                    'unit' => $order instanceof ProductionOrder ? $order->loadMissing('product.unitOfMeasure')->product?->unitName() : __('unidad'),
+                ]));
+            }
+        };
+    }
+
+    /**
      * D-OPL1: no se entrega una OP sin envasar nada ni dejar saldo. Va antes de la regla de rendimiento, que con todo en
      * 0 daría un «esperado: 0» que no explica el problema. Corre solo con los datos ya válidos.
      *

@@ -91,6 +91,55 @@ class ProductionOrderCompletionLines
     }
 
     /**
+     * Lo que salió de lo enviado al entregar la orden, antes de guardarlo: el rendimiento real (envasado + sobrante, lo
+     * mismo que guarda `SaveProductionOrderOperationalDataAction`), los galones del derrame y el peso por unidad (el
+     * enviado o, si no viene, el de la orden). Con esto se mide el lote escalado (`ProductionOrderConsumptionCheck`); el
+     * derrame no entra al rendimiento ni al costo.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{yield: string, spilled: string|null, density: string|null}
+     */
+    public function outputFromData(ProductionOrder $order, array $data): array
+    {
+        $density = $data['kg_per_product_unit'] ?? $order->kg_per_product_unit;
+
+        return [
+            'yield' => $this->realYield($order, $data['packaging'] ?? [], $this->remnantFromData($order, $data)),
+            'spilled' => $this->remnantQuantity($data['spillage_quantity'] ?? null, $density),
+            'density' => $density !== null && $density !== '' ? (string) $density : null,
+        ];
+    }
+
+    /**
+     * Lo mismo con lo guardado en una orden entregada: `actual_quantity` (envasado + sobrante), el derrame y el peso por
+     * unidad. Sin rendimiento guardado, null.
+     *
+     * @return array{yield: string, spilled: string|null, density: string|null}|null
+     */
+    public function storedOutput(ProductionOrder $order): ?array
+    {
+        if ($order->actual_quantity === null) {
+            return null;
+        }
+
+        return [
+            'yield' => (string) $order->actual_quantity,
+            'spilled' => $this->remnantQuantity($order->spillage_quantity, $order->kg_per_product_unit),
+            'density' => $order->kg_per_product_unit !== null ? (string) $order->kg_per_product_unit : null,
+        ];
+    }
+
+    /**
+     * Los galones del sobrante enviado: sus kilos ÷ el peso por unidad enviado o, si no viene, el de la orden.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function remnantFromData(ProductionOrder $order, array $data): ?string
+    {
+        return $this->remnantQuantity($data['remnant_quantity_kg'] ?? null, $data['kg_per_product_unit'] ?? $order->kg_per_product_unit);
+    }
+
+    /**
      * El rendimiento real: lo envasado más los galones del sobrante. No se digita: es la única cuenta para lo que se
      * guarda, el tope de 9,99 veces lo proyectado y el reparto del costo. Una OP de la que salen menos galones que los
      * proyectados no es un error: es lo que salió.
@@ -135,7 +184,8 @@ class ProductionOrderCompletionLines
 
     /**
      * Los galones de un sobrante pesado: la planta digita kilos y los galones definen el reparto de costos. Solo el
-     * servidor los calcula, y solo aquí. `null` si no hay kilos mayores a 0 o no hay peso por galón.
+     * servidor los calcula, y solo aquí (también los del derrame). `null` si no hay kilos mayores a 0 o no hay peso por
+     * galón.
      */
     public function remnantQuantity(mixed $kilos, mixed $density): ?string
     {

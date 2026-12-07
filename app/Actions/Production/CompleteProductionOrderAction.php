@@ -87,6 +87,8 @@ class CompleteProductionOrderAction
                 $data['product_overconsumption_reasons'] ?? [],
                 // El mismo % que se guarda en las líneas: calculado una vez, no puede diferir del que decidió los motivos.
                 $lineTolerances,
+                // Lo que salió y lo derramado, para medir el lote escalado: se guardan después, con los datos de planta.
+                $this->completionLines->outputFromData($lockedOrder, $data),
             );
 
             // Lo real gastado de cada producto y, por lote, lo que quedó pesado. Toda línea de la fórmula con alguna fuente.
