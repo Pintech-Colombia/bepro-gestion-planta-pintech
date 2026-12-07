@@ -85,8 +85,6 @@ const AUDIT_EXCLUDED_ATTRIBUTES = [
     ],
     ProductionOrder::class => [
         'product_id' => AUDIT_FIXED,
-        'formula_id' => AUDIT_FIXED,
-        'warehouse_id' => AUDIT_FIXED,
         'yield_real_quantity' => AUDIT_CALCULATED,
         'yield_theoretical_quantity' => AUDIT_CALCULATED,
         'yield_variance_quantity' => AUDIT_CALCULATED,

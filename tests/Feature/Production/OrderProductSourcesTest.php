@@ -1550,3 +1550,130 @@ it('reads the origin remnant and cost of a lot once per request, however many pl
     // Una vez el saldo y una vez el costo de la OP de origen (más las de la propia orden, que no dependen del lote).
     expect($lookups)->toBeLessThanOrEqual(4);
 });
+
+/*
+ * Editar la orden pendiente (UpdateProductionOrderAction): las líneas de producto toman los kilos nuevos y conservan sus
+ * fuentes; las que la fórmula nueva ya no lleva, o las de otra bodega, se liberan.
+ */
+
+/** @return array<string, mixed> */
+function opsEditPayload(ProductionOrder $order, array $overrides = []): array
+{
+    return [
+        'formula_id' => $order->formula_id,
+        'warehouse_id' => $order->warehouse_id,
+        'quantity' => (string) $order->quantity,
+        'planned_date' => $order->planned_date->format('Y-m-d'),
+        'packaging' => [['product_variant_id' => test()->ralGallon->id, 'planned_units' => 10]],
+        'seen_updated_at' => $order->updated_at?->toJSON(),
+        ...$overrides,
+    ];
+}
+
+it('keeps the lot of a product line when the pending order changes quantity, and counts it as covered', function () {
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending);
+    $source = ProductionOrderBatchConsumption::query()->where('production_order_id', $order->id)->sole();
+
+    // 100 gal × 3 kg = 300 kg de blanco. La orden ya tiene 20 cuñetes (468 kg): libres quedan 5 (117 kg), pero lo suyo
+    // la cubre y no pide confirmar faltantes.
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['quantity' => '100']))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('production-orders.show', $order));
+
+    $line = ProductionOrderProductLine::query()->where('production_order_id', $order->id)->sole();
+    expect($line->planned_kg)->toBe('300.0000')
+        ->and(ProductionOrderBatchConsumption::query()->whereKey($source->id)->exists())->toBeTrue();
+});
+
+it('releases the sources of a product the new formula no longer has', function () {
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending);
+    $withoutWhite = Formula::create(['product_id' => $this->ral->id, 'version' => 2, 'is_active' => true, 'created_by' => $this->user->id]);
+    FormulaDetail::create(['formula_id' => $withoutWhite->id, 'raw_material_id' => $this->material->id, 'quantity' => 0.1, 'unit_of_measure_id' => $this->kilo->id, 'step_order' => 1]);
+
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['formula_id' => $withoutWhite->id]))
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('success', 'Orden de producción actualizada. Se liberaron las fuentes de ESMALTE BLANCO: elígelas de nuevo si se necesitan. Si ya imprimiste la hoja de planta, vuelve a imprimirla.');
+
+    expect(ProductionOrderProductLine::query()->where('production_order_id', $order->id)->exists())->toBeFalse()
+        ->and(ProductionOrderBatchConsumption::query()->where('production_order_id', $order->id)->exists())->toBeFalse()
+        ->and((int) app(AvailableBatchesService::class)->freeUnits($this->lot->id, $this->warehouse->id))->toBe(25);
+});
+
+it('releases the sources of the previous warehouse when the pending order moves', function () {
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending);
+    $remnant = opsOriginRemnant($this, '10');
+    $this->post(route('production-orders.consume-remnant', $order), ['remnant_id' => $remnant->id, 'quantity_kg' => 5])->assertSessionHasNoErrors();
+
+    // En la otra bodega no hay S-7 ni blanco: se acepta lo que falta.
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['warehouse_id' => $this->otherWarehouse->id, 'confirm_stock_shortage' => true]))
+        ->assertSessionHasNoErrors();
+
+    expect(ProductionOrderBatchConsumption::query()->where('production_order_id', $order->id)->exists())->toBeFalse()
+        ->and(RemnantConsumption::query()->where('target_order_id', $order->id)->exists())->toBeFalse()
+        // La línea de la fórmula se queda, sin fuentes: enviar a revisión pedirá elegirlas en la bodega nueva.
+        ->and(ProductionOrderProductLine::query()->where('production_order_id', $order->id)->sole()->planned_kg)->toBe('462.3000');
+});
+
+it('turns a product added by hand into the formula line when the new formula has it, with its sources', function () {
+    // La orden se creó con una fórmula sin blanco y alguien le agregó un saldo de blanco a mano.
+    $withoutWhite = Formula::create(['product_id' => $this->ral->id, 'version' => 2, 'is_active' => true, 'created_by' => $this->user->id]);
+    FormulaDetail::create(['formula_id' => $withoutWhite->id, 'raw_material_id' => $this->material->id, 'quantity' => 0.1, 'unit_of_measure_id' => $this->kilo->id, 'step_order' => 1]);
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending, lotUnits: 0);
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['formula_id' => $withoutWhite->id]))->assertSessionHasNoErrors();
+    $remnant = opsOriginRemnant($this, '20');
+    $this->post(route('production-orders.consume-remnant', $order), ['remnant_id' => $remnant->id, 'quantity_kg' => 20])->assertSessionHasNoErrors();
+    $added = ProductionOrderProductLine::query()->where('production_order_id', $order->id)->sole();
+    expect($added->origin)->toBe(ProductionOrderProductLineOrigin::Added);
+
+    // Vuelve a la fórmula con blanco (3 kg × 5 gal = 15 kg): una sola línea, de la fórmula, con el saldo.
+    $order->refresh();
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['formula_id' => $this->ralFormula->id, 'quantity' => '5']))
+        ->assertSessionHasNoErrors();
+
+    $line = ProductionOrderProductLine::query()->where('production_order_id', $order->id)->sole();
+    expect($line->id)->toBe($added->id)
+        ->and($line->origin)->toBe(ProductionOrderProductLineOrigin::Formula)
+        ->and($line->planned_kg)->toBe('15.0000')
+        ->and($line->remnantConsumptions()->count())->toBe(1);
+});
+
+it('shows the planned kilos as required and counts what the order already reserved as available', function () {
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending);
+
+    // 300 gal × 3 kg = 900 kg. La orden tiene 20 cuñetes (468 kg) y quedan 5 libres (117 kg): faltan 315.
+    $this->from(route('production-orders.edit', $order))
+        ->put(route('production-orders.update', $order), opsEditPayload($order, ['quantity' => '300']))
+        ->assertInertiaFlash('productShortages', [[
+            'product_id' => $this->white->id,
+            'name' => 'ESMALTE BLANCO',
+            'unit' => 'kg',
+            'required' => '900.0000',
+            'available' => '585.0000',
+            'remnants_kg' => '0.0000',
+            'lots_kg' => '585.0000',
+            'has_unknown_kg' => false,
+            'missing' => '315.0000',
+        ]]);
+});
+
+it('warns that the weight is missing when a lot the order reserved has none', function () {
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending, lotUnits: 25);
+    $this->origin->update(['kg_per_product_unit' => null]);
+
+    $this->from(route('production-orders.edit', $order))
+        ->put(route('production-orders.update', $order), opsEditPayload($order, ['quantity' => '160']))
+        ->assertInertiaFlash('productShortages.0.has_unknown_kg', true);
+});
+
+it('warns when lowering the quantity leaves a whole bucket or more reserved, not for the rounding of the buckets', function () {
+    $order = opsRalOrder($this, status: ProductionOrderStatus::Pending);
+
+    // 153 gal: 459 kg para 468 reservados. Sobran 9 kg, menos de un cuñete: nada que soltar.
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['quantity' => '153']))
+        ->assertInertiaFlash('success', 'Orden de producción actualizada. Si ya imprimiste la hoja de planta, vuelve a imprimirla.');
+
+    // 100 gal: 300 kg para 468. Sobran 7 cuñetes.
+    $order->refresh();
+    $this->put(route('production-orders.update', $order), opsEditPayload($order, ['quantity' => '100']))
+        ->assertInertiaFlash('success', 'Orden de producción actualizada. Revisa las fuentes de ESMALTE BLANCO: tiene 468 kg reservados para 300. Si ya imprimiste la hoja de planta, vuelve a imprimirla.');
+});

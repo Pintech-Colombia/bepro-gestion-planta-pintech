@@ -303,6 +303,7 @@ export default function ProductionOrderShow({
                     order={order}
                     canUpdateColor={can.updateColor}
                     canCancel={can.cancel}
+                    canUpdate={can.update}
                 />
 
                 {/* En una cancelada no se produjo nada: sin cifras de rendimiento. */}

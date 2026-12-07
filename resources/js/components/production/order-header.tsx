@@ -1,4 +1,11 @@
-import { CheckCircle2, FileSpreadsheet, FileText, Send } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import {
+    CheckCircle2,
+    FileSpreadsheet,
+    FileText,
+    Pencil,
+    Send,
+} from 'lucide-react';
 
 import {
     exportExcel as productionOrderExportExcel,
@@ -13,6 +20,7 @@ import { OrderColorDialog } from '@/components/production/order-color-dialog';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { unitSuffix } from '@/lib/product-unit';
+import { edit as productionOrderEdit } from '@/routes/production-orders';
 import type { ProductionOrder } from '@/types/production-orders';
 
 type OrderHeaderProps = {
@@ -21,12 +29,15 @@ type OrderHeaderProps = {
     canUpdateColor?: boolean;
     /** Cancelar la orden: permiso y estado pendiente o en curso (`can.cancel`, D-OPX2). */
     canCancel?: boolean;
+    /** Editar la orden: quien puede crear órdenes, con la orden pendiente (`can.update`). */
+    canUpdate?: boolean;
 };
 
 export function OrderHeader({
     order,
     canUpdateColor = false,
     canCancel = false,
+    canUpdate = false,
 }: OrderHeaderProps) {
     return (
         <PageHeader
@@ -70,6 +81,18 @@ export function OrderHeader({
             }
             actions={
                 <>
+                    {canUpdate && (
+                        <Button variant="outline" asChild>
+                            <Link
+                                href={productionOrderEdit({
+                                    production_order: order.id,
+                                })}
+                            >
+                                <Pencil className="size-4" />
+                                Editar
+                            </Link>
+                        </Button>
+                    )}
                     {canCancel && (
                         <CancelOrderDialog
                             orderId={order.id}

@@ -185,7 +185,7 @@ test('no crea la orden si su fórmula se desactivó después de validar', functi
         'warehouse_id' => $warehouse->id,
         'quantity' => '10',
         'planned_date' => now()->addDay()->toDateString(),
-    ], $user->id))->toThrow(ValidationException::class, 'La fórmula se desactivó mientras se creaba la orden.');
+    ], $user->id))->toThrow(ValidationException::class, 'La fórmula se desactivó mientras se guardaba la orden.');
 
     expect(ProductionOrder::query()->exists())->toBeFalse();
 });

@@ -158,6 +158,9 @@ class ProductionOrder extends Model
             ->logOnly([
                 'order_number',
                 'lot_number',
+                // Cambian al editar la orden pendiente.
+                'formula_id',
+                'warehouse_id',
                 'color',
                 'quantity',
                 'planned_date',

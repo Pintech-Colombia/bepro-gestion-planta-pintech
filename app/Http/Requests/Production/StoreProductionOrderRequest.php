@@ -12,6 +12,7 @@ use App\Rules\PlantDate;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 class StoreProductionOrderRequest extends FormRequest
 {
@@ -42,9 +43,7 @@ class StoreProductionOrderRequest extends FormRequest
             'formula_id' => [
                 'required',
                 'integer',
-                Rule::exists('formulas', 'id')
-                    ->where('product_id', $this->idInput('product_id'))
-                    ->where('is_active', true),
+                $this->formulaExists(),
             ],
             'warehouse_id' => [
                 'required',
@@ -56,7 +55,7 @@ class StoreProductionOrderRequest extends FormRequest
             // Galones con 4 decimales (una muestra de ⅛), hasta el tope de una OP (D-OP3).
             'quantity' => ['bail', 'required', ...NumberType::Quantity->rules(ProductionOrder::MAX_QUANTITY), 'min:0.01'],
             // No se registran OP con fecha planificada pasada (D-OP2).
-            'planned_date' => ['bail', 'required', PlantDate::make()->notPast()],
+            'planned_date' => ['bail', 'required', $this->plannedDateRule()],
             'notes' => ['nullable', 'string', 'max:2000'],
             'color' => ['nullable', 'string', 'max:100'],
             // Aceptar crear la orden aunque falte materia prima: sin esto, la acción responde con lo que falta.
@@ -68,11 +67,34 @@ class StoreProductionOrderRequest extends FormRequest
                 'distinct',
                 Rule::exists('product_variants', 'id')
                     ->where('is_active', true)
-                    ->when($this->input('product_id') !== null, fn ($query) => $query->where('product_id', $this->idInput('product_id'))),
+                    ->when($this->productId() !== null, fn ($query) => $query->where('product_id', $this->productId())),
             ],
             // Unidades enteras desde 1 (D-OP1); la cantidad a producir sí lleva decimales (una muestra de ⅛ de galón).
             'packaging.*.planned_units' => ['required_with:packaging', ...NumberType::Units->rules(), 'min:1'],
         ];
+    }
+
+    /**
+     * El producto de la orden: el elegido en el formulario (al editar, el de la orden, que no cambia).
+     */
+    protected function productId(): mixed
+    {
+        return $this->input('product_id') !== null ? $this->idInput('product_id') : null;
+    }
+
+    /**
+     * Una fórmula activa del producto.
+     */
+    protected function formulaExists(): Exists
+    {
+        return Rule::exists('formulas', 'id')
+            ->where('product_id', $this->productId())
+            ->where('is_active', true);
+    }
+
+    protected function plannedDateRule(): PlantDate
+    {
+        return PlantDate::make()->notPast();
     }
 
     /**

@@ -9,8 +9,9 @@ test('production order resource only exposes implemented actions', function () {
         ->and(Route::has('production-orders.create'))->toBeTrue()
         ->and(Route::has('production-orders.store'))->toBeTrue()
         ->and(Route::has('production-orders.show'))->toBeTrue()
-        ->and(Route::has('production-orders.edit'))->toBeFalse()
-        ->and(Route::has('production-orders.update'))->toBeFalse()
+        // Editar solo la orden pendiente (ProductionOrderPolicy::update).
+        ->and(Route::has('production-orders.edit'))->toBeTrue()
+        ->and(Route::has('production-orders.update'))->toBeTrue()
         ->and(Route::has('production-orders.destroy'))->toBeFalse();
 });
 

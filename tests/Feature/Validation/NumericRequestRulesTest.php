@@ -54,6 +54,10 @@ function numericRequestFields(): array
             'quantity' => 'production_orders.quantity',
             'packaging.*.planned_units' => 'production_order_packaging_plan.planned_units',
         ],
+        'UpdateProductionOrderRequest' => [
+            'quantity' => 'production_orders.quantity',
+            'packaging.*.planned_units' => 'production_order_packaging_plan.planned_units',
+        ],
         'StorePackagingPlanRequest' => [
             'planned_units' => 'production_order_packaging_plan.planned_units',
         ],

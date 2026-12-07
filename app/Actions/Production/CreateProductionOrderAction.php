@@ -4,36 +4,23 @@ declare(strict_types=1);
 
 namespace App\Actions\Production;
 
-use App\Enums\NumberType;
 use App\Enums\ProductionOrderStatus;
 use App\Exceptions\StockShortageException;
-use App\Models\Formula;
-use App\Models\FormulaDetail;
-use App\Models\Product;
 use App\Models\ProductionOrder;
-use App\Models\ProductionOrderDetail;
 use App\Models\ProductionOrderPackagingPlan;
-use App\Models\Warehouse;
-use App\Services\DecimalCalculator;
-use App\Services\FormulaService;
-use App\Services\Inventory\FifoStockAllocatorService;
+use App\Services\Production\ProductionOrderPlanBuilder;
 use App\Services\Production\ProductLinePlanner;
-use App\Services\Production\ProductLineShortages;
 use App\Services\YearlySequenceNumberGenerator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class CreateProductionOrderAction
 {
     private const ORDER_NUMBER_LOCK_KEY = 801337;
 
     public function __construct(
-        private readonly FifoStockAllocatorService $fifoStockAllocator,
-        private readonly FormulaService $formulaService,
-        private readonly DecimalCalculator $calculator,
+        private readonly ProductionOrderPlanBuilder $plan,
         private readonly YearlySequenceNumberGenerator $sequence,
         private readonly ProductLinePlanner $productLines,
-        private readonly ProductLineShortages $productLineShortages,
     ) {}
 
     /**
@@ -57,13 +44,8 @@ class CreateProductionOrderAction
             $quantity = (string) $data['quantity'];
             $warehouseId = (int) $data['warehouse_id'];
 
-            // Bloqueo compartido: si alguien desactiva el producto o la bodega a la vez (lockForUpdate sobre la misma
-            // fila), una de las dos operaciones espera a la otra y ve su resultado (docs/POLITICA_ELIMINACION.md §3.1).
-            $this->ensureStillActive((int) $data['product_id'], $warehouseId);
-
-            // La fórmula y sus líneas se leen después del bloqueo del producto: desactivarla o editar sus líneas también
-            // lo bloquean (acciones de fórmulas), así que la orden ve lo ya guardado y no una versión vieja.
-            $formula = $this->stillActiveFormula((int) $data['formula_id'], (int) $data['product_id']);
+            $this->plan->ensureStillActive((int) $data['product_id'], $warehouseId);
+            $formula = $this->plan->stillActiveFormula((int) $data['formula_id'], (int) $data['product_id']);
 
             $order = ProductionOrder::create([
                 'product_id' => $data['product_id'],
@@ -79,66 +61,8 @@ class CreateProductionOrderAction
                 'created_by' => $userId,
             ]);
 
-            $requirementsByMaterialId = [];
-            $computedDetails = [];
-
             // Las líneas de materia prima van a `production_order_details`; las de producto, a «Productos a usar» (abajo).
-            foreach ($formula->details->reject(fn (FormulaDetail $detail): bool => $detail->isProductLine()) as $detail) {
-                $materialId = (int) $detail->raw_material_id;
-                ['planned_quantity' => $detailTotal, 'conversion_factor' => $factor] = $this->formulaService->orderLineRequirement($detail, $quantity);
-
-                // La fórmula por galón × los galones de la OP: cada uno cabe en su regla, el producto puede no caber.
-                // Crear la orden no exige stock, así que nada más lo frena antes.
-                NumberType::Quantity->ensureFits(
-                    $detailTotal,
-                    'quantity',
-                    __('La cantidad de :code para esta orden no cabe en el registro. Revisa la cantidad a producir.', [
-                        'code' => $detail->rawMaterial->code,
-                    ]),
-                );
-
-                $requirementsByMaterialId[$materialId] = isset($requirementsByMaterialId[$materialId])
-                    ? $this->calculator->add($requirementsByMaterialId[$materialId], $detailTotal, 4)
-                    : $detailTotal;
-
-                $computedDetails[] = [
-                    'detail' => $detail,
-                    'planned_quantity' => $detailTotal,
-                    'conversion_factor' => $factor,
-                ];
-            }
-
-            $estimatedUnitCosts = $this->fifoStockAllocator->estimateMaterialUnitCostsForPlanning(
-                warehouseId: $warehouseId,
-                requirementsByMaterialId: $requirementsByMaterialId
-            );
-
-            foreach ($computedDetails as $computed) {
-                $detail = $computed['detail'];
-                $plannedQuantityStr = $computed['planned_quantity'];
-                $estimatedUnitCost = (string) ($estimatedUnitCosts[(int) $detail->raw_material_id] ?? '0');
-                $totalCost = $this->calculator->mul($plannedQuantityStr, $estimatedUnitCost, 4);
-
-                NumberType::Money->ensureFits(
-                    $totalCost,
-                    'quantity',
-                    __('El costo de :code para esta orden no cabe en el registro. Revisa la cantidad a producir.', [
-                        'code' => $detail->rawMaterial->code,
-                    ]),
-                );
-
-                ProductionOrderDetail::create([
-                    'production_order_id' => $order->id,
-                    'raw_material_id' => $detail->raw_material_id,
-                    'batch_id' => null,
-                    'step_order' => $detail->step_order,
-                    'planned_quantity' => $plannedQuantityStr,
-                    // Se guarda la equivalencia usada: la OP no depende de que la unidad cambie en el catálogo.
-                    'conversion_factor' => $computed['conversion_factor'],
-                    'unit_cost' => $estimatedUnitCost,
-                    'total_cost' => $totalCost,
-                ]);
-            }
+            $requirementsByMaterialId = $this->plan->createMaterialLines($order, $formula, $quantity, $warehouseId);
 
             foreach (($data['packaging'] ?? []) as $packData) {
                 ProductionOrderPackagingPlan::createForVariant((int) $order->id, (int) $packData['product_variant_id'], $packData['planned_units']);
@@ -148,17 +72,7 @@ class CreateProductionOrderAction
             // elige una persona en la orden. Enviar a revisión y completar exigen que cada línea tenga fuentes.
             $this->productLines->planFromFormula($order, $formula);
 
-            // Al final: lo que impide crear la orden se avisa antes de preguntar si se acepta lo que falta. Crearla no exige
-            // stock, porque puede usar saldo y gastar menos que la fórmula: lo que no deja completarla es el consumo real.
-            // Lo mismo con el producto terminado que lleva la fórmula: saldos y lotes libres de la bodega.
-            if (! (bool) ($data['confirm_stock_shortage'] ?? false)) {
-                $shortages = $this->fifoStockAllocator->stockShortages($requirementsByMaterialId, $warehouseId);
-                $productShortages = $this->productLineShortages->forOrder($order);
-
-                if ($shortages !== [] || $productShortages !== []) {
-                    throw new StockShortageException($shortages, $productShortages);
-                }
-            }
+            $this->plan->ensureStockOrConfirmed($order, $requirementsByMaterialId, $warehouseId, (bool) ($data['confirm_stock_shortage'] ?? false));
 
             return $order;
         }, attempts: 3);
@@ -183,35 +97,5 @@ class CreateProductionOrderAction
         }
 
         return max((int) $maxLot + 1, $startLot);
-    }
-
-    private function stillActiveFormula(int $formulaId, int $productId): Formula
-    {
-        $formula = Formula::query()
-            ->whereKey($formulaId)
-            ->where('product_id', $productId)
-            ->where('is_active', true)
-            ->with(['details.unitOfMeasure', 'details.rawMaterial.unitOfMeasure', 'details.product'])
-            ->first();
-
-        if ($formula === null) {
-            throw ValidationException::withMessages(['formula_id' => __('La fórmula se desactivó mientras se creaba la orden.')]);
-        }
-
-        return $formula;
-    }
-
-    private function ensureStillActive(int $productId, int $warehouseId): void
-    {
-        $productActive = Product::query()->whereKey($productId)->where('is_active', true)->sharedLock()->first(['id']) !== null;
-        $warehouseActive = Warehouse::query()->whereKey($warehouseId)->where('is_active', true)->sharedLock()->first(['id']) !== null;
-
-        if (! $productActive) {
-            throw ValidationException::withMessages(['product_id' => __('El producto se desactivó mientras se creaba la orden.')]);
-        }
-
-        if (! $warehouseActive) {
-            throw ValidationException::withMessages(['warehouse_id' => __('La bodega se desactivó mientras se creaba la orden.')]);
-        }
     }
 }
