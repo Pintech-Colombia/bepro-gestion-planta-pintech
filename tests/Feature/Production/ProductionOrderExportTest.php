@@ -459,6 +459,7 @@ test('the order pdf shows formula instructions, density per gallon, solids and e
     expect($pdfHtml)
         ->toContain('Dispersar a 1200 rpm durante 25 minutos.')
         ->toContain('Revisar filtro antes de envasar.')
+        ->toContain('PESO POR GALÓN (kg/gal)')
         ->toContain('6,25 kg/gal')
         ->toContain('64,2')
         ->toContain('Esperado: 6,0 – 7,5 HG')
@@ -497,4 +498,45 @@ test('the order pdf in review answers spillage, totals the added quantity and li
         ->and($totalRow)->toContain('98,5')
         ->and($usedPackaging)->toEndWith('9 Galón')
         ->and($usedPackaging)->not->toContain('Cuñete');
+});
+
+test('el pdf y el excel de un producto en kilos hablan en kilos, con su peso por unidad fijo', function () {
+    [$order, $user] = createExportTestDependencies();
+    $kilogram = UnitOfMeasure::where('code', 'kg-exp')->firstOrFail();
+    $order->product->update(['unit_of_measure_id' => $kilogram->id]);
+    $order->update(['quantity' => '80.0000', 'actual_quantity' => '78.5000', 'kg_per_product_unit' => null]);
+
+    $this->actingAs($user);
+    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+
+    $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
+    $excelHtml = view('excel.production-order', ['order' => $payload])->render();
+
+    foreach ([$pdfHtml, $excelHtml] as $html) {
+        expect($html)
+            ->toContain('80 kg')
+            ->toContain('78,5 kg')
+            ->toContain('PESO POR UNIDAD')
+            ->toContain('1 kg por kilogramo')
+            ->not->toContain('GALÓN')
+            ->not->toContain('kg/kg')
+            ->not->toMatch('/\d gal\b/');
+    }
+});
+
+test('la hoja de una orden en kilos imprime el peso por unidad que guardó, no el de la unidad', function () {
+    [$order, $user] = createExportTestDependencies();
+    $kilogram = UnitOfMeasure::where('code', 'kg-exp')->firstOrFail();
+    $order->product->update(['unit_of_measure_id' => $kilogram->id]);
+    // Una orden cerrada es historia: su peso guardado manda aunque la unidad diga otro.
+    $order->update(['status' => ProductionOrderStatus::Completed, 'kg_per_product_unit' => '1.3500']);
+
+    $this->actingAs($user);
+    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+
+    $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
+    $excelHtml = view('excel.production-order', ['order' => $payload])->render();
+
+    expect($pdfHtml)->toContain('1,35 kg por kilogramo')->not->toContain('1 kg por kilogramo')
+        ->and($excelHtml)->toContain('1,35 kg por kilogramo')->not->toContain('1 kg por kilogramo');
 });

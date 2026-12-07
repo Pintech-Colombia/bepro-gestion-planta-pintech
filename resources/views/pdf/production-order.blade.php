@@ -334,7 +334,7 @@
         <tr>
             <td colspan="2" class="label">CANTIDAD PROYECTADA</td>
             <td class="value text-center" style="width: 14%;">
-                <strong>{{ NumberFormat::quantity($order['quantity']) }} gal</strong>
+                <strong>{{ NumberFormat::quantity($order['quantity']) }}{{ $order['document_unit']['suffix'] }}</strong>
             </td>
             <td class="label" style="width: 14%;">ENVASES A USAR</td>
             <td colspan="5" class="value">
@@ -351,7 +351,7 @@
         <tr>
             <td colspan="2" class="label">CANTIDAD RESULTADO</td>
             <td class="value text-center">
-                {{ $order['actual_quantity'] !== null ? NumberFormat::quantity($order['actual_quantity']).' gal' : '________ gal' }}
+                {{ $order['actual_quantity'] !== null ? NumberFormat::quantity($order['actual_quantity']) : '________' }}{{ $order['document_unit']['suffix'] }}
             </td>
             <td class="label">ENVASES USADOS</td>
             <td colspan="5" class="value">
@@ -380,9 +380,9 @@
             <td class="value text-center" style="width: 11%;">
                 {{ filled($order['agitation_end_time'] ?? null) ? app(\App\Services\TimezoneService::class)->formatPlantDateTime($order['agitation_end_time'], 'H:i') : '' }}
             </td>
-            <td class="label" style="width: 19%;">PESO POR GALÓN (kg/gal)</td>
+            <td class="label" style="width: 19%;">{{ $order['document_unit']['kg_per_unit_label'] }}</td>
             <td class="value text-center" style="width: 27%;">
-                {{ ($order['kg_per_product_unit'] ?? null) !== null ? NumberFormat::quantity($order['kg_per_product_unit']).' kg/gal' : '' }}
+                {{ $order['document_unit']['kg_per_unit_value'] }}
             </td>
         </tr>
         <tr class="compact-row">
