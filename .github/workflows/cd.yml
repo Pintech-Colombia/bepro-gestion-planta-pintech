@@ -14,20 +14,30 @@ name: cd
 #
 # Sin `concurrency` para todo el workflow: cada commit fusionado conserva sus pruebas y su imagen, y main puede promover
 # cualquiera de ellos. Lo que va de a uno es desplegar.
+#
+# También corre a mano (Actions → cd → «Run workflow»), sobre el último commit de develop, igual que un merge. Es para
+# cuando la corrida del merge no pudo arrancar (una caída de GitHub Actions deja la corrida en «startup failure», que no
+# se puede relanzar). Desde otra rama, main incluida, no hace nada: en main, una segunda corrida de un hotfix encuentra
+# la imagen ya compilada (`built` false), se salta staging y llega a la aprobación de producción. Se abre a main cuando
+# pintech-deploy exija que la imagen haya quedado bien en staging (B70).
 on:
   push:
     branches:
       - develop
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Lo demás depende de estos dos: si se saltan (corrida a mano fuera de develop), se salta todo.
   quality:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/develop'
     uses: ./.github/workflows/lint.yml
 
   tests:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/develop'
     uses: ./.github/workflows/tests.yml
 
   image:
