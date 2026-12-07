@@ -8,6 +8,10 @@ use Illuminate\Testing\TestResponse;
 // El login tiene tres límites por minuto (FortifyServiceProvider): 5 por correo + IP, 20 por IP con cualquier correo
 // y 10 por correo desde cualquier IP. La IP llega en REMOTE_ADDR (el Nginx de la imagen la toma de CF-Connecting-IP).
 
+// Reloj congelado: Fortify hace esperar cada login fallido (timebox de 200 ms, desde 1.44), así que 20 intentos gastan
+// segundos reales y adelantar «59 segundos» ya pasaría el minuto del límite.
+beforeEach(fn () => $this->freezeTime());
+
 function attemptLoginFrom(string $ip, string $email, string $password = 'wrong-password', bool $inertia = false): TestResponse
 {
     $request = test()->withServerVariables(['REMOTE_ADDR' => $ip]);
