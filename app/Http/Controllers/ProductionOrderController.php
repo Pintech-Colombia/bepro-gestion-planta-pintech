@@ -12,6 +12,7 @@ use App\Actions\Production\CreateProductionOrderAction;
 use App\Actions\Production\RejectProductionOrderReviewAction;
 use App\Actions\Production\StartProductionOrderAction;
 use App\Actions\Production\SubmitProductionOrderForReviewAction;
+use App\Actions\Production\UpdateProductionOrderAction;
 use App\Actions\Production\UpdateProductionOrderColorAction;
 use App\Concerns\RejectsStaleOrderWrites;
 use App\Enums\Permission;
@@ -30,6 +31,7 @@ use App\Http\Requests\Production\StartProductionOrderRequest;
 use App\Http\Requests\Production\StoreProductionOrderRequest;
 use App\Http\Requests\Production\SubmitProductionOrderForReviewRequest;
 use App\Http\Requests\Production\UpdateProductionOrderColorRequest;
+use App\Http\Requests\Production\UpdateProductionOrderRequest;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductVariant;
@@ -42,10 +44,12 @@ use App\Services\Production\ProductionOrderCostSummary;
 use App\Services\TimezoneService;
 use App\Support\EnumOptions;
 use App\Support\ImageDataUri;
+use App\Support\NumberFormat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -68,6 +72,7 @@ class ProductionOrderController extends Controller
         private readonly StartProductionOrderAction $startProductionOrder,
         private readonly RejectProductionOrderReviewAction $rejectProductionOrderReview,
         private readonly UpdateProductionOrderColorAction $updateProductionOrderColor,
+        private readonly UpdateProductionOrderAction $updateProductionOrder,
         private readonly TimezoneService $timezoneService,
         private readonly BatchSourceDrawdown $batchSources,
     ) {}
@@ -195,6 +200,7 @@ class ProductionOrderController extends Controller
                 'previewCosts' => $user?->can('previewCosts', $productionOrder) ?? false,
                 'planRemnant' => $canPlanRemnant,
                 'updateColor' => $user?->can('updateColor', $productionOrder) ?? false,
+                'update' => $user?->can('update', $productionOrder) ?? false,
                 'printLabels' => $user?->can('printLabels', $productionOrder) ?? false,
                 // El botón «Cancelar orden» (D-OPX2). La acción vuelve a revisar el estado con la fila bloqueada.
                 'cancel' => $user?->can('cancelable', $productionOrder) ?? false,
@@ -273,33 +279,154 @@ class ProductionOrderController extends Controller
             ])
             ->where('is_active', true)
             ->get()
-            ->map(fn ($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                // La OP y el contenido de sus presentaciones van en la unidad del producto.
-                'unit' => $p->unitOfMeasure ? ['name' => $p->unitOfMeasure->name, 'symbol' => $p->unitOfMeasure->symbol] : null,
-                'formulas' => $p->formulas->map(fn ($f) => [
-                    'id' => $f->id,
-                    'version' => $f->version,
-                    'name' => $f->name,
-                    'is_price_reference' => $f->is_price_reference,
-                ]),
-                'variants' => $p->variants->map(fn ($v) => [
-                    'id' => $v->id,
-                    'presentation_label' => $v->presentation_label,
-                    'presentation_value' => $v->presentation_value,
-                ]),
-            ]);
-
-        $warehouses = Warehouse::query()
-            ->where('is_active', true)
-            ->where('type', WarehouseType::Factory->value)
-            ->get(['id', 'name']);
+            ->map(fn (Product $product): array => $this->productOption($product));
 
         return Inertia::render('Production/Orders/Create', [
             'products' => $products,
-            'warehouses' => $warehouses,
+            'warehouses' => $this->factoryWarehouses(),
         ]);
+    }
+
+    /**
+     * Formulario para editar una orden pendiente: el de crear, con el producto fijo.
+     */
+    public function edit(Request $request, ProductionOrder $productionOrder): Response|RedirectResponse
+    {
+        $this->authorize('create', ProductionOrder::class);
+
+        // Una página vieja (la orden ya se inició o se canceló) vuelve al detalle con el motivo, no a un 403.
+        if ($request->user()?->cannot('update', $productionOrder)) {
+            Inertia::flash('error', __(UpdateProductionOrderAction::NOT_EDITABLE, ['status' => $productionOrder->status->label()]));
+
+            return redirect()->route('production-orders.show', $productionOrder);
+        }
+
+        $currentFormulaId = (int) $productionOrder->formula_id;
+        $product = Product::query()
+            ->with([
+                'unitOfMeasure:id,name,symbol',
+                // Las activas y la de la orden, aunque ya no lo esté: se puede guardar sin cambiarla.
+                'formulas' => fn ($q) => $q->where(fn ($active) => $active->where('is_active', true)->orWhere('id', $currentFormulaId))
+                    ->orderByDesc('is_price_reference')->orderBy('version'),
+                'variants' => fn ($q) => $q->where('is_active', true)->orderedByPresentation(),
+            ])
+            ->findOrFail($productionOrder->product_id);
+
+        return Inertia::render('Production/Orders/Edit', [
+            'order' => [
+                'id' => $productionOrder->id,
+                'order_number' => $productionOrder->order_number,
+                'lot_number' => $productionOrder->lot_number,
+                'formula_id' => (string) $productionOrder->formula_id,
+                'warehouse_id' => (string) $productionOrder->warehouse_id,
+                'quantity' => $productionOrder->quantity,
+                'planned_date' => $productionOrder->planned_date?->format('Y-m-d'),
+                'notes' => $productionOrder->notes,
+                'color' => $productionOrder->color,
+                'packaging' => $productionOrder->packagingPlans()->orderBy('id')->get()
+                    ->map(fn ($plan): array => [
+                        'product_variant_id' => (string) $plan->product_variant_id,
+                        'planned_units' => (string) $plan->planned_units,
+                    ]),
+                // Las estampitas ya impresas siguen sirviendo, salvo las de una presentación que se quite.
+                'labels_printed' => $productionOrder->qrCode()->exists(),
+                // Si la orden cambia mientras el formulario está abierto (el color desde el detalle, otra persona), no se
+                // guarda encima (`UpdateProductionOrderAction`).
+                'updated_at' => $productionOrder->updated_at?->toJSON(),
+            ],
+            'product' => $this->productOption($product),
+            'warehouses' => $this->factoryWarehouses(),
+        ]);
+    }
+
+    /**
+     * Guardar la orden pendiente editada. Como al crearla, si falta materia prima o producto el formulario lo muestra y
+     * se reenvía con la confirmación.
+     */
+    public function update(UpdateProductionOrderRequest $request, ProductionOrder $productionOrder): RedirectResponse
+    {
+        try {
+            $result = $this->updateProductionOrder->execute($productionOrder, $request->validated(), $request->user());
+        } catch (\DomainException $exception) {
+            // La orden ya no está pendiente o cambió mientras se editaba: al detalle, con el motivo. Volver al formulario
+            // no sirve (ya no se puede editar, o mostraría datos viejos).
+            Inertia::flash('error', $exception->getMessage());
+
+            return redirect()->route('production-orders.show', $productionOrder);
+        } catch (StockShortageException $exception) {
+            Inertia::flash('stockShortages', $exception->shortages);
+
+            if ($exception->productShortages !== []) {
+                Inertia::flash('productShortages', $exception->productShortages);
+            }
+
+            return back();
+        }
+
+        $message = ['Orden de producción actualizada.'];
+
+        if ($result['released'] !== []) {
+            $message[] = 'Se liberaron las fuentes de '.collect($result['released'])->join(', ', ' y ').': elígelas de nuevo si se necesitan.';
+        }
+
+        foreach ($result['over_reserved'] as $over) {
+            $message[] = __('Revisa las fuentes de :product: tiene :reserved kg reservados para :planned.', [
+                'product' => $over['name'],
+                'reserved' => NumberFormat::quantity($over['reserved']),
+                'planned' => NumberFormat::quantity($over['planned']),
+            ]);
+        }
+
+        if ($result['removed_printed_presentations']) {
+            $message[] = 'Ya se habían impreso estampitas de la presentación que se quitó: esas no se usan.';
+        }
+
+        if ($result['replanned']) {
+            $message[] = 'Si ya imprimiste la hoja de planta, vuelve a imprimirla.';
+        }
+
+        Inertia::flash('success', implode(' ', $message));
+
+        return redirect()->route('production-orders.show', $productionOrder);
+    }
+
+    /**
+     * Un producto para el formulario de la orden: su unidad, sus fórmulas y sus presentaciones.
+     *
+     * @return array<string, mixed>
+     */
+    private function productOption(Product $product): array
+    {
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            // La OP y el contenido de sus presentaciones van en la unidad del producto.
+            'unit' => $product->unitOfMeasure ? ['name' => $product->unitOfMeasure->name, 'symbol' => $product->unitOfMeasure->symbol] : null,
+            'formulas' => $product->formulas->map(fn ($f) => [
+                'id' => $f->id,
+                'version' => $f->version,
+                'name' => $f->name,
+                'is_price_reference' => $f->is_price_reference,
+                // Al editar, la de la orden puede estar inactiva: se ve marcada.
+                'is_active' => $f->is_active,
+            ]),
+            'variants' => $product->variants->map(fn ($v) => [
+                'id' => $v->id,
+                'presentation_label' => $v->presentation_label,
+                'presentation_value' => $v->presentation_value,
+            ]),
+        ];
+    }
+
+    /**
+     * @return Collection<int, Warehouse>
+     */
+    private function factoryWarehouses(): Collection
+    {
+        return Warehouse::query()
+            ->where('is_active', true)
+            ->where('type', WarehouseType::Factory->value)
+            ->get(['id', 'name']);
     }
 
     /**

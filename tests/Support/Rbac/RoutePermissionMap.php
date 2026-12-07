@@ -130,6 +130,8 @@ final class RoutePermissionMap
             'production-orders.qr-image' => Permission::ProductionOrdersView,
             'production-orders.create' => Permission::ProductionOrdersCreate,
             'production-orders.store' => Permission::ProductionOrdersCreate,
+            'production-orders.edit' => Permission::ProductionOrdersCreate,
+            'production-orders.update' => Permission::ProductionOrdersCreate,
             'production-orders.update-color' => Permission::ProductionOrdersCreate,
             'production-orders.start' => Permission::ProductionOrdersOperate,
             'production-orders.line-adjustments.store' => Permission::ProductionOrdersOperate,

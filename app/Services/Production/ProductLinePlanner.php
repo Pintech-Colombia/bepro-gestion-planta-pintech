@@ -9,8 +9,12 @@ use App\Enums\ProductionOrderProductLineOrigin;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\ProductionOrder;
+use App\Models\ProductionOrderBatchConsumption;
 use App\Models\ProductionOrderProductLine;
+use App\Models\RemnantConsumption;
 use App\Services\DecimalCalculator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -53,6 +57,108 @@ class ProductLinePlanner
             ->values();
 
         return $lines;
+    }
+
+    /**
+     * Al editar la orden pendiente: las líneas de la fórmula pasan a ser las de la fórmula nueva con la cantidad nueva. Una
+     * línea cuyo producto sigue en la fórmula conserva sus fuentes y toma los kilos nuevos; la de un producto que ya no
+     * está se quita con sus fuentes planeadas, que vuelven a quedar libres. Una línea agregada a mano de un producto que
+     * la fórmula nueva lleva pasa a ser de la fórmula; las demás agregadas no cambian.
+     *
+     * @return list<string> los productos cuyas fuentes se liberaron
+     */
+    public function syncWithFormula(ProductionOrder $order, Formula $formula): array
+    {
+        $formula->loadMissing(['details.unitOfMeasure', 'details.product']);
+
+        $lines = ProductionOrderProductLine::query()
+            ->where('production_order_id', $order->id)
+            ->orderBy('step_order')
+            ->orderBy('id')
+            ->get();
+        // Por producto, en el orden de sus pasos: si la fórmula lleva el mismo producto en dos pasos, cada paso toma una.
+        $existing = $lines->where('origin', ProductionOrderProductLineOrigin::Formula)->groupBy('product_id');
+        // Un producto que se agregó a mano y que la fórmula nueva sí lleva: su línea pasa a ser la de la fórmula, con sus
+        // fuentes. Si no, quedarían dos líneas del producto y la de la fórmula, sin fuentes, frenaría el envío a revisión.
+        $added = $lines->where('origin', ProductionOrderProductLineOrigin::Added)->groupBy('product_id');
+
+        $formula->details
+            ->filter(fn (FormulaDetail $detail): bool => $detail->isProductLine())
+            ->sortBy('step_order')
+            ->each(function (FormulaDetail $detail) use ($order, $existing, $added): void {
+                $plannedKg = $this->plannedKg($detail, (string) $order->quantity);
+                /** @var ProductionOrderProductLine|null $line */
+                $line = $existing->get($detail->product_id)?->shift() ?? $added->get($detail->product_id)?->shift();
+
+                if ($line !== null) {
+                    $line->update([
+                        'step_order' => $detail->step_order,
+                        'planned_kg' => $plannedKg,
+                        'origin' => ProductionOrderProductLineOrigin::Formula,
+                    ]);
+
+                    return;
+                }
+
+                ProductionOrderProductLine::create([
+                    'production_order_id' => $order->id,
+                    'product_id' => $detail->product_id,
+                    'step_order' => $detail->step_order,
+                    'planned_kg' => $plannedKg,
+                    'origin' => ProductionOrderProductLineOrigin::Formula,
+                ]);
+            });
+
+        $released = [];
+
+        foreach ($existing->flatten(1) as $line) {
+            /** @var ProductionOrderProductLine $line */
+            if ($this->releaseSources($line->remnantConsumptions()->planned(), $line->batchConsumptions()->whereNull('applied_at'))) {
+                $released[] = (string) $line->product?->name;
+            }
+
+            $line->delete();
+        }
+
+        return array_values(array_unique($released));
+    }
+
+    /**
+     * Al cambiar la bodega de la orden pendiente: las fuentes planeadas son de la bodega anterior y no se pueden usar en
+     * la nueva. Se liberan; una línea agregada que se queda sin fuentes se quita.
+     *
+     * @return list<string> los productos cuyas fuentes se liberaron
+     */
+    public function releaseSourcesOutsideWarehouse(ProductionOrder $order, int $warehouseId): array
+    {
+        $released = [];
+
+        foreach (ProductionOrderProductLine::query()->where('production_order_id', $order->id)->with('product:id,name')->get() as $line) {
+            $remnants = $line->remnantConsumptions()->planned()
+                ->whereHas('remnant', fn ($remnant) => $remnant->where('warehouse_id', '!=', $warehouseId));
+            $batches = $line->batchConsumptions()->whereNull('applied_at')->where('warehouse_id', '!=', $warehouseId);
+
+            if ($this->releaseSources($remnants, $batches)) {
+                $released[] = (string) $line->product?->name;
+                $this->pruneIfEmpty((int) $line->id);
+            }
+        }
+
+        return array_values(array_unique($released));
+    }
+
+    /**
+     * Borra las fuentes planeadas dadas, una por una para que quede su registro en la auditoría. True si había alguna.
+     *
+     * @param  Builder<RemnantConsumption>|HasMany<RemnantConsumption, ProductionOrderProductLine>  $remnants
+     * @param  Builder<ProductionOrderBatchConsumption>|HasMany<ProductionOrderBatchConsumption, ProductionOrderProductLine>  $batches
+     */
+    private function releaseSources(Builder|HasMany $remnants, Builder|HasMany $batches): bool
+    {
+        $sources = $remnants->get()->concat($batches->get());
+        $sources->each->delete();
+
+        return $sources->isNotEmpty();
     }
 
     /**

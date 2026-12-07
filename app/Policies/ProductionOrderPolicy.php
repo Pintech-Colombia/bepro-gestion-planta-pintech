@@ -30,6 +30,16 @@ class ProductionOrderPolicy
     }
 
     /**
+     * Editar la orden (todo lo del formulario de crear menos el producto): quien puede crearla, mientras esté pendiente.
+     * Al iniciarla se congela: desde ahí lo que cambia es lo real, y el lote escalado mide contra el plan.
+     */
+    public function update(User $user, ProductionOrder $productionOrder): bool
+    {
+        return $user->can(Permission::ProductionOrdersCreate->value)
+            && $productionOrder->status === ProductionOrderStatus::Pending;
+    }
+
+    /**
      * Ajustes de línea y plan de empaque.
      */
     public function updateOperationalData(User $user, ProductionOrder $productionOrder): bool

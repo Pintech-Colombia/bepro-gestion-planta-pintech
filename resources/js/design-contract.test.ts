@@ -832,8 +832,6 @@ describe('contrato de DESIGN.md', () => {
             'resources/js/pages/Alerts/Index.tsx',
             // Tabla a mano, la única permitida: se retoma con el rediseño de costos.
             'resources/js/pages/Costs/Index.tsx',
-            // Orden de producción: se rediseña aparte.
-            'resources/js/pages/Production/Orders/',
             // Página pública de marca del QR: diseño propio fuera del layout de la app.
             'resources/js/pages/Public/QrLanding/',
             // Panel de marca de las pantallas de acceso: dos columnas con sombra propia.
@@ -935,10 +933,7 @@ describe('contrato de DESIGN.md', () => {
 
     it('formatea los números con lib/formatters: sin toFixed ni Intl.NumberFormat fuera de lib/', () => {
         // Excepciones con su motivo. Al resolver una, se quita.
-        const numberFormattingExceptions = [
-            // Orden de producción: se rediseña aparte.
-            'resources/js/pages/Production/Orders/',
-        ];
+        const numberFormattingExceptions: string[] = [];
         const rules = [
             {
                 pattern:

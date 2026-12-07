@@ -342,6 +342,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('production-orders', [ProductionOrderController::class, 'store'])
         ->middleware('can:'.Permission::ProductionOrdersCreate->value)
         ->name('production-orders.store');
+    Route::get('production-orders/{production_order}/edit', [ProductionOrderController::class, 'edit'])
+        ->middleware('can:'.Permission::ProductionOrdersCreate->value)
+        ->name('production-orders.edit');
+    Route::put('production-orders/{production_order}', [ProductionOrderController::class, 'update'])
+        ->middleware('can:'.Permission::ProductionOrdersCreate->value)
+        ->name('production-orders.update');
     Route::get('production-orders/{production_order}', [ProductionOrderController::class, 'show'])
         ->middleware('can:'.Permission::ProductionOrdersView->value)
         ->name('production-orders.show');
