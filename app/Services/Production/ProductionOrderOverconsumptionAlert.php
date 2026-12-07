@@ -51,12 +51,11 @@ class ProductionOrderOverconsumptionAlert
             : AlertSeverity::Media;
 
         $materials = collect($rows)->map(function (array $row): string {
-            $detail = sprintf(
-                '%s de %s%s',
-                NumberFormat::quantity($row['consumed']),
-                NumberFormat::quantity($row['planned']),
-                $row['unit'] !== null ? " {$row['unit']}" : '',
-            );
+            $unit = $row['unit'] !== null ? " {$row['unit']}" : '';
+            // Con el lote escalado, contra lo esperado: «72 kg de 66 esperados con el lote al 125%, 52,8 planeados».
+            $detail = $row['batch_scale_percentage'] === null
+                ? sprintf('%s de %s%s', NumberFormat::quantity($row['consumed']), NumberFormat::quantity($row['planned']), $unit)
+                : sprintf('%s%s de %s', NumberFormat::quantity($row['consumed']), $unit, $this->consumptionCheck->baseLabel($row));
 
             if ($row['extra_cost'] !== null) {
                 $detail .= ', +'.NumberFormat::cost($row['extra_cost']);

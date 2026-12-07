@@ -156,12 +156,13 @@ function toleranceLine(object $test, RawMaterial $material, int $step, string $p
 }
 
 /**
- * Lo que entrega la planta: lo real de cada línea (S-7 paso 1, S-11, S-7 paso 3) y 20 galones envasados.
+ * Lo que entrega la planta: lo real de cada línea (S-7 paso 1, S-11, S-7 paso 3) y los galones envasados (20 si no se
+ * dice).
  *
  * @param  array<int, string>  $reasons  id de la materia prima => motivo
  * @return array<string, mixed>
  */
-function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7Step3, array $reasons = []): array
+function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7Step3, array $reasons = [], int $units = 20): array
 {
     return [
         'ingredients' => [
@@ -169,7 +170,7 @@ function tolerancePayload(object $test, string $s7Step1, string $s11, string $s7
             ['id' => $test->s11Step2->id, 'actual_quantity' => $s11],
             ['id' => $test->s7Step3->id, 'actual_quantity' => $s7Step3],
         ],
-        'packaging' => [['id' => $test->plan->id, 'actual_units' => 20]],
+        'packaging' => [['id' => $test->plan->id, 'actual_units' => $units]],
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->admin->id,
         'responsible_name' => 'Operario',
@@ -637,4 +638,85 @@ it('the evaluation uses the tolerances it is given, the same ones completing sto
 
     expect($row['tolerance_percentage'])->toBe('10.00')
         ->and($row['exceeds'])->toBeTrue();
+});
+
+// ─── 8. Lote escalado ─────────────────────────────────────────────────────────────────────────────────────────────
+// La planta hizo un lote más grande que el planeado (la OP 378 en papel: 5 bidones en vez de 4). Con 20 galones
+// proyectados, S-7 60 kg y S-11 10 kg: 25 galones parejos son S-7 75 y S-11 12,5.
+
+it('the batch scale is the smallest growth of the yield and of every raw material, never below 1', function (string $s7Step1, string $s11, string $s7Step3, string $yield, string $scale) {
+    $actual = [$this->s7Step1->id => $s7Step1, $this->s11Step2->id => $s11, $this->s7Step3->id => $s7Step3];
+
+    expect(app(ProductionOrderConsumptionCheck::class)->batchScale($this->order->fresh(), $yield, $actual))->toBe($scale);
+})->with([
+    'one more drum: everything grew 25 %' => ['37.5', '12.5', '37.5', '25', '1.25000000'],
+    'grew evenly and S-7 a bit more' => ['42.5', '12.5', '42.5', '25', '1.25000000'],
+    'the yield grew less than the materials' => ['37.5', '12.5', '37.5', '22', '1.10000000'],
+    'only S-7 grew: stretched with one input' => ['37.5', '10', '37.5', '24', '1'],
+    'more came out without using more' => ['30', '10', '30', '21.5', '1'],
+    'a spill: less came out' => ['30', '10', '30', '18', '1'],
+    'without a yield' => ['37.5', '12.5', '37.5', '0', '1'],
+]);
+
+it('a batch scaled evenly asks for no reason and the order shows the scale', function () {
+    toleranceSubmit($this, tolerancePayload($this, '37.5', '12.5', '37.5', units: 25))
+        ->assertSessionHasNoErrors();
+
+    $shown = toleranceShownOrder($this, $this->admin);
+
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview)
+        ->and(ProductionOrderConsumptionReason::query()->count())->toBe(0)
+        ->and($shown['batch_scale_percentage'])->toBe('125.00')
+        ->and($shown['overconsumption'])->toBe([]);
+});
+
+it('the remnant counts in the yield that scales the batch', function () {
+    // 20 galones envasados + 25 kg de sobrante a 5 kg por galón = 25 galones.
+    toleranceSubmit($this, [...tolerancePayload($this, '37.5', '12.5', '37.5'), 'remnant_quantity_kg' => '25'])
+        ->assertSessionHasNoErrors();
+
+    expect(toleranceShownOrder($this, $this->admin)['batch_scale_percentage'])->toBe('125.00');
+});
+
+it('in a scaled batch the excess is measured against what is expected for it', function () {
+    toleranceSubmit($this, tolerancePayload($this, '42.5', '12.5', '42.5', units: 25))
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 85 kg de 75 esperados con el lote al 125%, 60 planeados (+13,3%). Se pasó más del 10% de lo esperado para el lote: escribe el motivo.')
+        ->and(session('errors')->has("overconsumption_reasons.{$this->s11->id}"))->toBeFalse();
+});
+
+it('a batch stretched with one raw material is measured against the plan, as without the scale', function () {
+    toleranceSubmit($this, tolerancePayload($this, '37.5', '10', '37.5', units: 24))
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 75 kg de 60 planeados (+25%). Se pasó más del 10% de lo planeado: escribe el motivo.');
+});
+
+it('a batch scaled evenly creates no alert when completed', function () {
+    toleranceComplete($this, tolerancePayload($this, '37.5', '12.5', '37.5', units: 25))
+        ->assertSessionHasNoErrors();
+
+    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->exists())->toBeFalse();
+});
+
+it('the alert and the extra cost of a scaled batch count only what passed the expected', function () {
+    toleranceComplete($this, tolerancePayload($this, '42.5', '12.5', '42.5', [$this->s7->id => 'Viscosidad'], 25))
+        ->assertSessionHasNoErrors();
+
+    $alert = Alert::query()->where('type', AlertType::Sobreconsumo)->sole();
+    $row = toleranceShownOrder($this, $this->admin)['overconsumption'][0];
+
+    // 85 kg contra 75 esperados: el exceso son 10 kg × $1.000, no los 25 sobre lo planeado.
+    expect($alert->message)->toContain('S-7 +13,3% (85 kg de 75 esperados con el lote al 125%, 60 planeados, +$10.000)')
+        ->and($row)->toMatchArray([
+            'planned' => '60.0000',
+            'expected' => '75.0000',
+            'batch_scale_percentage' => '125.00',
+            'consumed' => '85.0000',
+            'excess_percentage' => '13.33',
+            'extra_cost' => '10000.0000',
+        ]);
 });

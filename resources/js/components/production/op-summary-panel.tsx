@@ -193,6 +193,12 @@ export function OpSummaryPanel({
                             </span>
                         )}
                     </InfoRow>
+                    {order.batch_scale_percentage != null && (
+                        // Lote más grande que el planeado, parejo en todo: el consumo se midió contra lo esperado para él.
+                        <InfoRow label="Lote escalado">
+                            {formatPercent(order.batch_scale_percentage, 1)}
+                        </InfoRow>
+                    )}
 
                     {showCosts && costSummary && (
                         <>

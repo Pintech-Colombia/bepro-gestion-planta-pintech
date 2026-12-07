@@ -20,6 +20,10 @@ export type OverconsumptionReasonRow = {
     label: string | null;
     unit: string | null;
     planned: string;
+    /** Lo planeado × el factor del lote escalado; igual a lo planeado si no se escaló. */
+    expected: string;
+    /** El lote escalado, «125.00»; null si no se escaló. */
+    batch_scale_percentage: string | null;
     consumed: string;
     excess_percentage: string;
     tolerance_percentage: string;
@@ -113,8 +117,14 @@ export function OverconsumptionReasons({
         return null;
     }
 
+    // Contra qué se midió, como lo dice el servidor: lo planeado o, con el lote escalado, lo esperado para el lote.
+    const base = (row: OverconsumptionReasonRow) =>
+        row.batch_scale_percentage === null
+            ? `${formatKind(row.planned, 'quantity')} planeados`
+            : `${formatKind(row.expected, 'quantity')} esperados con el lote al ${formatPercent(row.batch_scale_percentage, 1)}, ${formatKind(row.planned, 'quantity')} planeados`;
+
     const summary = (row: OverconsumptionReasonRow) =>
-        `${formatKind(row.consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${formatKind(row.planned, 'quantity')} planeados (${excessLabel(row)}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
+        `${formatKind(row.consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${base(row)} (${excessLabel(row)}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
 
     const extraCost = (row: OverconsumptionReasonRow) =>
         showCosts && row.extra_cost != null

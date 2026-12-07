@@ -38,11 +38,20 @@ use Illuminate\Validation\ValidationException;
  * líneas agregadas en la orden) no se evalúa. No tiene ajustes de línea: si se pasa, pide motivo. Su motivo va en
  * `product_overconsumption_reasons.<id del producto>`, una llave aparte para que un id de MP y uno de producto no choquen.
  *
+ * Lote escalado (`batchScale`): si la planta hizo un lote más grande que el planeado (5 bidones en vez de 4), no se pasó,
+ * gastó más porque salió más. Lo esperado es lo planeado × el factor del lote, y contra eso se mide la tolerancia. El
+ * factor es lo menor entre cuánto creció el rendimiento real (envasado + sobrante contra lo proyectado) y cuánto creció
+ * cada materia prima y cada producto de la fórmula; nunca menos de 1. Así el lote cuenta como escalado solo hasta donde
+ * crecieron todos juntos: si solo subió el solvente, el factor queda en 1 y se mide como siempre. Nunca pide un motivo que
+ * sin el factor no se pediría.
+ *
  * @phpstan-type ConsumptionRow array{
  *   raw_material_id: int,
  *   code: string|null,
  *   unit: string|null,
  *   planned: string,
+ *   expected: string,
+ *   batch_scale_percentage: string|null,
  *   consumed: string,
  *   consumed_without_adjustments: string,
  *   limit: string,
@@ -56,6 +65,8 @@ use Illuminate\Validation\ValidationException;
  *   name: string|null,
  *   unit: string,
  *   planned: string,
+ *   expected: string,
+ *   batch_scale_percentage: string|null,
  *   consumed: string,
  *   limit: string,
  *   tolerance_percentage: string,
@@ -120,11 +131,12 @@ class ProductionOrderConsumptionCheck
      * @param  array<int, string>|null  $tolerances  el vigente de cada materia prima, si quien llama ya lo tiene
      *                                               (`tolerancesByMaterial`): completar lo calcula una vez para evaluar y
      *                                               para guardarlo en las líneas, así los dos no pueden diferir.
+     * @param  string  $scale  el factor del lote (`batchScale`): lo esperado es lo planeado × este; con 1, lo planeado.
      * @return list<ConsumptionRow>
      */
-    public function evaluate(ProductionOrder $order, ?array $actualByLine = null, ?string $orderTolerance = null, ?array $tolerances = null): array
+    public function evaluate(ProductionOrder $order, ?array $actualByLine = null, ?string $orderTolerance = null, ?array $tolerances = null, string $scale = '1'): array
     {
-        $order->loadMissing(['details.rawMaterial.unitOfMeasure', 'lineAdjustments']);
+        $order->loadMissing('lineAdjustments');
 
         $adjustedByMaterial = [];
         foreach ($order->lineAdjustments as $adjustment) {
@@ -133,8 +145,8 @@ class ProductionOrderConsumptionCheck
             $adjustedByMaterial[$id] = $this->calculator->add($adjustedByMaterial[$id] ?? '0', (string) $adjustment->quantity, 4);
         }
 
-        /** @var array<int, array{code: string|null, unit: string|null, planned: string, actual: string}> $materials */
-        $materials = [];
+        $materials = $this->materialTotals($order, $actualByLine);
+
         /** @var array<int, string|null> $stored el % que guardó la línea al completar */
         $stored = [];
         // Lo guardado solo cuenta al mostrar una completada (`forOrder` pasa el % de la orden); si no, se mide con el vigente.
@@ -145,18 +157,6 @@ class ProductionOrderConsumptionCheck
             $stored[$id] ??= $showingCompleted && $detail->consumption_tolerance_percentage !== null
                 ? (string) $detail->consumption_tolerance_percentage
                 : null;
-            $actual = $actualByLine !== null && array_key_exists((int) $detail->id, $actualByLine)
-                ? (string) $actualByLine[(int) $detail->id]
-                : (string) ($detail->actual_quantity ?? '0');
-
-            $materials[$id] ??= [
-                'code' => $detail->rawMaterial?->code,
-                'unit' => $detail->rawMaterial?->unitOfMeasure?->symbol,
-                'planned' => '0',
-                'actual' => '0',
-            ];
-            $materials[$id]['planned'] = $this->calculator->add($materials[$id]['planned'], (string) $detail->planned_quantity, 4);
-            $materials[$id]['actual'] = $this->calculator->add($materials[$id]['actual'], $actual, 4);
         }
 
         // El guardado en la línea; si no, el de la orden; si no, el vigente (una consulta para las que lo necesitan).
@@ -176,7 +176,7 @@ class ProductionOrderConsumptionCheck
                 'raw_material_id' => $id,
                 'code' => $material['code'],
                 'unit' => $material['unit'],
-                ...$this->measure($material['planned'], $consumed, $material['actual'], $tolerance),
+                ...$this->measure($material['planned'], $consumed, $material['actual'], $tolerance, $scale),
                 'consumed_without_adjustments' => $material['actual'],
             ];
         }
@@ -190,15 +190,110 @@ class ProductionOrderConsumptionCheck
      * @param  array<int, string>|null  $actualByLine  id de la línea de producto => lo gastado en kilos. Sin él, lo guardado
      *                                                 (`actual_kg`; vacío cuenta como 0).
      * @param  string|null  $tolerancePercentage  sin él, el general vigente (el producto no tiene familia)
+     * @param  string  $scale  el factor del lote (`batchScale`), el mismo de las materias primas
      * @return list<ProductConsumptionRow>
      */
-    public function evaluateProducts(ProductionOrder $order, ?array $actualByLine = null, ?string $tolerancePercentage = null): array
+    public function evaluateProducts(ProductionOrder $order, ?array $actualByLine = null, ?string $tolerancePercentage = null, string $scale = '1'): array
+    {
+        $tolerance = $tolerancePercentage ?? $this->currentTolerancePercentage();
+
+        $rows = [];
+        foreach ($this->productTotals($order, $actualByLine) as $id => $product) {
+            if (! $this->calculator->isPositive($product['planned'])) {
+                continue;
+            }
+
+            $rows[] = [
+                'product_id' => $id,
+                'name' => $product['name'],
+                'unit' => 'kg',
+                ...$this->measure($product['planned'], $product['actual'], $product['actual'], $tolerance, $scale),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * El factor del lote escalado (ver la clase): lo menor entre el rendimiento real ÷ lo proyectado y lo real ÷ lo
+     * planeado de cada materia prima (sin sus ajustes de línea, que traen su propio motivo) y de cada producto de la
+     * fórmula; nunca menos de 1. Sin rendimiento real o sin cantidad proyectada, 1.
+     *
+     * @param  string|null  $realYield  envasado + sobrante, en la unidad del producto (`ProductionOrderCompletionLines`)
+     * @param  array<int, string>|null  $actualByLine  como en `evaluate`
+     * @param  array<int, string>|null  $actualByProductLine  como en `evaluateProducts`
+     */
+    public function batchScale(ProductionOrder $order, ?string $realYield, ?array $actualByLine = null, ?array $actualByProductLine = null): string
+    {
+        $projected = (string) ($order->quantity ?? '0');
+
+        if ($realYield === null || $realYield === '' || ! $this->calculator->isPositive($projected)) {
+            return '1';
+        }
+
+        $scale = $this->calculator->div($realYield, $projected, 8);
+        $totals = [...array_values($this->materialTotals($order, $actualByLine)), ...array_values($this->productTotals($order, $actualByProductLine))];
+
+        foreach ($totals as $total) {
+            if ($this->calculator->cmp($scale, '1', 8) <= 0) {
+                break;
+            }
+
+            if (! $this->calculator->isPositive($total['planned'])) {
+                continue;
+            }
+
+            $grew = $this->calculator->div($total['actual'], $total['planned'], 8);
+
+            if ($this->calculator->cmp($grew, $scale, 8) < 0) {
+                $scale = $grew;
+            }
+        }
+
+        return $this->calculator->cmp($scale, '1', 8) > 0 ? $scale : '1';
+    }
+
+    /**
+     * Lo planeado y lo real (sin ajustes de línea) de cada materia prima de la orden, sumando sus líneas.
+     *
+     * @param  array<int, string>|null  $actualByLine  como en `evaluate`
+     * @return array<int, array{code: string|null, unit: string|null, planned: string, actual: string}>
+     */
+    private function materialTotals(ProductionOrder $order, ?array $actualByLine): array
+    {
+        $order->loadMissing('details.rawMaterial.unitOfMeasure');
+
+        $materials = [];
+        foreach ($order->details as $detail) {
+            /** @var ProductionOrderDetail $detail */
+            $id = (int) $detail->raw_material_id;
+            $actual = $actualByLine !== null && array_key_exists((int) $detail->id, $actualByLine)
+                ? (string) $actualByLine[(int) $detail->id]
+                : (string) ($detail->actual_quantity ?? '0');
+
+            $materials[$id] ??= [
+                'code' => $detail->rawMaterial?->code,
+                'unit' => $detail->rawMaterial?->unitOfMeasure?->symbol,
+                'planned' => '0',
+                'actual' => '0',
+            ];
+            $materials[$id]['planned'] = $this->calculator->add($materials[$id]['planned'], (string) $detail->planned_quantity, 4);
+            $materials[$id]['actual'] = $this->calculator->add($materials[$id]['actual'], $actual, 4);
+        }
+
+        return $materials;
+    }
+
+    /**
+     * Lo planeado y lo gastado, en kilos, de cada producto de la fórmula, sumando sus líneas.
+     *
+     * @param  array<int, string>|null  $actualByLine  como en `evaluateProducts`
+     * @return array<int, array{name: string|null, planned: string, actual: string}>
+     */
+    private function productTotals(ProductionOrder $order, ?array $actualByLine): array
     {
         $order->loadMissing('productLines.product:id,name');
 
-        $tolerance = $tolerancePercentage ?? $this->currentTolerancePercentage();
-
-        /** @var array<int, array{name: string|null, planned: string, actual: string}> $products */
         $products = [];
         foreach ($order->productLines as $line) {
             /** @var ProductionOrderProductLine $line */
@@ -212,41 +307,32 @@ class ProductionOrderConsumptionCheck
             $products[$id]['actual'] = $this->calculator->add($products[$id]['actual'], $actual === '' ? '0' : $actual, 4);
         }
 
-        $rows = [];
-        foreach ($products as $id => $product) {
-            if (! $this->calculator->isPositive($product['planned'])) {
-                continue;
-            }
-
-            $rows[] = [
-                'product_id' => $id,
-                'name' => $product['name'],
-                'unit' => 'kg',
-                ...$this->measure($product['planned'], $product['actual'], $product['actual'], $tolerance),
-            ];
-        }
-
-        return $rows;
+        return $products;
     }
 
     /**
-     * El límite, el exceso y si se pasa: una sola cuenta para materias primas y productos. `$consumedForReason` es lo que
-     * pide motivo (en una MP, sin sus ajustes de línea).
+     * Lo esperado, el límite, el exceso y si se pasa: una sola cuenta para materias primas y productos.
+     * `$consumedForReason` es lo que pide motivo (en una MP, sin sus ajustes de línea). Lo esperado es lo planeado × el
+     * factor del lote; con 1, lo planeado, y `batch_scale_percentage` va null.
      *
-     * @return array{planned: string, consumed: string, limit: string, tolerance_percentage: string, excess_percentage: string, exceeds: bool, needs_reason: bool}
+     * @return array{planned: string, expected: string, batch_scale_percentage: string|null, consumed: string, limit: string, tolerance_percentage: string, excess_percentage: string, exceeds: bool, needs_reason: bool}
      */
-    private function measure(string $planned, string $consumed, string $consumedForReason, string $tolerance): array
+    private function measure(string $planned, string $consumed, string $consumedForReason, string $tolerance, string $scale): array
     {
+        $scaled = $this->calculator->cmp($scale, '1', 8) > 0;
+        $expected = $scaled ? $this->calculator->mul($planned, $scale, 8) : $planned;
         $factor = $this->calculator->add('1', $this->calculator->div($tolerance, '100', 8), 8);
-        $limit = $this->calculator->mul($planned, $factor, 8);
+        $limit = $this->calculator->mul($expected, $factor, 8);
 
         return [
             'planned' => $planned,
+            'expected' => $this->calculator->round($expected, 4),
+            'batch_scale_percentage' => $scaled ? $this->calculator->round($this->calculator->mul($scale, '100', 8), 2) : null,
             'consumed' => $consumed,
             'limit' => $this->calculator->round($limit, 4),
             'tolerance_percentage' => $tolerance,
             'excess_percentage' => $this->calculator->round(
-                $this->calculator->mul($this->calculator->div($this->calculator->sub($consumed, $planned, 8), $planned, 8), '100', 8),
+                $this->calculator->mul($this->calculator->div($this->calculator->sub($consumed, $expected, 8), $expected, 8), '100', 8),
                 2,
             ),
             'exceeds' => $this->calculator->cmp($consumed, $limit, 8) > 0,
@@ -282,7 +368,7 @@ class ProductionOrderConsumptionCheck
                 'reason' => $reasons->get($row['raw_material_id']),
                 'extra_cost' => $isCompleted ? $this->extraCost($order, $row) : null,
             ],
-            array_filter($this->evaluate($order, null, $orderTolerance), fn (array $row): bool => $row['exceeds']),
+            array_filter($this->evaluate($order, null, $orderTolerance, null, $this->storedBatchScale($order)), fn (array $row): bool => $row['exceeds']),
         ));
     }
 
@@ -301,7 +387,7 @@ class ProductionOrderConsumptionCheck
 
         $order->loadMissing('consumptionReasons');
         $reasons = $order->consumptionReasons->whereNotNull('product_id')->pluck('reason', 'product_id');
-        $exceeding = array_filter($this->evaluateProducts($order, null, $tolerance), fn (array $row): bool => $row['exceeds']);
+        $exceeding = array_filter($this->evaluateProducts($order, null, $tolerance, $this->storedBatchScale($order)), fn (array $row): bool => $row['exceeds']);
         // El costo de las líneas, una sola vez para todos los productos que se pasan (solo completada y si hay alguno).
         $lineCosts = $order->status === ProductionOrderStatus::Completed && $exceeding !== []
             ? $this->productLineCosts->forOrder($order, true)
@@ -329,10 +415,12 @@ class ProductionOrderConsumptionCheck
      * @param  array<int|string, array<string, mixed>>  $productLines  las líneas de producto enviadas: id, actual_kg
      * @param  array<int|string, mixed>  $productReasons  id del producto => motivo
      * @param  array<int, string>|null  $tolerances  el % vigente de cada materia prima, si quien llama ya lo calculó
+     * @param  string|null  $realYield  lo envasado + el sobrante enviados (`ProductionOrderCompletionLines::yieldFromData`):
+     *                                  con él se mide el lote escalado (`batchScale`)
      *
      * @throws ValidationException si falta un motivo
      */
-    public function recordReasons(ProductionOrder $order, array $ingredients, array $reasons, int $userId, array $productLines = [], array $productReasons = [], ?array $tolerances = null): void
+    public function recordReasons(ProductionOrder $order, array $ingredients, array $reasons, int $userId, array $productLines = [], array $productReasons = [], ?array $tolerances = null, ?string $realYield = null): void
     {
         $actualByLine = collect($ingredients)
             ->mapWithKeys(fn (array $row): array => [(int) $row['id'] => (string) $row['actual_quantity']])
@@ -340,17 +428,18 @@ class ProductionOrderConsumptionCheck
         $actualByProductLine = collect($productLines)
             ->mapWithKeys(fn (array $row): array => [(int) $row['id'] => (string) ($row['actual_kg'] ?? '0')])
             ->all();
+        $scale = $this->batchScale($order, $realYield, $actualByLine, $actualByProductLine);
         $errors = [];
 
         $writtenMaterials = $this->typedReasons(
-            array_filter($this->evaluate($order, $actualByLine, null, $tolerances), fn (array $row): bool => $row['needs_reason']),
+            array_filter($this->evaluate($order, $actualByLine, null, $tolerances, $scale), fn (array $row): bool => $row['needs_reason']),
             'raw_material_id',
             'overconsumption_reasons',
             $reasons,
             $errors,
         );
         $writtenProducts = $this->typedReasons(
-            array_filter($this->evaluateProducts($order, $actualByProductLine), fn (array $row): bool => $row['needs_reason']),
+            array_filter($this->evaluateProducts($order, $actualByProductLine, null, $scale), fn (array $row): bool => $row['needs_reason']),
             'product_id',
             'product_overconsumption_reasons',
             $productReasons,
@@ -445,7 +534,31 @@ class ProductionOrderConsumptionCheck
     }
 
     /**
-     * Lo que costó el exceso sobre lo planeado: (consumido − planeado) × el costo real por unidad de esa materia prima
+     * El factor del lote de una orden entregada, con lo guardado: el rendimiento real (`actual_quantity`, envasado +
+     * sobrante, lo guarda enviar a revisión y completar) y lo real de cada línea.
+     */
+    public function storedBatchScale(ProductionOrder $order): string
+    {
+        return $this->batchScale($order, $order->actual_quantity !== null ? (string) $order->actual_quantity : null);
+    }
+
+    /**
+     * El «Lote escalado al 125%» que muestra la OP entregada (en revisión o completada): null si no se escaló o si aún no
+     * se entrega (lo digitado todavía no es lo entregado).
+     */
+    public function shownBatchScalePercentage(ProductionOrder $order): ?string
+    {
+        if (! in_array($order->status, [ProductionOrderStatus::PendingReview, ProductionOrderStatus::Completed], true)) {
+            return null;
+        }
+
+        $scale = $this->storedBatchScale($order);
+
+        return $this->calculator->cmp($scale, '1', 8) > 0 ? $this->calculator->round($this->calculator->mul($scale, '100', 8), 2) : null;
+    }
+
+    /**
+     * Lo que costó el exceso sobre lo esperado: (consumido − esperado) × el costo real por unidad de esa materia prima
      * en la orden (promedio ponderado de sus líneas). Solo con la orden completada, que es cuando las líneas tienen su
      * costo real; null si sus líneas no consumieron nada (todo vino por ajustes).
      *
@@ -464,13 +577,13 @@ class ProductionOrderConsumptionCheck
         $unitCost = $this->calculator->div($cost, $quantity, 8);
 
         return $this->calculator->round(
-            $this->calculator->mul($this->calculator->sub($row['consumed'], $row['planned'], 4), $unitCost, 8),
+            $this->calculator->mul($this->calculator->sub($row['consumed'], $row['expected'], 4), $unitCost, 8),
             4,
         );
     }
 
     /**
-     * Lo que costó el exceso de un producto: (gastado − planeado) × su costo por kilo en la orden, el de sus líneas
+     * Lo que costó el exceso de un producto: (gastado − esperado) × su costo por kilo en la orden, el de sus líneas
      * (`ProductLineCosts`: costo ÷ lo que salió de sus fuentes, con lo que volvió al saldo ya descontado). Null si alguna
      * línea del producto no tiene costo por kilo (por ejemplo, un lote sin peso por galón): el exceso es del producto
      * entero, y calcularlo con solo una parte de sus líneas mostraría una cifra que parece completa y no lo es.
@@ -501,26 +614,45 @@ class ProductionOrderConsumptionCheck
         }
 
         return $this->calculator->round(
-            $this->calculator->mul($this->calculator->sub($row['consumed'], $row['planned'], 4), $this->calculator->div($cost, $kilos, 8), 8),
+            $this->calculator->mul($this->calculator->sub($row['consumed'], $row['expected'], 4), $this->calculator->div($cost, $kilos, 8), 8),
             4,
         );
     }
 
     /**
-     * «S-7: 55,6 kg de 38,65 planeados (+43,9%)» o «ESMALTE BLANCO: 510 kg de 462,3 planeados (+10,3%)».
+     * «S-7: 55,6 kg de 38,65 planeados (+43,9%)» o «ESMALTE BLANCO: 510 kg de 462,3 planeados (+10,3%)». Con el lote
+     * escalado, contra lo esperado: «S-3: 72 kg de 66 esperados con el lote al 125%, 52,8 planeados (+9,1%)».
      *
      * @param  ConsumptionRow|ProductConsumptionRow  $row
      */
     public function summary(array $row): string
     {
         return sprintf(
-            '%s: %s%s de %s planeados (+%s)',
+            '%s: %s%s de %s (+%s)',
             $this->label($row),
             NumberFormat::quantity($row['consumed']),
             $row['unit'] !== null ? " {$row['unit']}" : '',
-            NumberFormat::quantity($row['planned']),
+            $this->baseLabel($row),
             $this->excessLabel($row),
         );
+    }
+
+    /**
+     * Contra qué se midió: «38,65 planeados» o, con el lote escalado, «66 esperados con el lote al 125%, 52,8 planeados».
+     *
+     * @param  ConsumptionRow|ProductConsumptionRow  $row
+     */
+    public function baseLabel(array $row): string
+    {
+        if ($row['batch_scale_percentage'] === null) {
+            return __(':planned planeados', ['planned' => NumberFormat::quantity($row['planned'])]);
+        }
+
+        return __(':expected esperados con el lote al :scale, :planned planeados', [
+            'expected' => NumberFormat::quantity($row['expected']),
+            'scale' => NumberFormat::percent($this->calculator->round($row['batch_scale_percentage'], 1)),
+            'planned' => NumberFormat::quantity($row['planned']),
+        ]);
     }
 
     /**
@@ -548,7 +680,11 @@ class ProductionOrderConsumptionCheck
     /** @param  ConsumptionRow|ProductConsumptionRow  $row */
     private function reasonRequiredMessage(array $row): string
     {
-        return __(':summary. Se pasó más del :tolerance de lo planeado: escribe el motivo.', [
+        $message = $row['batch_scale_percentage'] === null
+            ? ':summary. Se pasó más del :tolerance de lo planeado: escribe el motivo.'
+            : ':summary. Se pasó más del :tolerance de lo esperado para el lote: escribe el motivo.';
+
+        return __($message, [
             'summary' => $this->summary($row),
             'tolerance' => NumberFormat::percent($row['tolerance_percentage']),
         ]);

@@ -91,6 +91,28 @@ class ProductionOrderCompletionLines
     }
 
     /**
+     * El rendimiento real de lo enviado al entregar la orden: lo envasado más el sobrante, con el peso por unidad enviado
+     * o, si no viene, el de la orden. Lo mismo que guarda `SaveProductionOrderOperationalDataAction`, antes de guardarlo:
+     * el consumo se evalúa con él (lote escalado).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function yieldFromData(ProductionOrder $order, array $data): string
+    {
+        return $this->realYield($order, $data['packaging'] ?? [], $this->remnantFromData($order, $data));
+    }
+
+    /**
+     * Los galones del sobrante enviado: sus kilos ÷ el peso por unidad enviado o, si no viene, el de la orden.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function remnantFromData(ProductionOrder $order, array $data): ?string
+    {
+        return $this->remnantQuantity($data['remnant_quantity_kg'] ?? null, $data['kg_per_product_unit'] ?? $order->kg_per_product_unit);
+    }
+
+    /**
      * El rendimiento real: lo envasado más los galones del sobrante. No se digita: es la única cuenta para lo que se
      * guarda, el tope de 9,99 veces lo proyectado y el reparto del costo. Una OP de la que salen menos galones que los
      * proyectados no es un error: es lo que salió.

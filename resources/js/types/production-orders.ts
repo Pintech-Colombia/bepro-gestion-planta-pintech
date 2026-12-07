@@ -79,6 +79,10 @@ export type ProductionOrderOverconsumption = {
     code: string | null;
     unit: string | null;
     planned: string;
+    /** Lo planeado × el factor del lote escalado; igual a lo planeado si no se escaló. */
+    expected: string;
+    /** El lote escalado, «125.00»; null si no se escaló. */
+    batch_scale_percentage: string | null;
     consumed: string;
     excess_percentage: string;
     tolerance_percentage: string;
@@ -101,6 +105,10 @@ export type ProductionOrderProductOverconsumption = {
     name: string | null;
     unit: string;
     planned: string;
+    /** Lo planeado × el factor del lote escalado; igual a lo planeado si no se escaló. */
+    expected: string;
+    /** El lote escalado, «125.00»; null si no se escaló. */
+    batch_scale_percentage: string | null;
     consumed: string;
     excess_percentage: string;
     tolerance_percentage: string;
@@ -310,6 +318,8 @@ export type ProductionOrder = {
     cost_summary?: ProductionOrderCostSummary | null;
     /** La tolerancia con que se evaluó el consumo al completar (null en las anteriores). */
     consumption_tolerance_percentage?: string | null;
+    /** Entregada con un lote más grande que el planeado, parejo en todo: «125.00». Null si no se escaló. */
+    batch_scale_percentage?: string | null;
     overconsumption?: ProductionOrderOverconsumption[];
     consumption_reasons?: ProductionOrderConsumptionReason[];
     product_overconsumption?: ProductionOrderProductOverconsumption[];
