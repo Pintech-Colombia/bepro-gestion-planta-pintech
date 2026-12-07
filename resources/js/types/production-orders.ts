@@ -1,6 +1,8 @@
 import type { FormDataErrors } from '@inertiajs/core';
 import type { SetDataAction } from '@inertiajs/react';
 
+import type { ProductUnit } from '@/lib/product-unit';
+
 export type ProductionOrderStatus =
     'pending' | 'in_progress' | 'pending_review' | 'completed' | 'cancelled';
 
@@ -167,6 +169,8 @@ export type ProductionOrderRemnantConsumption = {
     /** Producto con el color de la orden de origen: qué se mezcla en esta orden. */
     source_product_name: string;
     quantity: FormNumberValue;
+    /** La unidad del producto del saldo: `quantity` va en ella. */
+    unit?: ProductUnit | null;
     quantity_kg: FormNumberValue;
     /** Solo con costs.view: el real si ya se aplicó; el estimado si está planeada. */
     consumed_cost?: FormNumberValue | null;
@@ -325,6 +329,8 @@ export type ProductionOrder = {
     } | null;
     product?: {
         name?: string | null;
+        /** La unidad del producto: la OP, el envasado, el sobrante y su costo van en ella. */
+        unit?: ProductUnit | null;
         quality_viscosity_lower?: FormNumberValue | null;
         quality_viscosity_upper?: FormNumberValue | null;
         quality_fineness_lower?: FormNumberValue | null;

@@ -12,6 +12,7 @@ import { CancelOrderDialog } from '@/components/production/cancel-order-dialog';
 import { OrderColorDialog } from '@/components/production/order-color-dialog';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { unitSuffix } from '@/lib/product-unit';
 import type { ProductionOrder } from '@/types/production-orders';
 
 type OrderHeaderProps = {
@@ -54,8 +55,8 @@ export function OrderHeader({
                         <FormattedNumber
                             value={order.quantity}
                             kind="quantity"
-                        />{' '}
-                        gal proyectados
+                        />
+                        {unitSuffix(order.product?.unit)} proyectados
                         {order.formula?.version != null && (
                             <>
                                 {' · Fórmula v'}

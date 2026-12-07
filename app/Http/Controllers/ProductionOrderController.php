@@ -79,7 +79,7 @@ class ProductionOrderController extends Controller
     {
         $orders = (new ProductionOrderFilter($request))
             ->apply(ProductionOrder::query())
-            ->with(['product:id,name', 'formula:id,version', 'warehouse:id,name'])
+            ->with(['product:id,name,unit_of_measure_id', 'product.unitOfMeasure:id,symbol', 'formula:id,version', 'warehouse:id,name'])
             // `latest('id')` desempata: sin él la paginación puede repetir o saltarse registros.
             ->latest()
             ->latest('id')
@@ -96,6 +96,8 @@ class ProductionOrderController extends Controller
                 'product' => $order->product ? [
                     'id' => $order->product->id,
                     'name' => $order->product->name,
+                    // La cantidad de la OP va en la unidad del producto.
+                    'unit_symbol' => $order->product->unitOfMeasure?->symbol,
                 ] : null,
                 'formula' => $order->formula ? [
                     'id' => $order->formula->id,
@@ -264,6 +266,7 @@ class ProductionOrderController extends Controller
 
         $products = Product::query()
             ->with([
+                'unitOfMeasure:id,name,symbol',
                 // Todas las activas: planta produce con la que elija (D-FOR1). La de referencia de precio va primero.
                 'formulas' => fn ($q) => $q->where('is_active', true)->orderByDesc('is_price_reference')->orderBy('version'),
                 'variants' => fn ($q) => $q->where('is_active', true)->orderedByPresentation(),
@@ -273,6 +276,8 @@ class ProductionOrderController extends Controller
             ->map(fn ($p) => [
                 'id' => $p->id,
                 'name' => $p->name,
+                // La OP y el contenido de sus presentaciones van en la unidad del producto.
+                'unit' => $p->unitOfMeasure ? ['name' => $p->unitOfMeasure->name, 'symbol' => $p->unitOfMeasure->symbol] : null,
                 'formulas' => $p->formulas->map(fn ($f) => [
                     'id' => $f->id,
                     'version' => $f->version,

@@ -12,6 +12,8 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
+import type { ProductUnit } from '@/lib/product-unit';
+import { isKilogramUnit, unitNoun } from '@/lib/product-unit';
 import { cn } from '@/lib/utils';
 import type { ProductionOrderCostSummary } from '@/types/production-orders';
 
@@ -21,8 +23,11 @@ import type { ProductionOrderCostSummary } from '@/types/production-orders';
  */
 export function OpCostBreakdownSheet({
     summary,
+    unit,
 }: {
     summary: ProductionOrderCostSummary;
+    /** La unidad del producto: los costos por unidad van en ella («Costo por galón»). */
+    unit: ProductUnit | null;
 }) {
     return (
         <Sheet>
@@ -41,9 +46,9 @@ export function OpCostBreakdownSheet({
                     </SheetDescription>
                 </SheetHeader>
                 <SheetBody className="space-y-4 text-sm">
-                    <CostBlock summary={summary} />
+                    <CostBlock summary={summary} unit={unit} />
                     <Separator />
-                    <ComparisonBlock summary={summary} />
+                    <ComparisonBlock summary={summary} unit={unit} />
                 </SheetBody>
             </SheetContent>
         </Sheet>
@@ -51,7 +56,13 @@ export function OpCostBreakdownSheet({
 }
 
 /** Bloque 2: lo que costó (o costaría) la orden. Sin CIF salvo donde se dice. */
-function CostBlock({ summary }: { summary: ProductionOrderCostSummary }) {
+function CostBlock({
+    summary,
+    unit,
+}: {
+    summary: ProductionOrderCostSummary;
+    unit: ProductUnit | null;
+}) {
     const isActual = summary.basis === 'actual';
 
     return (
@@ -80,18 +91,21 @@ function CostBlock({ summary }: { summary: ProductionOrderCostSummary }) {
             <InfoRow label="Lotes de PT usados" indent>
                 <Money value={summary.bulk.products_used} />
             </InfoRow>
-            <InfoRow label="Costo por galón (sin CIF)">
+            <InfoRow label={`Costo por ${unitNoun(unit)} (sin CIF)`}>
                 <Money value={summary.unit_cost} />
             </InfoRow>
-            <InfoRow label="Costo por galón (con CIF)">
+            <InfoRow label={`Costo por ${unitNoun(unit)} (con CIF)`}>
                 <Money value={summary.unit_cost_with_cif} />
             </InfoRow>
-            <InfoRow label="Costo por kg (sin CIF)">
-                <Money
-                    value={summary.cost_per_kg}
-                    emptyValue="Sin peso por galón"
-                />
-            </InfoRow>
+            {/* En kilos es el mismo «Costo por kilogramo» de arriba. */}
+            {!isKilogramUnit(unit) && (
+                <InfoRow label="Costo por kg (sin CIF)">
+                    <Money
+                        value={summary.cost_per_kg}
+                        emptyValue={`Sin peso por ${unitNoun(unit)}`}
+                    />
+                </InfoRow>
+            )}
             <InfoRow label="Costo de lo envasado" strong>
                 <Money value={summary.packaged.total} />
             </InfoRow>
@@ -124,15 +138,21 @@ function CostBlock({ summary }: { summary: ProductionOrderCostSummary }) {
     );
 }
 
-/** Bloque 3: contra la lista de precios de hoy (teórico por galón, precio interno y margen por presentación). */
-function ComparisonBlock({ summary }: { summary: ProductionOrderCostSummary }) {
+/** Bloque 3: contra la lista de precios de hoy (teórico por unidad, precio interno y margen por presentación). */
+function ComparisonBlock({
+    summary,
+    unit,
+}: {
+    summary: ProductionOrderCostSummary;
+    unit: ProductUnit | null;
+}) {
     const { comparison } = summary;
     const hasMargin = comparison.list_margin_percentage !== null;
 
     return (
         <div className="space-y-2">
             <BlockTitle>Comparación con la lista de hoy</BlockTitle>
-            <InfoRow label="Teórico por galón (referencia)">
+            <InfoRow label={`Teórico por ${unitNoun(unit)} (referencia)`}>
                 <Money
                     value={comparison.reference_unit_cost}
                     emptyValue="Sin costo teórico"

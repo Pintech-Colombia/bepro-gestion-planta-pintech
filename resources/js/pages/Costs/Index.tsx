@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { useFilters } from '@/hooks/use-filters';
+import { unitNoun } from '@/lib/product-unit';
 import { index as adminCostsIndex } from '@/routes/admin/costs';
 import { index as pricesIndex } from '@/routes/prices';
 import type { Paginated } from '@/types/ui';
@@ -13,6 +14,8 @@ import type { Paginated } from '@/types/ui';
 type ProductRow = {
     id: number;
     name: string;
+    /** El costo y los precios son por unidad de este producto. */
+    unit_name?: string | null;
     current_cost: string | number | null;
     cif_percentage: string | number | null;
     current_price: string | number | null;
@@ -124,6 +127,12 @@ export default function CostsIndex({
                                             <td className="p-4">
                                                 <div className="font-medium text-foreground">
                                                     {product.name}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground">
+                                                    Valores por{' '}
+                                                    {unitNoun({
+                                                        name: product.unit_name,
+                                                    })}
                                                 </div>
                                             </td>
                                             <td className="p-4 text-right">

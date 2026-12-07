@@ -264,8 +264,9 @@ export function CorrectRemnantDialog({ remnant, onClose }: RemnantDialogProps) {
                             <DialogTitle>Corregir kilos</DialogTitle>
                             <DialogDescription>
                                 {remnantLabel(shown)}. Escribe los kilos que
-                                pesaste; los galones se recalculan con su peso
-                                por galón y el costo por galón no cambia.
+                                pesaste; la cantidad en la unidad del producto
+                                se recalcula con su peso por unidad y el costo
+                                por unidad no cambia.
                             </DialogDescription>
                         </DialogHeader>
 

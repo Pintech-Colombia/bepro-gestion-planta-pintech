@@ -12,6 +12,7 @@ import { NUMBER_TYPES } from '@/lib/number-types';
 import { toDecimalPayload } from '@/lib/numeric-input';
 import { resolveMarginPreviewState } from '@/lib/price-list-margin';
 import type { MarginPreviewResponse } from '@/lib/price-list-margin';
+import { unitNoun } from '@/lib/product-unit';
 import {
     preview as marginPreview,
     update as marginUpdate,
@@ -32,6 +33,8 @@ export type PriceListVariantRow = {
 export type PriceListProductRow = {
     id: number;
     name: string;
+    /** El costo es por unidad de este producto. */
+    unit_name?: string | null;
     current_cost?: string | number | null;
     cif_percentage?: string | number | null;
     current_price?: string | number | null;
@@ -303,7 +306,8 @@ export function PriceListProductSection({ product, can }: Props) {
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                             <span className="whitespace-nowrap">
-                                Costo:{' '}
+                                Costo por{' '}
+                                {unitNoun({ name: product.unit_name })}:{' '}
                                 <FormattedNumber
                                     value={product.current_cost}
                                     kind="cost"

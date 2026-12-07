@@ -91,7 +91,7 @@ export function ProductSourcePicker({
                       `${formatKind(batch.free_units, 'units')} libres`,
                       batch.kg_per_unit !== null
                           ? `${formatKind(batch.kg_per_unit, 'quantity')} kg c/u`
-                          : 'sin peso por galón',
+                          : 'sin peso por unidad',
                   ].join(' · '),
               }));
 

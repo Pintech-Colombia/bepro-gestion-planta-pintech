@@ -57,7 +57,7 @@ export function ProductLineBlock({
         .map((source) => usageRows.find((row) => row.id === source.id))
         .filter((row) => row?.has_leftover)
         .reduce((sum, row) => sum + (parseDecimal(row?.leftover_kg) ?? 0), 0);
-    // Con un lote sin peso por galón no se sabe cuánto traen las fuentes: no hay contra qué comparar.
+    // Con un lote sin peso por unidad no se sabe cuánto traen las fuentes: no hay contra qué comparar.
     const overfill =
         canRecordUsage && !line.has_unknown_kg
             ? lineOverfillWarning(lineActualKg, leftoverTotal, line.covered_kg)
@@ -113,7 +113,7 @@ export function ProductLineBlock({
             </p>
             {line.has_unknown_kg && (
                 <p className="text-xs text-muted-foreground">
-                    Un lote no tiene peso por galón: sus kilos no suman en lo
+                    Un lote no tiene peso por unidad: sus kilos no suman en lo
                     cubierto.
                 </p>
             )}

@@ -26,9 +26,11 @@ class CostController extends Controller
     {
         $products = (new CostFilter($request))
             ->apply(Product::query())
+            ->with('unitOfMeasure:id,name')
             ->select([
                 'id',
                 'name',
+                'unit_of_measure_id',
                 'current_cost',
                 'cif_percentage',
                 'current_price',
@@ -45,6 +47,8 @@ class CostController extends Controller
                 return [
                     'id' => $product->id,
                     'name' => $product->name,
+                    // El costo y los precios son por unidad del producto: «por galón», «por kilogramo».
+                    'unit_name' => $product->unitOfMeasure?->name,
                     'current_cost' => $product->current_cost,
                     'cif_percentage' => $product->cif_percentage,
                     'current_price' => $product->current_price,

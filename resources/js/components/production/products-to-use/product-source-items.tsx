@@ -20,6 +20,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { formatKind } from '@/lib/formatters';
+import { isKilogramUnit, unitSuffix } from '@/lib/product-unit';
 import type {
     ProductionOrderBatchConsumption,
     ProductionOrderBatchUsageRow,
@@ -151,15 +152,16 @@ export function RemnantSourceItem({
             <p className="text-sm">
                 <FormattedNumber value={source.quantity_kg} kind="quantity" />{' '}
                 kg
-                {source.state !== 'unused' && (
+                {/* Un saldo en kilos ya está en su unidad: la equivalencia repetiría los mismos kilos. */}
+                {source.state !== 'unused' && !isKilogramUnit(source.unit) && (
                     <span className="text-muted-foreground">
                         {' '}
                         ({isPlanned && '≈ '}
                         <FormattedNumber
                             value={source.quantity}
                             kind="quantity"
-                        />{' '}
-                        gal)
+                        />
+                        {unitSuffix(source.unit)})
                     </span>
                 )}
                 {showCosts && source.state !== 'unused' && (
