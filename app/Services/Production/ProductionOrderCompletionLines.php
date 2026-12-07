@@ -103,6 +103,23 @@ class ProductionOrderCompletionLines
     }
 
     /**
+     * Los galones del derrame enviado: sus kilos ÷ el peso por unidad enviado o, si no viene, el de la orden. Solo para
+     * medir el lote escalado al pedir motivos (`ProductionOrderConsumptionCheck`): no entra al rendimiento ni al costo.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function spilledFromData(ProductionOrder $order, array $data): ?string
+    {
+        return $this->remnantQuantity($data['spillage_quantity'] ?? null, $data['kg_per_product_unit'] ?? $order->kg_per_product_unit);
+    }
+
+    /** Los galones del derrame guardado en la orden, con su peso por unidad. */
+    public function spilledQuantity(ProductionOrder $order): ?string
+    {
+        return $this->remnantQuantity($order->spillage_quantity, $order->kg_per_product_unit);
+    }
+
+    /**
      * Los galones del sobrante enviado: sus kilos ÷ el peso por unidad enviado o, si no viene, el de la orden.
      *
      * @param  array<string, mixed>  $data
@@ -157,7 +174,8 @@ class ProductionOrderCompletionLines
 
     /**
      * Los galones de un sobrante pesado: la planta digita kilos y los galones definen el reparto de costos. Solo el
-     * servidor los calcula, y solo aquí. `null` si no hay kilos mayores a 0 o no hay peso por galón.
+     * servidor los calcula, y solo aquí (también los del derrame). `null` si no hay kilos mayores a 0 o no hay peso por
+     * galón.
      */
     public function remnantQuantity(mixed $kilos, mixed $density): ?string
     {

@@ -2,12 +2,22 @@ import { FormField } from '@/components/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { formatKind, formatPercent } from '@/lib/formatters';
 import type {
+    OverconsumptionExplainedBy,
     ProductionOrderFormData,
     ProductionOrderSetData,
 } from '@/types/production-orders';
 
 /** Tope del motivo, el mismo del servidor (`ProductionOrderConsumptionCheck::REASON_MAX_LENGTH`). */
 const REASON_MAX_LENGTH = 500;
+
+/** Por qué un exceso no pide motivo: ya lo explica lo registrado. */
+const EXPLAINED_BY: Record<OverconsumptionExplainedBy, string> = {
+    line_adjustments:
+        'El exceso viene de ajustes de línea, que ya tienen su motivo.',
+    spillage: 'El exceso lo cubre el derrame registrado.',
+    spillage_and_line_adjustments:
+        'El exceso lo cubren el derrame registrado y los ajustes de línea, que ya tienen su motivo.',
+};
 
 /** El exceso como lo dice el servidor, con un decimal: «+43,9%». */
 export function excessLabel(row: { excess_percentage: string }): string {
@@ -27,8 +37,9 @@ export type OverconsumptionReasonRow = {
     consumed: string;
     excess_percentage: string;
     tolerance_percentage: string;
-    /** false: el exceso viene de ajustes de línea, que ya traen su motivo (solo materias primas). */
+    /** false: el exceso lo cubren ajustes de línea o el derrame registrado (`explained_by`). */
     needs_reason: boolean;
+    explained_by?: OverconsumptionExplainedBy | null;
     reason: string | null;
     extra_cost?: string | null;
 };
@@ -126,6 +137,9 @@ export function OverconsumptionReasons({
     const summary = (row: OverconsumptionReasonRow) =>
         `${formatKind(row.consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${base(row)} (${excessLabel(row)}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
 
+    const explainedBy = (row: OverconsumptionReasonRow) =>
+        EXPLAINED_BY[row.explained_by ?? 'line_adjustments'];
+
     const extraCost = (row: OverconsumptionReasonRow) =>
         showCosts && row.extra_cost != null
             ? ` · Costo del exceso: ${formatKind(row.extra_cost, 'cost')}`
@@ -151,7 +165,7 @@ export function OverconsumptionReasons({
                                 {row.reason ??
                                     (row.needs_reason
                                         ? 'Sin motivo registrado.'
-                                        : 'El exceso viene de ajustes de línea, que ya tienen su motivo.')}
+                                        : explainedBy(row))}
                             </p>
                         </li>
                     ))}
@@ -195,8 +209,8 @@ export function OverconsumptionReasons({
                             key={row.id}
                             className="text-sm text-muted-foreground"
                         >
-                            {labelOf(row.id)}: {summary(row)}. El exceso viene
-                            de ajustes de línea, que ya tienen su motivo.
+                            {labelOf(row.id)}: {summary(row)}.{' '}
+                            {explainedBy(row)}
                         </p>
                     ))}
                 </div>

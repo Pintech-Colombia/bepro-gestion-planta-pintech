@@ -74,6 +74,10 @@ export type ProductionOrderDetail = {
  * Una materia prima que se pasó de lo planeado más allá de la tolerancia (`ProductionOrderConsumptionCheck` en el
  * servidor): en revisión y completada. Cantidades en la unidad de la materia prima, como texto decimal.
  */
+/** Lo que cubre un exceso que no pide motivo (`ProductionOrderConsumptionCheck::EXPLAINED_BY_*`). */
+export type OverconsumptionExplainedBy =
+    'line_adjustments' | 'spillage' | 'spillage_and_line_adjustments';
+
 export type ProductionOrderOverconsumption = {
     raw_material_id: number;
     code: string | null;
@@ -88,6 +92,8 @@ export type ProductionOrderOverconsumption = {
     tolerance_percentage: string;
     /** false: el exceso viene de ajustes de línea, que ya traen su motivo. */
     needs_reason: boolean;
+    /** Por qué se pasa sin pedir motivo; null si pide motivo. */
+    explained_by: OverconsumptionExplainedBy | null;
     reason: string | null;
     /** Solo con «Ver costos» y la orden completada. */
     extra_cost?: string | null;
@@ -113,6 +119,8 @@ export type ProductionOrderProductOverconsumption = {
     excess_percentage: string;
     tolerance_percentage: string;
     needs_reason: boolean;
+    /** Por qué se pasa sin pedir motivo; null si pide motivo. */
+    explained_by: OverconsumptionExplainedBy | null;
     reason: string | null;
     /** Solo con «Ver costos» y la orden completada. */
     extra_cost?: string | null;
@@ -320,6 +328,8 @@ export type ProductionOrder = {
     consumption_tolerance_percentage?: string | null;
     /** Entregada con un lote más grande que el planeado, parejo en todo: «125.00». Null si no se escaló. */
     batch_scale_percentage?: string | null;
+    /** El mismo factor contando el derrame, si lo cambia (con él se piden los motivos). */
+    batch_scale_with_spillage_percentage?: string | null;
     overconsumption?: ProductionOrderOverconsumption[];
     consumption_reasons?: ProductionOrderConsumptionReason[];
     product_overconsumption?: ProductionOrderProductOverconsumption[];

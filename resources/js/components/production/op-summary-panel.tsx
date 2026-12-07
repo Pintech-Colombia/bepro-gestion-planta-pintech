@@ -193,10 +193,23 @@ export function OpSummaryPanel({
                             </span>
                         )}
                     </InfoRow>
-                    {order.batch_scale_percentage != null && (
+                    {(order.batch_scale_percentage != null ||
+                        order.batch_scale_with_spillage_percentage != null) && (
                         // Lote más grande que el planeado, parejo en todo: el consumo se midió contra lo esperado para él.
+                        // Con el derrame, si lo cambia (los motivos se piden con él; la alerta, sin él).
                         <InfoRow label="Lote escalado">
-                            {formatPercent(order.batch_scale_percentage, 1)}
+                            {[
+                                order.batch_scale_percentage != null &&
+                                    formatPercent(
+                                        order.batch_scale_percentage,
+                                        1,
+                                    ),
+                                order.batch_scale_with_spillage_percentage !=
+                                    null &&
+                                    `${formatPercent(order.batch_scale_with_spillage_percentage, 1)} con el derrame`,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')}
                         </InfoRow>
                     )}
 

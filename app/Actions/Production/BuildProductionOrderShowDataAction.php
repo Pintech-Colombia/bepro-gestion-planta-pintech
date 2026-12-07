@@ -121,8 +121,9 @@ class BuildProductionOrderShowDataAction
             'yield_theoretical_quantity' => $productionOrder->yield_theoretical_quantity !== null ? (float) $productionOrder->yield_theoretical_quantity : null,
             'yield_variance_quantity' => $productionOrder->yield_variance_quantity !== null ? (float) $productionOrder->yield_variance_quantity : null,
             'yield_percentage' => $productionOrder->yield_percentage !== null ? (float) $productionOrder->yield_percentage : null,
-            // Lote más grande que el planeado, parejo en todo (`ProductionOrderConsumptionCheck::batchScale`): un dato, no una alerta.
-            'batch_scale_percentage' => $this->consumptionCheck->shownBatchScalePercentage($productionOrder),
+            // Lote más grande que el planeado, parejo en todo (`ProductionOrderConsumptionCheck::batchScale`): un dato, no una
+            // alerta. Con el derrame, si lo cambia.
+            ...$this->consumptionCheck->shownBatchScales($productionOrder),
             'planned_date' => optional($productionOrder->planned_date)->toDateString(),
             'completion_date' => optional($productionOrder->completion_date)->toDateString(),
             'viscosity_ku' => $productionOrder->viscosity_ku !== null ? (float) $productionOrder->viscosity_ku : null,
@@ -210,6 +211,7 @@ class BuildProductionOrderShowDataAction
                 'excess_percentage' => $row['excess_percentage'],
                 'tolerance_percentage' => $row['tolerance_percentage'],
                 'needs_reason' => $row['needs_reason'],
+                'explained_by' => $row['explained_by'],
                 'reason' => $row['reason'],
                 ...($includeCosts ? ['extra_cost' => $row['extra_cost']] : []),
             ], $this->consumptionCheck->forOrder($productionOrder)),
@@ -225,6 +227,7 @@ class BuildProductionOrderShowDataAction
                 'excess_percentage' => $row['excess_percentage'],
                 'tolerance_percentage' => $row['tolerance_percentage'],
                 'needs_reason' => $row['needs_reason'],
+                'explained_by' => $row['explained_by'],
                 'reason' => $row['reason'],
                 ...($includeCosts ? ['extra_cost' => $row['extra_cost']] : []),
             ], $this->consumptionCheck->productsForOrder($productionOrder)),

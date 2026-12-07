@@ -31,7 +31,8 @@ class ProductionOrderOverconsumptionAlert
      * real por presentación de la OP (`ProductionOrderCostSummary`): el admin decide si revisa la planta, ajusta la
      * fórmula o sube el margen. Nada se reajusta solo.
      *
-     * Urgencia alta si alguna pasa el doble de la tolerancia, como la variación de precio.
+     * Urgencia alta si alguna pasa el doble de la tolerancia, como la variación de precio. Se mide sin el derrame: lo que
+     * cubre el derrame no pide motivo, pero cuesta, y la alerta lo muestra con el derrame registrado.
      */
     public function evaluate(ProductionOrder $order): void
     {
@@ -65,6 +66,12 @@ class ProductionOrderOverconsumptionAlert
         })->implode('; ');
 
         $message = sprintf('%s · %s: %s.', $order->order_number, $order->productDisplayName(), $materials);
+
+        // El derrame no pide motivo (ya está registrado), pero lo derramado se gastó: la alerta lo nombra con su exceso.
+        if ($this->calculator->isPositive((string) $order->spillage_quantity)) {
+            $message .= ' '.__('Derrame registrado: :kg kg.', ['kg' => NumberFormat::quantity($order->spillage_quantity)]);
+        }
+
         $margin = $this->marginText($order);
 
         if ($margin !== null) {

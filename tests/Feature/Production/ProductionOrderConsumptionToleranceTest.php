@@ -720,3 +720,58 @@ it('the alert and the extra cost of a scaled batch count only what passed the ex
             'extra_cost' => '10000.0000',
         ]);
 });
+
+// ─── 9. El derrame en el lote escalado ────────────────────────────────────────────────────────────────────────────
+// El derrame registrado ya explica su parte: no pide motivo, pero la alerta lo cuenta porque se gastó. A 5 kg por galón,
+// 20 kg de derrame son 4 galones: un lote de 25 del que se envasan 21.
+
+it('a spill in a scaled batch asks for no reason, but the alert counts it', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '37.5', '12.5', '37.5', units: 21), 'spillage_quantity' => '20'])
+        ->assertSessionHasNoErrors();
+
+    $shown = toleranceShownOrder($this, $this->admin);
+    $s7 = collect($shown['overconsumption'])->firstWhere('raw_material_id', $this->s7->id);
+
+    // Sin el derrame salieron 21 de 20 galones (105 %); con él, 25 (125 %).
+    expect(ProductionOrderConsumptionReason::query()->count())->toBe(0)
+        ->and($shown['batch_scale_percentage'])->toBe('105.00')
+        ->and($shown['batch_scale_with_spillage_percentage'])->toBe('125.00')
+        ->and($s7)->toMatchArray([
+            'expected' => '63.0000',
+            'consumed' => '75.0000',
+            'needs_reason' => false,
+            'explained_by' => ProductionOrderConsumptionCheck::EXPLAINED_BY_SPILLAGE,
+        ]);
+
+    toleranceComplete($this, [...tolerancePayload($this, '37.5', '12.5', '37.5', units: 21), 'spillage_quantity' => '20'])
+        ->assertSessionHasNoErrors();
+
+    // 75 kg contra 63 esperados para 21 galones: 12 kg × $1.000 se gastaron en lo derramado.
+    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->sole()->message)
+        ->toContain('(75 kg de 63 esperados con el lote al 105%, 60 planeados, +$12.000)')
+        ->toContain('Derrame registrado: 20 kg.');
+});
+
+it('a spill does not cover an excess beyond what is expected for the whole batch', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '42.5', '12.5', '42.5', units: 21), 'spillage_quantity' => '20'])
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 85 kg de 75 esperados con el lote al 125% (derrame incluido), 60 planeados (+13,3%). Se pasó más del 10% de lo esperado para el lote: escribe el motivo.');
+});
+
+it('a spill does not scale a batch stretched with one raw material', function () {
+    toleranceSubmit($this, [...tolerancePayload($this, '37.5', '10', '37.5'), 'spillage_quantity' => '25'])
+        ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
+
+    expect(session('errors')->first("overconsumption_reasons.{$this->s7->id}"))
+        ->toBe('S-7: 75 kg de 60 planeados (+25%). Se pasó más del 10% de lo planeado: escribe el motivo.');
+});
+
+it('an excess covered only by line adjustments says so', function () {
+    toleranceAdjustment($this, $this->s7, '10');
+
+    $row = toleranceRow($this, $this->s7, [$this->s7Step1->id => '30', $this->s7Step3->id => '30']);
+
+    expect($row['explained_by'])->toBe(ProductionOrderConsumptionCheck::EXPLAINED_BY_LINE_ADJUSTMENTS);
+});
