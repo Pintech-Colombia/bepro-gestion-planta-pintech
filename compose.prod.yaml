@@ -89,7 +89,7 @@ services:
 
   postgres:
     # Fijada por versión exacta y digest. Cambiar de versión menor (16.x) solo pide reiniciar el servicio.
-    image: postgres:16.15-trixie@sha256:f9a7b9ebf6f56201f949db745e47bc423c0f0f8294bafe991cc10bf74b029657
+    image: postgres:16.16-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     restart: unless-stopped
     user: postgres
     environment:
@@ -110,7 +110,7 @@ services:
           memory: ${POSTGRES_MEMORY:?}
 
   tunnel:
-    image: cloudflare/cloudflared:2026.10.7@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     restart: unless-stopped
     # El token llega por la variable TUNNEL_TOKEN de su propio archivo, no por la línea de comando (que se ve con
     # `ps` y `docker inspect`) ni por el `.env` de la app (que lo pasaría a los contenedores de Laravel).
