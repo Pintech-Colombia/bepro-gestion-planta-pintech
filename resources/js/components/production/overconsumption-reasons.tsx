@@ -19,6 +19,19 @@ const EXPLAINED_BY: Record<OverconsumptionExplainedBy, string> = {
         'El exceso lo cubren el derrame registrado y los ajustes de línea, que ya tienen su motivo.',
 };
 
+/**
+ * El tooltip del badge de exceso: contra lo planeado o, con el lote escalado, contra lo esperado para el lote (el % del
+ * badge se mide contra eso). `scope`: «todos sus pasos y ajustes» o «todas sus líneas».
+ */
+export function excessTitle(
+    row: { batch_scale_percentage: string | null },
+    scope: string,
+): string {
+    return row.batch_scale_percentage === null
+        ? `Se pasó de lo planeado (${scope})`
+        : `Se pasó de lo esperado para el lote al ${formatPercent(row.batch_scale_percentage, 1)} (${scope})`;
+}
+
 /** El exceso como lo dice el servidor, con un decimal: «+43,9%». */
 export function excessLabel(row: { excess_percentage: string }): string {
     return `+${formatPercent(row.excess_percentage, 1)}`;
@@ -168,9 +181,11 @@ export function OverconsumptionReasons({
     const explainedBy = (row: OverconsumptionReasonRow) =>
         EXPLAINED_BY[row.explained_by ?? 'line_adjustments'];
 
+    // El costo es el de la alerta: sin el derrame, porque lo derramado se gastó. Si las cifras de arriba lo incluyeron
+    // (el motivo se pidió con él), se dice, para que el costo no parezca de otro exceso.
     const extraCost = (row: OverconsumptionReasonRow) =>
         showCosts && row.extra_cost != null
-            ? ` · Costo del exceso: ${formatKind(row.extra_cost, 'cost')}`
+            ? ` · Costo del exceso${row.needs_reason && row.spillage_in_scale ? ' (lo derramado cuenta como gasto)' : ''}: ${formatKind(row.extra_cost, 'cost')}`
             : '';
 
     return (

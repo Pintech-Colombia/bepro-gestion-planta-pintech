@@ -469,13 +469,17 @@ class ProductionOrderConsumptionCheck
     }
 
     /**
-     * Lo esperado (lo planeado × el factor) y su límite con la tolerancia.
+     * Lo esperado (lo planeado × el factor) y su límite con la tolerancia. Lo esperado va a 4 decimales, los de las
+     * cantidades: el factor es un cociente cortado a 8 (7 ÷ 3), y sin redondear lo esperado de la materia prima que puso
+     * el factor quedaría en 6,99999999 contra 7 gastados, un exceso falso que con tolerancia 0 % pediría motivo.
      *
      * @return array{0: string, 1: string}
      */
     private function expectedAndLimit(string $planned, string $scale, string $toleranceFactor): array
     {
-        $expected = $this->calculator->cmp($scale, '1', 8) > 0 ? $this->calculator->mul($planned, $scale, 8) : $planned;
+        $expected = $this->calculator->cmp($scale, '1', 8) > 0
+            ? $this->calculator->round($this->calculator->mul($planned, $scale, 8), 4)
+            : $planned;
 
         return [$expected, $this->calculator->mul($expected, $toleranceFactor, 8)];
     }

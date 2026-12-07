@@ -860,3 +860,18 @@ it('the reason message and the screen measure without the line adjustments, as t
         'needs_reason' => true,
     ]);
 });
+
+it('with a 0 % tolerance, the raw material that sets the scale is not over by the rounding of the scale', function () {
+    config(['production.consumption_tolerance_percentage' => '0.00']);
+    // S-7 80 de 60: el factor es 4 ÷ 3, que a 8 decimales queda por debajo. Sin redondear lo esperado sería 79,9999998.
+    $actual = [$this->s7Step1->id => '40', $this->s11Step2->id => '14', $this->s7Step3->id => '40'];
+    $check = app(ProductionOrderConsumptionCheck::class);
+    [$scale] = $check->scales($this->order->fresh(), toleranceOutput('28'), $actual);
+
+    $rows = collect($check->evaluate($this->order->fresh(), $actual, null, null, $scale, $scale))->keyBy('raw_material_id');
+
+    expect($scale)->toBe('1.33333333')
+        ->and($rows[$this->s7->id]['expected'])->toBe('80.0000')
+        ->and($rows[$this->s7->id]['needs_reason'])->toBeFalse()
+        ->and($rows[$this->s11->id]['needs_reason'])->toBeTrue();
+});
