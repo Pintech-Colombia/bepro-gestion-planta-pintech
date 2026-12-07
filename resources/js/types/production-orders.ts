@@ -70,14 +70,14 @@ export type ProductionOrderDetail = {
     total_cost?: FormNumberValue | null;
 };
 
-/**
- * Una materia prima que se pasó de lo planeado más allá de la tolerancia (`ProductionOrderConsumptionCheck` en el
- * servidor): en revisión y completada. Cantidades en la unidad de la materia prima, como texto decimal.
- */
 /** Lo que cubre un exceso que no pide motivo (`ProductionOrderConsumptionCheck::EXPLAINED_BY_*`). */
 export type OverconsumptionExplainedBy =
     'line_adjustments' | 'spillage' | 'spillage_and_line_adjustments';
 
+/**
+ * Una materia prima que se pasó de lo planeado más allá de la tolerancia (`ProductionOrderConsumptionCheck` en el
+ * servidor): en revisión y completada. Cantidades en la unidad de la materia prima, como texto decimal.
+ */
 export type ProductionOrderOverconsumption = {
     raw_material_id: number;
     code: string | null;
@@ -90,8 +90,15 @@ export type ProductionOrderOverconsumption = {
     consumed: string;
     excess_percentage: string;
     tolerance_percentage: string;
-    /** false: el exceso viene de ajustes de línea, que ya traen su motivo. */
+    /** false: el exceso lo cubren ajustes de línea o el derrame registrado (`explained_by`). */
     needs_reason: boolean;
+    /** Las cifras con que se pidió el motivo (con el derrame, sin los ajustes de línea): las mismas del 422. */
+    reason_consumed: string;
+    reason_expected: string;
+    reason_batch_scale_percentage: string | null;
+    reason_excess_percentage: string;
+    /** El factor con que se pidió el motivo incluye el derrame. */
+    spillage_in_scale: boolean;
     /** Por qué se pasa sin pedir motivo; null si pide motivo. */
     explained_by: OverconsumptionExplainedBy | null;
     reason: string | null;
@@ -119,6 +126,13 @@ export type ProductionOrderProductOverconsumption = {
     excess_percentage: string;
     tolerance_percentage: string;
     needs_reason: boolean;
+    /** Las cifras con que se pidió el motivo (con el derrame, sin los ajustes de línea): las mismas del 422. */
+    reason_consumed: string;
+    reason_expected: string;
+    reason_batch_scale_percentage: string | null;
+    reason_excess_percentage: string;
+    /** El factor con que se pidió el motivo incluye el derrame. */
+    spillage_in_scale: boolean;
     /** Por qué se pasa sin pedir motivo; null si pide motivo. */
     explained_by: OverconsumptionExplainedBy | null;
     reason: string | null;

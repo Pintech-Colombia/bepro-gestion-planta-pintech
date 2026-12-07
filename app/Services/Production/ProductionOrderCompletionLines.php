@@ -91,32 +91,42 @@ class ProductionOrderCompletionLines
     }
 
     /**
-     * El rendimiento real de lo enviado al entregar la orden: lo envasado más el sobrante, con el peso por unidad enviado
-     * o, si no viene, el de la orden. Lo mismo que guarda `SaveProductionOrderOperationalDataAction`, antes de guardarlo:
-     * el consumo se evalúa con él (lote escalado).
+     * Lo que salió de lo enviado al entregar la orden, antes de guardarlo: el rendimiento real (envasado + sobrante, lo
+     * mismo que guarda `SaveProductionOrderOperationalDataAction`), los galones del derrame y el peso por unidad (el
+     * enviado o, si no viene, el de la orden). Con esto se mide el lote escalado (`ProductionOrderConsumptionCheck`); el
+     * derrame no entra al rendimiento ni al costo.
      *
      * @param  array<string, mixed>  $data
+     * @return array{yield: string, spilled: string|null, density: string|null}
      */
-    public function yieldFromData(ProductionOrder $order, array $data): string
+    public function outputFromData(ProductionOrder $order, array $data): array
     {
-        return $this->realYield($order, $data['packaging'] ?? [], $this->remnantFromData($order, $data));
+        $density = $data['kg_per_product_unit'] ?? $order->kg_per_product_unit;
+
+        return [
+            'yield' => $this->realYield($order, $data['packaging'] ?? [], $this->remnantFromData($order, $data)),
+            'spilled' => $this->remnantQuantity($data['spillage_quantity'] ?? null, $density),
+            'density' => $density !== null && $density !== '' ? (string) $density : null,
+        ];
     }
 
     /**
-     * Los galones del derrame enviado: sus kilos ÷ el peso por unidad enviado o, si no viene, el de la orden. Solo para
-     * medir el lote escalado al pedir motivos (`ProductionOrderConsumptionCheck`): no entra al rendimiento ni al costo.
+     * Lo mismo con lo guardado en una orden entregada: `actual_quantity` (envasado + sobrante), el derrame y el peso por
+     * unidad. Sin rendimiento guardado, null.
      *
-     * @param  array<string, mixed>  $data
+     * @return array{yield: string, spilled: string|null, density: string|null}|null
      */
-    public function spilledFromData(ProductionOrder $order, array $data): ?string
+    public function storedOutput(ProductionOrder $order): ?array
     {
-        return $this->remnantQuantity($data['spillage_quantity'] ?? null, $data['kg_per_product_unit'] ?? $order->kg_per_product_unit);
-    }
+        if ($order->actual_quantity === null) {
+            return null;
+        }
 
-    /** Los galones del derrame guardado en la orden, con su peso por unidad. */
-    public function spilledQuantity(ProductionOrder $order): ?string
-    {
-        return $this->remnantQuantity($order->spillage_quantity, $order->kg_per_product_unit);
+        return [
+            'yield' => (string) $order->actual_quantity,
+            'spilled' => $this->remnantQuantity($order->spillage_quantity, $order->kg_per_product_unit),
+            'density' => $order->kg_per_product_unit !== null ? (string) $order->kg_per_product_unit : null,
+        ];
     }
 
     /**

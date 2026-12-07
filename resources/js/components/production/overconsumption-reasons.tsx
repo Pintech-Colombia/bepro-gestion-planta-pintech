@@ -39,6 +39,12 @@ export type OverconsumptionReasonRow = {
     tolerance_percentage: string;
     /** false: el exceso lo cubren ajustes de línea o el derrame registrado (`explained_by`). */
     needs_reason: boolean;
+    /** Las cifras con que se pidió el motivo (con el derrame, sin los ajustes de línea): las mismas del 422. */
+    reason_consumed: string;
+    reason_expected: string;
+    reason_batch_scale_percentage: string | null;
+    reason_excess_percentage: string;
+    spillage_in_scale: boolean;
     explained_by?: OverconsumptionExplainedBy | null;
     reason: string | null;
     extra_cost?: string | null;
@@ -128,14 +134,36 @@ export function OverconsumptionReasons({
         return null;
     }
 
-    // Contra qué se midió, como lo dice el servidor: lo planeado o, con el lote escalado, lo esperado para el lote.
-    const base = (row: OverconsumptionReasonRow) =>
-        row.batch_scale_percentage === null
-            ? `${formatKind(row.planned, 'quantity')} planeados`
-            : `${formatKind(row.expected, 'quantity')} esperados con el lote al ${formatPercent(row.batch_scale_percentage, 1)}, ${formatKind(row.planned, 'quantity')} planeados`;
+    // Las cifras como las dice el servidor. Lo que pide motivo, con las que lo pidieron (el 422: con el derrame y sin
+    // los ajustes de línea); lo que se pasa sin pedirlo, con las de la alerta.
+    const figures = (row: OverconsumptionReasonRow) =>
+        row.needs_reason
+            ? {
+                  consumed: row.reason_consumed,
+                  expected: row.reason_expected,
+                  scale: row.reason_batch_scale_percentage,
+                  excess: row.reason_excess_percentage,
+                  withSpillage: row.spillage_in_scale,
+              }
+            : {
+                  consumed: row.consumed,
+                  expected: row.expected,
+                  scale: row.batch_scale_percentage,
+                  excess: row.excess_percentage,
+                  withSpillage: false,
+              };
 
-    const summary = (row: OverconsumptionReasonRow) =>
-        `${formatKind(row.consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${base(row)} (${excessLabel(row)}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
+    // Contra qué se midió: lo planeado o, con el lote escalado, lo esperado para el lote.
+    const summary = (row: OverconsumptionReasonRow) => {
+        const { consumed, expected, scale, excess, withSpillage } =
+            figures(row);
+        const base =
+            scale === null
+                ? `${formatKind(row.planned, 'quantity')} planeados`
+                : `${formatKind(expected, 'quantity')} esperados con el lote al ${formatPercent(scale, 1)}${withSpillage ? ' (derrame incluido)' : ''}, ${formatKind(row.planned, 'quantity')} planeados`;
+
+        return `${formatKind(consumed, 'quantity')}${row.unit ? ` ${row.unit}` : ''} de ${base} (${excessLabel({ excess_percentage: excess })}, tolerancia ${formatPercent(row.tolerance_percentage)})`;
+    };
 
     const explainedBy = (row: OverconsumptionReasonRow) =>
         EXPLAINED_BY[row.explained_by ?? 'line_adjustments'];

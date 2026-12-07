@@ -43,7 +43,9 @@ use Illuminate\Validation\ValidationException;
  * factor es lo menor entre cuánto creció el rendimiento real (envasado + sobrante contra lo proyectado) y cuánto creció
  * cada materia prima y cada producto de la fórmula; nunca menos de 1. Así el lote cuenta como escalado solo hasta donde
  * crecieron todos juntos: si solo subió el solvente, el factor queda en 1 y se mide como siempre. Nunca pide un motivo que
- * sin el factor no se pediría.
+ * sin el factor no se pediría. Lo que salió se cuenta sin lo que entró por fuera de la fórmula (productos o saldos
+ * agregados en la orden y ajustes de línea, pasados a la unidad del producto con su peso): si no, un saldo agregado haría
+ * pasar un desperdicio por un lote más grande. Si algo de fuera no se puede pasar a esa unidad, el factor es 1.
  *
  * El derrame registrado, como los ajustes de línea, ya explica su parte: al pedir motivo, lo que salió incluye el derrame
  * (sus kilos en galones), y el exceso que cubre no pide motivo. La alerta y el costo del exceso lo miden sin el derrame,
@@ -63,6 +65,7 @@ use Illuminate\Validation\ValidationException;
  *   excess_percentage: string,
  *   exceeds: bool,
  *   needs_reason: bool,
+ *   reason_consumed: string,
  *   reason_expected: string,
  *   reason_batch_scale_percentage: string|null,
  *   reason_excess_percentage: string,
@@ -82,6 +85,7 @@ use Illuminate\Validation\ValidationException;
  *   excess_percentage: string,
  *   exceeds: bool,
  *   needs_reason: bool,
+ *   reason_consumed: string,
  *   reason_expected: string,
  *   reason_batch_scale_percentage: string|null,
  *   reason_excess_percentage: string,
@@ -278,23 +282,84 @@ class ProductionOrderConsumptionCheck
     }
 
     /**
-     * Los dos factores del lote: el de la alerta y el costo (lo que salió: envasado + sobrante) y el que pide motivo (lo
-     * que salió más el derrame, que ya explica su parte). Sin derrame, los dos son el mismo.
+     * Los dos factores del lote: el de la alerta y el costo (lo que salió de la fórmula) y el que pide motivo (eso más el
+     * derrame, que ya explica su parte). Sin derrame, los dos son el mismo; sin lo que salió, 1.
      *
-     * @param  string|null  $spilled  los galones del derrame (`ProductionOrderCompletionLines::spilledQuantity`)
+     * @param  array{yield: string, spilled: string|null, density: string|null}|null  $output  lo que salió
+     *                                                                                         (`ProductionOrderCompletionLines::outputFromData`)
      * @param  array<int, string>|null  $actualByLine  como en `evaluate`
      * @param  array<int, string>|null  $actualByProductLine  como en `evaluateProducts`
      * @return array{0: string, 1: string} [alerta, motivo]
      */
-    public function scales(ProductionOrder $order, ?string $realYield, ?string $spilled, ?array $actualByLine = null, ?array $actualByProductLine = null): array
+    public function scales(ProductionOrder $order, ?array $output, ?array $actualByLine = null, ?array $actualByProductLine = null): array
     {
-        $scale = $this->batchScale($order, $realYield, $actualByLine, $actualByProductLine);
+        $formulaYield = $output !== null ? $this->formulaYield($order, $output['yield'], $output['density'], $actualByProductLine) : null;
 
-        if ($realYield === null || $realYield === '' || $spilled === null || ! $this->calculator->isPositive($spilled)) {
+        if ($formulaYield === null) {
+            return ['1', '1'];
+        }
+
+        $scale = $this->batchScale($order, $formulaYield, $actualByLine, $actualByProductLine);
+        $spilled = $output['spilled'] ?? null;
+
+        if ($spilled === null || ! $this->calculator->isPositive($spilled)) {
             return [$scale, $scale];
         }
 
-        return [$scale, $this->batchScale($order, $this->calculator->add($realYield, $spilled, 4), $actualByLine, $actualByProductLine)];
+        return [$scale, $this->batchScale($order, $this->calculator->add($formulaYield, $spilled, 8), $actualByLine, $actualByProductLine)];
+    }
+
+    /**
+     * Lo que salió de la fórmula: el rendimiento menos lo que entró por fuera de ella, en la unidad del producto. Por
+     * fuera: los productos agregados en la orden (sin nada planeado, en kilos) y los ajustes de línea (en la unidad de su
+     * materia prima, pasados a kilos). Los kilos se pasan con el peso por unidad. Null si algo de fuera no se puede pasar
+     * (sin peso por unidad, o un ajuste en una unidad sin equivalencia en kilos): no se sabe cuánto creció el lote.
+     *
+     * @param  array<int, string>|null  $actualByProductLine  como en `evaluateProducts`
+     */
+    private function formulaYield(ProductionOrder $order, string $realYield, ?string $density, ?array $actualByProductLine): ?string
+    {
+        $order->loadMissing(['productLines', 'lineAdjustments.rawMaterial.unitOfMeasure']);
+
+        $outsideKg = '0';
+        foreach ($order->productLines as $line) {
+            /** @var ProductionOrderProductLine $line */
+            if ($line->planned_kg !== null && $this->calculator->isPositive((string) $line->planned_kg)) {
+                continue;
+            }
+
+            $actual = $actualByProductLine !== null && array_key_exists((int) $line->id, $actualByProductLine)
+                ? (string) $actualByProductLine[(int) $line->id]
+                : (string) ($line->actual_kg ?? '0');
+            $outsideKg = $this->calculator->add($outsideKg, $actual === '' ? '0' : $actual, 8);
+        }
+
+        foreach ($order->lineAdjustments as $adjustment) {
+            /** @var ProductionOrderLineAdjustment $adjustment */
+            $quantity = (string) $adjustment->quantity;
+
+            if ($this->calculator->isZero($quantity, 8)) {
+                continue;
+            }
+
+            $toKg = $adjustment->rawMaterial?->unitOfMeasure?->to_kg_conversion;
+
+            if ($toKg === null || $this->calculator->isZero((string) $toKg, 6)) {
+                return null;
+            }
+
+            $outsideKg = $this->calculator->add($outsideKg, $this->calculator->mul($quantity, (string) $toKg, 8), 8);
+        }
+
+        if ($this->calculator->isZero($outsideKg, 8)) {
+            return $realYield;
+        }
+
+        if ($density === null || ! $this->calculator->isPositive($density)) {
+            return null;
+        }
+
+        return $this->calculator->sub($realYield, $this->calculator->div($outsideKg, $density, 8), 8);
     }
 
     /**
@@ -358,9 +423,10 @@ class ProductionOrderConsumptionCheck
      * Lo esperado, el límite, el exceso y si se pasa: una sola cuenta para materias primas y productos.
      * `$consumedForReason` es lo que pide motivo (en una MP, sin sus ajustes de línea). Lo esperado es lo planeado × el
      * factor del lote; con 1, lo planeado, y `batch_scale_percentage` va null. Se pasa (`exceeds`, la alerta) contra el
-     * factor sin el derrame; pide motivo (`needs_reason`) contra el factor con él (`reason_*`).
+     * factor sin el derrame y con todo lo gastado; pide motivo (`needs_reason`) contra el factor con él y sin los ajustes de
+     * línea (`reason_*`: las cifras que dicen el 422 y el campo del motivo).
      *
-     * @return array{planned: string, expected: string, batch_scale_percentage: string|null, consumed: string, limit: string, tolerance_percentage: string, excess_percentage: string, exceeds: bool, needs_reason: bool, reason_expected: string, reason_batch_scale_percentage: string|null, reason_excess_percentage: string, spillage_in_scale: bool, explained_by: string|null}
+     * @return array{planned: string, expected: string, batch_scale_percentage: string|null, consumed: string, limit: string, tolerance_percentage: string, excess_percentage: string, exceeds: bool, needs_reason: bool, reason_consumed: string, reason_expected: string, reason_batch_scale_percentage: string|null, reason_excess_percentage: string, spillage_in_scale: bool, explained_by: string|null}
      */
     private function measure(string $planned, string $consumed, string $consumedForReason, string $tolerance, string $scale, string $reasonScale): array
     {
@@ -393,9 +459,10 @@ class ProductionOrderConsumptionCheck
             'excess_percentage' => $this->excessPercentage($consumed, $expected),
             'exceeds' => $exceeds,
             'needs_reason' => $needsReason,
+            'reason_consumed' => $consumedForReason,
             'reason_expected' => $this->calculator->round($reasonExpected, 4),
             'reason_batch_scale_percentage' => $this->scalePercentage($reasonScale),
-            'reason_excess_percentage' => $this->excessPercentage($consumed, $reasonExpected),
+            'reason_excess_percentage' => $this->excessPercentage($consumedForReason, $reasonExpected),
             'spillage_in_scale' => $this->calculator->cmp($reasonScale, $scale, 8) > 0,
             'explained_by' => $explainedBy,
         ];
@@ -502,13 +569,13 @@ class ProductionOrderConsumptionCheck
      * @param  array<int|string, array<string, mixed>>  $productLines  las líneas de producto enviadas: id, actual_kg
      * @param  array<int|string, mixed>  $productReasons  id del producto => motivo
      * @param  array<int, string>|null  $tolerances  el % vigente de cada materia prima, si quien llama ya lo calculó
-     * @param  string|null  $realYield  lo envasado + el sobrante enviados (`ProductionOrderCompletionLines::yieldFromData`):
-     *                                  con él se mide el lote escalado (`batchScale`)
-     * @param  string|null  $spilled  los galones del derrame enviado (`ProductionOrderCompletionLines::spilledFromData`)
+     * @param  array{yield: string, spilled: string|null, density: string|null}|null  $output  lo que salió, enviado
+     *                                                                                         (`ProductionOrderCompletionLines::outputFromData`):
+     *                                                                                         con él se mide el lote escalado
      *
      * @throws ValidationException si falta un motivo
      */
-    public function recordReasons(ProductionOrder $order, array $ingredients, array $reasons, int $userId, array $productLines = [], array $productReasons = [], ?array $tolerances = null, ?string $realYield = null, ?string $spilled = null): void
+    public function recordReasons(ProductionOrder $order, array $ingredients, array $reasons, int $userId, array $productLines = [], array $productReasons = [], ?array $tolerances = null, ?array $output = null): void
     {
         $actualByLine = collect($ingredients)
             ->mapWithKeys(fn (array $row): array => [(int) $row['id'] => (string) $row['actual_quantity']])
@@ -516,7 +583,7 @@ class ProductionOrderConsumptionCheck
         $actualByProductLine = collect($productLines)
             ->mapWithKeys(fn (array $row): array => [(int) $row['id'] => (string) ($row['actual_kg'] ?? '0')])
             ->all();
-        $scales = $this->scales($order, $realYield, $spilled, $actualByLine, $actualByProductLine);
+        $scales = $this->scales($order, $output, $actualByLine, $actualByProductLine);
         $errors = [];
 
         $writtenMaterials = $this->typedReasons(
@@ -622,19 +689,14 @@ class ProductionOrderConsumptionCheck
     }
 
     /**
-     * Los dos factores del lote de una orden entregada (`scales`), con lo guardado: el rendimiento real
-     * (`actual_quantity`, envasado + sobrante, lo guardan enviar a revisión y completar), el derrame y lo real de cada
-     * línea.
+     * Los dos factores del lote de una orden entregada (`scales`), con lo guardado: lo que salió
+     * (`ProductionOrderCompletionLines::storedOutput`) y lo real de cada línea.
      *
      * @return array{0: string, 1: string} [alerta, motivo]
      */
     public function storedScales(ProductionOrder $order): array
     {
-        return $this->scales(
-            $order,
-            $order->actual_quantity !== null ? (string) $order->actual_quantity : null,
-            $this->completionLines->spilledQuantity($order),
-        );
+        return $this->scales($order, $this->completionLines->storedOutput($order));
     }
 
     /**
@@ -785,9 +847,10 @@ class ProductionOrderConsumptionCheck
     /** @param  ConsumptionRow|ProductConsumptionRow  $row */
     private function reasonRequiredMessage(array $row): string
     {
-        // Pide motivo contra el factor con el derrame: el mensaje dice esas cifras.
+        // Pide motivo contra el factor con el derrame y sin los ajustes de línea: el mensaje dice esas cifras.
         $row = [
             ...$row,
+            'consumed' => $row['reason_consumed'],
             'expected' => $row['reason_expected'],
             'batch_scale_percentage' => $row['reason_batch_scale_percentage'],
             'excess_percentage' => $row['reason_excess_percentage'],

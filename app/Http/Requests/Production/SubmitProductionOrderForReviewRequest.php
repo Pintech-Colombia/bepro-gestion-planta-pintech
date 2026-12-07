@@ -59,7 +59,7 @@ class SubmitProductionOrderForReviewRequest extends FormRequest
      */
     public function after(): array
     {
-        return [$this->remnantWeightCheck(), $this->somethingPackedCheck(), $this->operationalTimesCheck()];
+        return [$this->remnantWeightCheck(), $this->spillageWeightCheck(), $this->somethingPackedCheck(), $this->operationalTimesCheck()];
     }
 
     /**
