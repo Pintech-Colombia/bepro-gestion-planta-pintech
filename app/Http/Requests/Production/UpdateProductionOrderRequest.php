@@ -39,6 +39,17 @@ class UpdateProductionOrderRequest extends StoreProductionOrderRequest
         return $rules;
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            ...parent::attributes(),
+            'seen_updated_at' => 'versión de la orden',
+        ];
+    }
+
     protected function productId(): mixed
     {
         return $this->order()->product_id;
