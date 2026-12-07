@@ -75,7 +75,7 @@
     </tr>
     <tr>
         <td colspan="3" style="{{ $label }}">CANTIDAD PROYECTADA</td>
-        <td colspan="2" style="{{ $value }} font-weight: bold; text-align: center;">{{ NumberFormat::quantity($order['quantity']) }} gal</td>
+        <td colspan="2" style="{{ $value }} font-weight: bold; text-align: center;">{{ NumberFormat::quantity($order['quantity']) }}{{ $order['document_unit']['suffix'] }}</td>
         <td colspan="2" style="{{ $label }}">ENVASES A USAR</td>
         <td colspan="5" style="{{ $value }}{{ $wrap }}">
             @forelse($packagingPlans as $plan)
@@ -87,7 +87,7 @@
     </tr>
     <tr>
         <td colspan="3" style="{{ $label }}">CANTIDAD RESULTADO</td>
-        <td colspan="2" style="{{ $value }} text-align: center;">{{ ($order['actual_quantity'] ?? null) !== null ? NumberFormat::quantity($order['actual_quantity']).' gal' : '________ gal' }}</td>
+        <td colspan="2" style="{{ $value }} text-align: center;">{{ ($order['actual_quantity'] ?? null) !== null ? NumberFormat::quantity($order['actual_quantity']) : '________' }}{{ $order['document_unit']['suffix'] }}</td>
         <td colspan="2" style="{{ $label }}">ENVASES USADOS</td>
         <td colspan="5" style="{{ $value }}{{ $wrap }}">
             {{-- Solo las presentaciones con unidades registradas, para que la coma no quede al final. --}}
@@ -106,8 +106,8 @@
         <td colspan="2" style="{{ $value }} text-align: center;">{{ $plantTime($order['agitation_start_time'] ?? null) }}</td>
         <td colspan="2" style="{{ $label }}">FIN AGITACIÓN</td>
         <td colspan="2" style="{{ $value }} text-align: center;">{{ $plantTime($order['agitation_end_time'] ?? null) }}</td>
-        <td colspan="2" style="{{ $label }}">PESO POR GALÓN (kg/gal)</td>
-        <td colspan="2" style="{{ $value }} text-align: center;">{{ ($order['kg_per_product_unit'] ?? null) !== null ? NumberFormat::quantity($order['kg_per_product_unit']).' kg/gal' : '' }}</td>
+        <td colspan="2" style="{{ $label }}">{{ $order['document_unit']['kg_per_unit_label'] }}</td>
+        <td colspan="2" style="{{ $value }} text-align: center;">{{ $order['document_unit']['kg_per_unit_value'] }}</td>
     </tr>
     <tr height="{{ $rowHeight(2) }}">
         <td colspan="2" style="{{ $label }}">INICIO ENVASADO</td>

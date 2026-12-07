@@ -129,6 +129,27 @@ class UnitOfMeasure extends Model
     }
 
     /**
+     * Cómo se nombra el peso por unidad de un producto en esta unidad, en los mensajes y en la hoja de la OP: «peso por
+     * galón (kg/gal)»; sin unidad, «peso por unidad (kg)». La pantalla lo arma igual (`kgPerUnitLabel`, product-unit.ts).
+     */
+    public static function kgPerUnitLabel(?self $unit): string
+    {
+        return self::kgPerUnitName($unit).' ('.self::kgPerUnitMeasure($unit).')';
+    }
+
+    /** «peso por galón»; «peso por unidad» sin unidad. */
+    public static function kgPerUnitName(?self $unit): string
+    {
+        return __('peso por :unit', ['unit' => $unit !== null ? mb_strtolower($unit->name) : __('unidad')]);
+    }
+
+    /** «kg/gal», lo que va después de un peso por unidad; «kg» sin unidad. */
+    public static function kgPerUnitMeasure(?self $unit): string
+    {
+        return $unit !== null ? "kg/{$unit->symbol}" : 'kg';
+    }
+
+    /**
      * Los kilos de una unidad, con la escala del peso por unidad de la OP y del saldo (`NumberType::Density`): es el peso
      * por unidad fijo de un producto en esta unidad. `null` si no es de peso o si su equivalencia no cabe en esa escala
      * (un miligramo daría 0): esa unidad no sirve para un producto.

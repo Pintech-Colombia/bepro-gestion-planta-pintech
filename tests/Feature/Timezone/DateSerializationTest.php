@@ -200,6 +200,7 @@ test('plantilla de exportacion Excel de orden de produccion muestra numero de lo
         'manufactured_on' => '2026-09-15',
         'product' => ['name' => 'Pintura Industrial Test'],
         'quantity' => 500.0,
+        'document_unit' => ['suffix' => ' gal', 'kg_per_unit_label' => 'PESO POR GALÓN (kg/gal)', 'kg_per_unit_value' => ''],
         'packaging_plans' => [],
         'details' => [],
         'pdf_materials' => [
@@ -232,6 +233,7 @@ test('plantilla de exportacion Excel de orden de produccion muestra el lote con 
         'planned_date' => '2026-09-18',
         'product' => ['name' => 'Pintura Industrial Test'],
         'quantity' => 500.0,
+        'document_unit' => ['suffix' => ' gal', 'kg_per_unit_label' => 'PESO POR GALÓN (kg/gal)', 'kg_per_unit_value' => ''],
         'packaging_plans' => [],
         'details' => [],
         'pdf_materials' => [
@@ -259,6 +261,7 @@ test('plantilla de exportacion Excel formatea horas de proceso en la zona horari
         'packaging_end_time' => null,
         'product' => ['name' => 'Pintura Industrial Test'],
         'quantity' => 500.0,
+        'document_unit' => ['suffix' => ' gal', 'kg_per_unit_label' => 'PESO POR GALÓN (kg/gal)', 'kg_per_unit_value' => ''],
         'packaging_plans' => [],
         'details' => [],
         'pdf_materials' => [

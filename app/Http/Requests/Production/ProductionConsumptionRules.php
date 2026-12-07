@@ -10,6 +10,7 @@ use App\Enums\RawMaterialType;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderPackagingPlan;
 use App\Models\RawMaterial;
+use App\Models\UnitOfMeasure;
 use App\Rules\RawMaterialOfType;
 use App\Services\DecimalCalculator;
 use App\Services\Production\ProductionOrderCompletionLines;
@@ -62,9 +63,7 @@ trait ProductionConsumptionRules
         $order = $this->route('production_order');
         $unit = $order instanceof ProductionOrder ? $order->loadMissing('product.unitOfMeasure')->product?->unitOfMeasure : null;
 
-        return $unit !== null
-            ? __('peso por :unit (kg/:symbol)', ['unit' => mb_strtolower($unit->name), 'symbol' => $unit->symbol])
-            : __('peso por unidad (kg)');
+        return UnitOfMeasure::kgPerUnitLabel($unit);
     }
 
     /**

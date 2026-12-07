@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Production;
 
 use App\Models\ProductionOrder;
+use App\Models\UnitOfMeasure;
 use App\Services\TimezoneService;
 use App\Support\NumberFormat;
 
@@ -44,7 +45,43 @@ class BuildProductionOrderExportDataAction
             'solids' => $this->expectedRange($product?->quality_solids_lower, $product?->quality_solids_upper, '%'),
         ];
 
+        $orderData['document_unit'] = $this->documentUnit($product?->unitOfMeasure, $productionOrder->kg_per_product_unit);
+
         return $orderData;
+    }
+
+    /**
+     * Los textos de la unidad del producto en la hoja, iguales en el PDF y el Excel: la cantidad («333 gal», «80 kg») y el
+     * peso por unidad, con el mismo nombre que la pantalla y los mensajes (`UnitOfMeasure::kgPerUnitName`). En una unidad
+     * de peso el peso es fijo y se lee «1 kg por kilogramo», sin «(kg/kg)»; en las demás es la casilla «PESO POR GALÓN
+     * (kg/gal)» que la planta llena. El peso guardado en la orden manda sobre el de la unidad (cerrada, es historia).
+     *
+     * @return array{suffix: string, kg_per_unit_label: string, kg_per_unit_value: string}
+     */
+    private function documentUnit(?UnitOfMeasure $unit, string|int|float|null $kgPerProductUnit): array
+    {
+        $suffix = $unit !== null ? " {$unit->symbol}" : '';
+        $fixedKgPerUnit = $unit?->kgPerUnit();
+
+        if ($unit !== null && $fixedKgPerUnit !== null) {
+            return [
+                'suffix' => $suffix,
+                'kg_per_unit_label' => mb_strtoupper(UnitOfMeasure::kgPerUnitName(null)),
+                'kg_per_unit_value' => __(':kilos kg por :unit', [
+                    'kilos' => NumberFormat::quantity($kgPerProductUnit ?? $fixedKgPerUnit),
+                    'unit' => mb_strtolower($unit->name),
+                ]),
+            ];
+        }
+
+        $measure = UnitOfMeasure::kgPerUnitMeasure($unit);
+
+        return [
+            'suffix' => $suffix,
+            // Las palabras en mayúsculas como el resto de la hoja; la medida («kg/gal») tal cual.
+            'kg_per_unit_label' => mb_strtoupper(UnitOfMeasure::kgPerUnitName($unit))." ({$measure})",
+            'kg_per_unit_value' => $kgPerProductUnit !== null ? NumberFormat::quantity($kgPerProductUnit)." {$measure}" : '',
+        ];
     }
 
     /**
