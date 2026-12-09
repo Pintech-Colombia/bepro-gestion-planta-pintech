@@ -8,6 +8,10 @@
 # Pasos:
 #   1. Valida los argumentos con una lista cerrada. Cualquier otra cosa se rechaza.
 #   2. Un despliegue a la vez por entorno (candado).
+#      Solo en producción: la imagen tiene que haber quedado en servicio en staging (una fila `ok` u `ok-con-avisos` de
+#      ese digest en staging/deploys.log) o antes en producción (volver atrás). Si no, no hace nada y anota
+#      rechazado-sin-staging. Staging y producción viven en el mismo VPS: si algún día se separan, esta comprobación
+#      deja de servir y hay que rehacerla.
 #   3. Baja la imagen por digest. Hasta 3 intentos, con pausas de 15 y 45 s: un corte momentáneo de la red no aborta el
 #      despliegue. Cada intento fallido deja una línea en la salida y su error en el log del despliegue.
 #   4. Solo en producción: copia de la base (pintech-backup) antes de migrar.
@@ -20,14 +24,20 @@
 #      imagen anterior y termina con error.
 #   7. Anota la imagen en el `.env` del entorno (APP_IMAGE) y el resultado en deploys.log.
 #
-# Todo fallo después del candado también queda en deploys.log con su estado (fallo-descarga, fallo-postgres, fallo-copia,
-# fallo-migracion, fallo-salud, revertido, revertido-sin-salud, fallo-resto). Un error que ninguno de esos pasos prevé
-# (disco lleno, permisos) queda como fallo-inesperado. La salida completa de cada despliegue queda en deploy-logs/ (los
-# 30 más nuevos) y last-deploy.log es un enlace al último.
+# Todo fallo después del candado también queda en deploys.log con su estado (rechazado-sin-staging, fallo-descarga,
+# fallo-postgres, fallo-copia, fallo-migracion, fallo-salud, revertido, revertido-sin-salud, fallo-resto). Un error que
+# ninguno de esos pasos prevé (disco lleno, permisos) queda como fallo-inesperado. La salida completa de cada despliegue
+# queda en deploy-logs/ (los 30 más nuevos) y last-deploy.log es un enlace al último.
 #
-# Volver atrás a mano: `pintech-deploy <entorno> <digest>`, con el digest de la última fila `ok` u `ok-con-avisos` de
-# deploys.log anterior a la actual (las filas de fallo son imágenes que nunca quedaron en servicio). Solo vuelve el
-# código: la base no se deshace. Por eso las migraciones son siempre compatibles hacia atrás.
+# Volver atrás a mano (en producción, la única forma junto con un PR que revierta): `pintech-deploy <entorno> <digest>`, con el digest de la última fila `ok`, `ok-con-avisos` u
+# `ok-sin-staging` de deploys.log anterior a la actual (las filas de fallo son imágenes que nunca quedaron en servicio).
+# Solo vuelve el código: la base no se deshace. Por eso las migraciones son siempre compatibles hacia atrás.
+#
+# Salida de emergencia, solo producción y solo root a mano: un arreglo urgente con staging caído por otra razón.
+#   sudo env PINTECH_SKIP_STAGING_CHECK=1 PINTECH_SKIP_REASON="motivo" pintech-deploy prod sha256:…
+# Sin motivo se niega. El despliegue queda como `ok-sin-staging` (o su estado de fallo) con el motivo en una quinta
+# columna de deploys.log. El CI no puede usarla: su llave solo pasa entorno y digest, y sudo limpia el entorno. Después:
+# reparar staging y desplegar allí esa misma imagen (README, «Salida de emergencia»).
 set -Eeuo pipefail
 umask 077
 
@@ -57,6 +67,31 @@ case "$ENVIRONMENT" in
 esac
 [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || usage
 
+# Salida de emergencia (ver el encabezado). El motivo va a una columna de deploys.log: sin tabuladores, saltos de línea
+# ni otros caracteres de control, con los espacios de más recortados y un tope de 120 caracteres.
+SKIP_REASON=""
+case "${PINTECH_SKIP_STAGING_CHECK:-}" in
+    "") ;;
+    1)
+        [[ "$ENVIRONMENT" == prod ]] || {
+            echo "PINTECH_SKIP_STAGING_CHECK solo aplica a prod" >&2
+            exit 2
+        }
+        SKIP_REASON="$(printf '%s' "${PINTECH_SKIP_REASON:-}" | LC_ALL=C tr '\000-\037\177' ' ' | tr -s ' ' | sed -E 's/^ //; s/ $//')"
+        SKIP_REASON="${SKIP_REASON:0:120}"
+        SKIP_REASON="${SKIP_REASON% }"
+        [[ -n "$SKIP_REASON" ]] || {
+            echo "PINTECH_SKIP_STAGING_CHECK=1 exige PINTECH_SKIP_REASON con el motivo" >&2
+            exit 2
+        }
+        ;;
+    *)
+        echo "PINTECH_SKIP_STAGING_CHECK solo admite 1" >&2
+        exit 2
+        ;;
+esac
+readonly SKIP_REASON
+
 readonly DIR="$ROOT/$ENVIRONMENT"
 readonly NEW_IMAGE="$IMAGE_REPO@$DIGEST"
 readonly DEPLOYS_LOG="$DIR/deploys.log"
@@ -85,11 +120,31 @@ compose_with() {
 # 1 cuando este despliegue ya dejó su fila en deploys.log: on_exit no anota otra.
 RECORDED=0
 
+# Una fila de deploys.log: fecha, digest, commit y estado, separados por tabuladores. Con la salida de emergencia, el
+# motivo va en una quinta columna (solo en esas filas).
 record() {
     local status="$1" revision
     RECORDED=1
     revision="$(docker image inspect "$NEW_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || true)"
-    printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$DIGEST" "${revision:-?}" "$status" >>"$DEPLOYS_LOG"
+    if [[ -n "$SKIP_REASON" ]]; then
+        printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$DIGEST" "${revision:-?}" "$status" "$SKIP_REASON" >>"$DEPLOYS_LOG"
+    else
+        printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$DIGEST" "${revision:-?}" "$status" >>"$DEPLOYS_LOG"
+    fi
+}
+
+# 0 si el digest tiene en ese deploys.log una fila con alguno de los estados dados (separados por espacios).
+deployed_with_status() {
+    local file="$1" statuses="$2"
+    [[ -f "$file" ]] || return 1
+    awk -F'\t' -v d="$DIGEST" -v s=" $statuses " '$2 == d && index(s, " " $4 " ") { found = 1 } END { exit !found }' "$file"
+}
+
+# Producción solo despliega lo que ya quedó en servicio en staging o, para volver atrás, en la propia producción. Los dos
+# entornos viven en el mismo VPS: staging/deploys.log está a mano.
+staging_approved() {
+    deployed_with_status "$ROOT/staging/deploys.log" "ok ok-con-avisos" ||
+        deployed_with_status "$DEPLOYS_LOG" "ok ok-con-avisos ok-sin-staging"
 }
 
 # Si el script termina con error sin haber anotado su estado (un paso que falla por algo no previsto, como el disco lleno
@@ -170,6 +225,17 @@ readonly PREVIOUS_IMAGE
 log "imagen anterior: ${PREVIOUS_IMAGE:-ninguna (primer despliegue)}"
 log "imagen nueva:    $NEW_IMAGE"
 
+if [[ "$ENVIRONMENT" == prod ]]; then
+    if [[ -n "$SKIP_REASON" ]]; then
+        log "ADVERTENCIA: sin comprobar staging (salida de emergencia): $SKIP_REASON"
+    elif staging_approved; then
+        log "la imagen ya quedó en servicio en staging (o antes en producción)"
+    else
+        record "rechazado-sin-staging"
+        die "esta imagen no quedó en servicio en staging. Nada cambió. Si staging todavía la está desplegando, espera a que termine y relanza este job; si no, despliégala allí primero (README, «Producción rechazada sin staging»)"
+    fi
+fi
+
 log "bajando la imagen"
 if ! pull_with_retries; then
     record "fallo-descarga"
@@ -236,7 +302,11 @@ if ! compose_with "$NEW_IMAGE" up -d --remove-orphans tunnel; then
     die "la app quedó con la imagen nueva, pero no se pudo levantar el resto del proyecto (el túnel): revisar last-deploy.log"
 fi
 
-if [[ -n "$AUDIT_WARNING" ]]; then
+if [[ -n "$SKIP_REASON" ]]; then
+    record "ok-sin-staging"
+    log "desplegado $NEW_IMAGE sin pasar por staging: desplegar esta misma imagen en staging cuanto antes"
+    [[ -z "$AUDIT_WARNING" ]] || log "ADVERTENCIA: $AUDIT_WARNING"
+elif [[ -n "$AUDIT_WARNING" ]]; then
     record "ok-con-avisos"
     log "desplegado $NEW_IMAGE"
     log "ADVERTENCIA: $AUDIT_WARNING"

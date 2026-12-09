@@ -26,16 +26,38 @@ permissions:
   contents: read
 
 jobs:
+  # El árbol se calcula aparte para que `publish` pueda agruparse por él (su `concurrency` solo ve `needs`, no sus pasos).
+  tree:
+    name: árbol de archivos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Hash del árbol
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
   publish:
     name: imagen de servidor
+    needs: tree
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    # Un grupo por commit: cada push deja su imagen, y un push nuevo no cancela la de otro que esté en cola.
+    # Un grupo por árbol de archivos: si develop y main traen el mismo árbol (el merge de release) y corren a la vez, el
+    # segundo espera al primero, encuentra su etiqueta `tree-` y no compila: se promueve el mismo digest. Commits con
+    # árboles distintos no se esperan entre sí, y uno nuevo no cancela al que está en cola. Límite: GitHub deja un solo
+    # job en espera por grupo y cancela el que esperaba antes; con un mismo árbol solo coinciden develop y main (y una
+    # corrida a mano del mismo commit), así que en el uso normal no pasa.
     concurrency:
-      group: image-${{ github.sha }}
+      group: image-tree-${{ needs.tree.outputs.tree }}
       cancel-in-progress: false
     outputs:
       digest: ${{ steps.existing.outputs.digest || steps.push.outputs.digest }}
@@ -50,9 +72,11 @@ jobs:
 
       - name: Etiquetas
         id: tags
+        env:
+          TREE: ${{ needs.tree.outputs.tree }}
         run: |
           echo "sha=sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          echo "tree=tree-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "tree=tree-$TREE" >> "$GITHUB_OUTPUT"
 
       - name: Iniciar sesión en GHCR
         env:

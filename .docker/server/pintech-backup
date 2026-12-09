@@ -4,7 +4,9 @@
 # Copia de un entorno en /srv/pintech/<entorno>/backups/, dentro del VPS. Corre como root: a diario por cron
 # (pintech-backup.cron) y, en producción, desde pintech-deploy antes de migrar. Restaurar: .docker/server/README.md.
 #
-#   daily      base de datos (pg_dump, formato personalizado) y archivos de `storage` (sin cachés ni sesiones).
+#   daily      base de datos (pg_dump, formato personalizado), archivos de `storage` (sin cachés ni sesiones) y el
+#              registro de despliegues (deploys.log): producción solo despliega lo que figura `ok` en el de staging, así
+#              que tras restaurar el VPS sin él rechazaría todo.
 #              Retención: staging 3 copias; producción 14 diarias y 8 semanales (la del domingo, en UTC).
 #   predeploy  solo la base. Se guardan las últimas 5.
 #
@@ -85,6 +87,18 @@ archive_storage() {
     log "storage: $target ($(du -h "$target" | cut -f1))"
 }
 
+# deploys.log es del host (no de un volumen): se copia tal cual. Un entorno que nunca desplegó no lo tiene.
+copy_deploys_log() {
+    local target="$1" tmp="$1.partial"
+    if [[ ! -f "$DIR/deploys.log" ]]; then
+        log "deploys.log: no existe todavía (sin despliegues), no se copia"
+        return 0
+    fi
+    cp "$DIR/deploys.log" "$tmp" || { rm -f "$tmp"; die "la copia de deploys.log falló"; }
+    mv "$tmp" "$target"
+    log "deploys.log: $target"
+}
+
 # Sube una copia ya verificada a `<entorno>/<carpeta>/` en R2 (rclone la cifra en el camino).
 offsite_copy() {
     local file="$1" folder="$2"
@@ -102,8 +116,10 @@ fi
 mkdir -p "$BACKUPS/daily"
 dump_database "$BACKUPS/daily/db-$STAMP.dump"
 archive_storage "$BACKUPS/daily/storage-$STAMP.tar.gz"
+copy_deploys_log "$BACKUPS/daily/deploys-$STAMP.log"
 prune "$BACKUPS/daily" db "$KEEP_DAILY"
 prune "$BACKUPS/daily" storage "$KEEP_DAILY"
+prune "$BACKUPS/daily" deploys "$KEEP_DAILY"
 
 if [[ "$KEEP_WEEKLY" -gt 0 && "$(date -u +%u)" -eq 7 ]]; then
     mkdir -p "$BACKUPS/weekly"
@@ -121,7 +137,10 @@ fi
 command -v rclone >/dev/null || die "falta rclone: la copia de hoy quedó solo en el VPS"
 
 failed=0
-for file in "$BACKUPS/daily/db-$STAMP.dump" "$BACKUPS/daily/storage-$STAMP.tar.gz"; do
+uploads=("$BACKUPS/daily/db-$STAMP.dump" "$BACKUPS/daily/storage-$STAMP.tar.gz")
+# deploys.log solo en daily/: lleva todo el historial, así que basta la copia más nueva (no se guarda en weekly/).
+[[ -f "$BACKUPS/daily/deploys-$STAMP.log" ]] && uploads+=("$BACKUPS/daily/deploys-$STAMP.log")
+for file in "${uploads[@]}"; do
     name="$(basename "$file")"
     if ! offsite_copy "$file" daily; then
         log "ERROR: no se pudo subir $name a R2" >&2
