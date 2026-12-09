@@ -29,7 +29,7 @@
 # ninguno de esos pasos prevé (disco lleno, permisos) queda como fallo-inesperado. La salida completa de cada despliegue
 # queda en deploy-logs/ (los 30 más nuevos) y last-deploy.log es un enlace al último.
 #
-# Volver atrás a mano: `pintech-deploy <entorno> <digest>`, con el digest de la última fila `ok`, `ok-con-avisos` u
+# Volver atrás a mano (en producción, la única forma junto con un PR que revierta): `pintech-deploy <entorno> <digest>`, con el digest de la última fila `ok`, `ok-con-avisos` u
 # `ok-sin-staging` de deploys.log anterior a la actual (las filas de fallo son imágenes que nunca quedaron en servicio).
 # Solo vuelve el código: la base no se deshace. Por eso las migraciones son siempre compatibles hacia atrás.
 #
@@ -77,7 +77,7 @@ case "${PINTECH_SKIP_STAGING_CHECK:-}" in
             echo "PINTECH_SKIP_STAGING_CHECK solo aplica a prod" >&2
             exit 2
         }
-        SKIP_REASON="$(printf '%s' "${PINTECH_SKIP_REASON:-}" | tr '[:cntrl:]' ' ' | tr -s ' ' | sed -E 's/^ //; s/ $//')"
+        SKIP_REASON="$(printf '%s' "${PINTECH_SKIP_REASON:-}" | LC_ALL=C tr '\000-\037\177' ' ' | tr -s ' ' | sed -E 's/^ //; s/ $//')"
         SKIP_REASON="${SKIP_REASON:0:120}"
         SKIP_REASON="${SKIP_REASON% }"
         [[ -n "$SKIP_REASON" ]] || {
@@ -232,7 +232,7 @@ if [[ "$ENVIRONMENT" == prod ]]; then
         log "la imagen ya quedó en servicio en staging (o antes en producción)"
     else
         record "rechazado-sin-staging"
-        die "esta imagen no quedó en servicio en staging: despliégala allí primero. Nada cambió"
+        die "esta imagen no quedó en servicio en staging. Nada cambió. Si staging todavía la está desplegando, espera a que termine y relanza este job; si no, despliégala allí primero (README, «Producción rechazada sin staging»)"
     fi
 fi
 

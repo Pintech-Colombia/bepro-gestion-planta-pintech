@@ -7,7 +7,7 @@ un proyecto de Docker Compose aparte, con su base, sus archivos, su túnel y sus
 
 ```text
 /usr/local/bin/pintech-deploy      despliega un digest (lo único que puede correr el usuario `deploy` del CI)
-/usr/local/bin/pintech-backup      copia diaria de la base y de storage
+/usr/local/bin/pintech-backup      copia diaria de la base, de storage y de deploys.log
 /etc/sudoers.d/pintech-deploy      sudoers.example
 /etc/cron.d/pintech-backup         pintech-backup.cron
 /home/deploy/.ssh/authorized_keys  authorized_keys.example
@@ -128,8 +128,10 @@ Volver atrás es desplegar el digest anterior. Solo vuelve el código: la base n
 siempre compatibles hacia atrás: agregar columnas o tablas; para borrar o renombrar, primero se deja de usar en un
 despliegue y se borra en otro posterior.
 
-- **Desde GitHub:** Actions → la corrida de `cd` del commit al que se quiere volver → volver a lanzar el job
-  «desplegar en staging» o «desplegar en producción» (producción pide otra vez la aprobación).
+- **Desde GitHub, solo staging:** Actions → la corrida de `cd` del commit al que se quiere volver → volver a lanzar el
+  job «desplegar en staging». En producción no sirve: su job comprueba siempre que la corrida sea la del último commit de
+  `main` (un relanzamiento puede ser recuperar una corrida fallida, y aprobarlo no debe volver atrás sin querer). En
+  producción se vuelve atrás en el servidor (abajo) o con un PR que revierta el cambio en `main`.
 - **En el servidor,** con el digest de la **última fila `ok`, `ok-con-avisos` u `ok-sin-staging` anterior a la actual**
   de `deploys.log` (las filas de fallo son imágenes que nunca quedaron en servicio):
 
@@ -137,6 +139,22 @@ despliegue y se borra en otro posterior.
 sudo tail -n 5 /srv/pintech/staging/deploys.log
 sudo pintech-deploy staging sha256:<digest>
 ```
+
+### Producción rechazada sin staging
+
+Si producción falla con `rechazado-sin-staging` en una release normal, casi siempre es una de estas dos:
+
+- **Staging todavía la está desplegando** (aprobaste producción mientras corría el job de staging de `develop`): esperar
+  a que termine y usar «Re-run failed jobs» en la corrida de `main`.
+- **Staging nunca la desplegó:** se fusionó otro commit a `develop` antes de que la corrida de esta imagen llegara a
+  staging, así que la saltó por no ser la última, y la corrida de `main` reutilizó la imagen sin pasar por staging.
+  Desplegarla en staging a mano, comprobarla, y relanzar el job de producción:
+
+```bash
+sudo pintech-deploy staging sha256:<digest>   # el digest sale en el resumen de la corrida de main
+```
+
+Staging queda en esa versión hasta el siguiente merge a `develop`.
 
 ### Salida de emergencia: producción sin pasar por staging
 
@@ -153,8 +171,9 @@ El despliegue hace todo lo demás igual (copia previa, migración, salud y vuelt
 **Después:**
 
 1. Reparar staging.
-2. Desplegar allí **esa misma imagen** por el camino normal («Re-run failed jobs» en la corrida, o
-   `sudo pintech-deploy staging sha256:<digest>`), para que el registro de staging la tenga.
+2. Desplegar allí **esa misma imagen**, para que el registro de staging la tenga:
+   `sudo pintech-deploy staging sha256:<digest>`. («Re-run failed jobs» en la corrida solo sirve si la imagen se compiló
+   en ella, un hotfix: si venía de `develop`, el job de staging se vuelve a saltar.)
 3. Si salió como hotfix, llevar el arreglo a `develop` con otro PR.
 
 ## Comandos sueltos
@@ -314,12 +333,25 @@ sudo cat "/root/restore/storage-$FECHA.tar.gz" \
   | sudo docker compose --project-directory "$PROJECT" run --rm --no-deps -T --entrypoint tar web -C /var/www/html -xzf -
 sudo docker compose --project-directory "$PROJECT" run --rm web php artisan migrate --force
 sudo docker compose --project-directory "$PROJECT" up -d --wait
-
-# 3. En un VPS nuevo, el registro de despliegues: sin el de staging, producción rechazaría toda imagen
-#    (rechazado-sin-staging). Solo si no existe: en el mismo VPS, el actual ya está al día.
-sudo test -f "$PROJECT/deploys.log" \
-  || { $R2 copyto "r2crypt:staging/daily/deploys-$FECHA.log" "$PROJECT/deploys.log" && sudo chmod 600 "$PROJECT/deploys.log"; }
 sudo rm -r /root/restore
+```
+
+**En un VPS nuevo, además, los registros de despliegue** (`deploys.log`) de los dos entornos: sin el de staging,
+producción rechazaría toda imagen (`rechazado-sin-staging`); sin el suyo, no podría volver atrás a una imagen que solo
+estuvo en producción (`ok-sin-staging`). Se baja el más nuevo de cada entorno, cada uno de su carpeta en R2, y solo si
+no existe (en el mismo VPS el actual ya está al día). Una copia anterior a B70 no lo trae: en ese caso, desplegar en
+staging antes que en producción, o usar la salida de emergencia.
+
+```bash
+R2="sudo rclone --config /etc/pintech/rclone.conf"
+for env in staging prod; do
+  dir="/srv/pintech/$env"
+  sudo test -d "$dir" || continue
+  sudo test -f "$dir/deploys.log" && { echo "$env: deploys.log ya existe"; continue; }
+  last="$($R2 lsf "r2crypt:$env/daily/" --include 'deploys-*' | sort | tail -n 1)"
+  [ -n "$last" ] || { echo "$env: no hay deploys.log en R2"; continue; }
+  $R2 copyto "r2crypt:$env/daily/$last" "$dir/deploys.log" && sudo chmod 600 "$dir/deploys.log" && echo "$env: $last"
+done
 ```
 
 ## Usuario `deploy` (una sola vez)

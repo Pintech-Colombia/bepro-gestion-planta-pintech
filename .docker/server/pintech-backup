@@ -89,13 +89,13 @@ archive_storage() {
 
 # deploys.log es del host (no de un volumen): se copia tal cual. Un entorno que nunca desplegó no lo tiene.
 copy_deploys_log() {
-    local target="$1"
+    local target="$1" tmp="$1.partial"
     if [[ ! -f "$DIR/deploys.log" ]]; then
         log "deploys.log: no existe todavía (sin despliegues), no se copia"
         return 0
     fi
-    cp "$DIR/deploys.log" "$target.partial"
-    mv "$target.partial" "$target"
+    cp "$DIR/deploys.log" "$tmp" || { rm -f "$tmp"; die "la copia de deploys.log falló"; }
+    mv "$tmp" "$target"
     log "deploys.log: $target"
 }
 

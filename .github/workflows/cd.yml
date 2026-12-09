@@ -21,7 +21,10 @@ name: cd
 # llegan a producción aunque se aprueben.
 #
 # Staging y producción despliegan solo si su corrida sigue siendo la del último commit de su rama
-# (.github/scripts/is-latest-commit.sh). Relanzar el job a mano (intento 2 o más) despliega igual: es volver atrás.
+# (.github/scripts/is-latest-commit.sh). En staging, relanzar el job a mano (intento 2 o más) despliega igual: es volver
+# atrás. En producción la comprobación corre siempre: GitHub no distingue «relanzar para recuperar una corrida fallida»
+# de «relanzar para volver atrás», y una corrida vieja relanzada y aprobada dejaría producción en una versión anterior
+# sin pedirlo. Volver atrás en producción se hace en el servidor o con un PR que revierta (.docker/server/README.md).
 #
 # También corre a mano (Actions → cd → «Run workflow»), en develop o en main, igual que un merge: es para cuando la
 # corrida del merge no pudo arrancar (una caída de GitHub Actions deja la corrida en «startup failure», que no se puede
@@ -131,13 +134,15 @@ jobs:
           persist-credentials: false
 
       # Dos merges seguidos corren en paralelo y el más viejo puede terminar sus pruebas de último: sin esto, dejaría en
-      # staging una versión anterior. Volver a lanzar el job a mano (intento 2 o más) sí despliega: es volver atrás.
-      - name: ¿Sigue siendo el último commit de develop?
+      # staging una versión anterior. Vale para develop y para dos hotfixes seguidos en main. Volver a lanzar el job a
+      # mano (intento 2 o más) sí despliega: es volver atrás.
+      - name: ¿Sigue siendo el último commit de la rama?
         id: latest
-        if: github.ref == 'refs/heads/develop' && github.run_attempt == 1
+        if: github.run_attempt == 1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .github/scripts/is-latest-commit.sh develop Staging
+          BRANCH: ${{ github.ref_name }}
+        run: .github/scripts/is-latest-commit.sh "$BRANCH" Staging
 
       - name: Desplegar
         if: steps.latest.outputs.skip != 'true'
@@ -173,11 +178,10 @@ jobs:
           persist-credentials: false
 
       # Dos merges a main seguidos: si se aprueba la corrida vieja después de la nueva, dejaría producción en la versión
-      # anterior. Corre después de la aprobación: mira main en el momento de desplegar. Relanzar el job a mano (intento 2
-      # o más) sí despliega: es volver atrás.
+      # anterior. Corre después de la aprobación (mira main en el momento de desplegar) y en todos los intentos: un
+      # relanzamiento no es una vuelta atrás (ver el encabezado).
       - name: ¿Sigue siendo el último commit de main?
         id: latest
-        if: github.run_attempt == 1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .github/scripts/is-latest-commit.sh main Producción
