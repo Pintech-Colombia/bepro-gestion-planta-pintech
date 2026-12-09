@@ -19,6 +19,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "maatwebsite/excel": "^3.1",
+        "resend/resend-php": "^1.20",
         "spatie/laravel-activitylog": "^4.0",
         "spatie/laravel-permission": "^7.2",
         "symfony/filesystem": "^7.4 || ^8.0"
