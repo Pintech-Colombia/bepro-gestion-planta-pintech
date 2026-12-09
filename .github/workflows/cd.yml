@@ -15,11 +15,17 @@ name: cd
 # Sin `concurrency` para todo el workflow: cada commit fusionado conserva sus pruebas y su imagen, y main puede promover
 # cualquiera de ellos. Lo que va de a uno es desplegar.
 #
-# También corre a mano (Actions → cd → «Run workflow»), sobre el último commit de develop, igual que un merge. Es para
-# cuando la corrida del merge no pudo arrancar (una caída de GitHub Actions deja la corrida en «startup failure», que no
-# se puede relanzar). Desde otra rama, main incluida, no hace nada: en main, una segunda corrida de un hotfix encuentra
-# la imagen ya compilada (`built` false), se salta staging y llega a la aprobación de producción. Se abre a main cuando
-# pintech-deploy exija que la imagen haya quedado bien en staging (B70).
+# Producción solo recibe lo que ya quedó en servicio en staging. Lo comprueba pintech-deploy en el servidor (busca el
+# digest en el deploys.log de staging), no este workflow: el job de staging sale bien también cuando se salta, y un
+# relanzamiento cambia `built`. Así, una imagen que staging revirtió o un hotfix relanzado que se saltó staging no
+# llegan a producción aunque se aprueben.
+#
+# Staging y producción despliegan solo si su corrida sigue siendo la del último commit de su rama
+# (.github/scripts/is-latest-commit.sh). Relanzar el job a mano (intento 2 o más) despliega igual: es volver atrás.
+#
+# También corre a mano (Actions → cd → «Run workflow»), en develop o en main, igual que un merge: es para cuando la
+# corrida del merge no pudo arrancar (una caída de GitHub Actions deja la corrida en «startup failure», que no se puede
+# relanzar). Desde otra rama no hace nada.
 on:
   push:
     branches:
@@ -31,13 +37,13 @@ permissions:
   contents: read
 
 jobs:
-  # Lo demás depende de estos dos: si se saltan (corrida a mano fuera de develop), se salta todo.
+  # Lo demás depende de estos dos: si se saltan (corrida a mano fuera de develop y main), se salta todo.
   quality:
-    if: github.event_name == 'push' || github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/lint.yml
 
   tests:
-    if: github.event_name == 'push' || github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/tests.yml
 
   image:
@@ -131,12 +137,7 @@ jobs:
         if: github.ref == 'refs/heads/develop' && github.run_attempt == 1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          tip="$(gh api "repos/$GITHUB_REPOSITORY/branches/develop" --jq .commit.sha)"
-          if [[ "$tip" != "$GITHUB_SHA" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Staging no cambia::develop ya va en $tip: lo despliega su propia corrida."
-          fi
+        run: .github/scripts/is-latest-commit.sh develop Staging
 
       - name: Desplegar
         if: steps.latest.outputs.skip != 'true'
@@ -151,6 +152,7 @@ jobs:
     name: desplegar en producción
     needs: [image, scan, staging]
     # `staging` se salta cuando la imagen ya pasó por ahí desde develop; si corrió (hotfix), tiene que haber salido bien.
+    # Que de verdad haya quedado en servicio en staging lo comprueba pintech-deploy en el servidor (ver el encabezado).
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && needs.scan.result == 'success'
       && (needs.staging.result == 'success' || needs.staging.result == 'skipped')
@@ -170,7 +172,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # Dos merges a main seguidos: si se aprueba la corrida vieja después de la nueva, dejaría producción en la versión
+      # anterior. Corre después de la aprobación: mira main en el momento de desplegar. Relanzar el job a mano (intento 2
+      # o más) sí despliega: es volver atrás.
+      - name: ¿Sigue siendo el último commit de main?
+        id: latest
+        if: github.run_attempt == 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/is-latest-commit.sh main Producción
+
       - name: Desplegar
+        if: steps.latest.outputs.skip != 'true'
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
