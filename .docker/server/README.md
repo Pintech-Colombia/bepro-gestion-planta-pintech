@@ -210,6 +210,49 @@ sudo docker compose --project-directory /srv/pintech/staging run --rm web php ar
 
 En producción, lo mismo con `/srv/pintech/prod`.
 
+## Correo
+
+Hoy solo sale el correo para restablecer la contraseña. Se envía por la **API de Resend** (`MAIL_MAILER=resend`), desde
+`no-reply@beprocoatingserp.com`. Va por HTTPS, así que no depende de que el VPS deje salir los puertos de correo.
+
+- **Dominio:** `beprocoatingserp.com`, verificado en Resend (cuenta de `pintech.sistemas`, región us-east-1). Sus
+  registros viven en Cloudflare: el TXT `resend._domainkey` (DKIM), los CNAME `send` y `rsend` («DNS only») y el TXT
+  `_dmarc`. Si alguno se borra, los correos dejan de salir o llegan a spam.
+- **Clave:** una por entorno, con permiso **solo de envío** y limitada al dominio, en Bitwarden. Va en `RESEND_API_KEY`
+  del `.env`. Resend la muestra una sola vez.
+- **Seguimiento de clics y de aperturas apagado:** el de clics reescribiría el enlace con el token de restablecimiento.
+- **Plan gratis:** 3.000 correos al mes y 100 al día, compartidos por los dos entornos. Al pasarse, Resend rechaza los
+  envíos hasta el día siguiente; no cobra.
+
+El correo sale por la cola. Si Resend lo rechaza (clave mala, dominio sin verificar, cuota), el servicio `queue` lo
+intenta 3 veces y lo deja en `failed_jobs` con el motivo. El usuario ve igual «te enviamos el enlace».
+
+```bash
+sudo docker compose --project-directory /srv/pintech/staging run --rm web php artisan queue:failed      # qué falló y por qué
+sudo docker compose --project-directory /srv/pintech/staging run --rm web php artisan queue:retry all   # reenviar tras arreglarlo
+```
+
+El panel de Resend («Emails» y «Logs») muestra cada envío y si llegó.
+
+### Cambiar la clave o el proveedor
+
+El `.env` se lee al arrancar cada contenedor. Después de editarlo (`sudo nano /srv/pintech/<entorno>/.env`) hay que
+recrear los servicios de la app. `queue:work` y la caché de configuración de `web` no ven el cambio de otra forma:
+
+```bash
+sudo docker compose --project-directory /srv/pintech/staging up -d --force-recreate --wait web queue scheduler
+```
+
+- **Clave filtrada:** se revoca en Resend → API keys, se crea otra, se guarda en Bitwarden y se cambia en el `.env`.
+- **Otro proveedor:** ni el código ni la imagen cambian. Se cambian `MAIL_MAILER` y sus variables en el `.env` (otro
+  driver de Laravel, o `smtp` con `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` y `MAIL_PASSWORD`). Antes, los registros DNS
+  del nuevo proveedor van en Cloudflare, y después se borran los de Resend.
+- **Sin enviar:** `MAIL_MAILER=log` escribe los correos en el log de Laravel.
+
+**Prueba tras cualquier cambio:** pedir «¿Olvidaste tu contraseña?» con un usuario real. Hay que mirarlo en un Gmail y en
+un buzón `@pintech.com.co`. En «Mostrar original» deben decir PASS SPF, DKIM y DMARC, y el enlace debe abrir el entorno
+correcto (`APP_URL`).
+
 ## Copias de seguridad
 
 `pintech-backup` corre todos los días a las 02:00 de Colombia (`pintech-backup.cron`) y guarda en
