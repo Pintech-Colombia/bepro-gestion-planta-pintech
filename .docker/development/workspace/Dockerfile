@@ -7,7 +7,7 @@ FROM php:8.3.37-cli-trixie@sha256:a59cecda6bd7ba9b117d3f1047963fdd6e04f8a8701240
 # Set environment variables for user and group ID
 ARG UID=1000
 ARG GID=1000
-ARG NODE_VERSION=22.23.4
+ARG NODE_VERSION=22.23.5
 
 # Install system dependencies and build libraries
 # && pecl install redis \
