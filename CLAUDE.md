@@ -160,15 +160,17 @@ Route (routes/web.php, role: middleware)
   rules. Schema changes always go in a new migration; never reach for `migrate:fresh` once staging exists. Migrations
   must be backward compatible (add columns or tables; to drop or rename, stop using it in one deploy and drop it in a
   later one): rolling back a deploy restores the previous image, never the database. Resetting staging is a manual,
-  one-person exception (`ALLOW_DESTRUCTIVE_COMMANDS`, see README), never CD and never an agent.
+  one-person exception (`ALLOW_DESTRUCTIVE_COMMANDS`, see `.docker/server/README.md`), never CD and never an agent.
 - **Git**: Conventional Commits (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`). Main branch: `main`; development: `develop`.
 
 ## Demo Credentials (local / testing seeds only)
 
-- **Admin**: `pintech.sistemas@gmail.com`
-- **Production**: `pintech.auxiliar@gmail.com`
-- **Commercial**: `pintech.comercial@gmail.com`
-- **Operator**: `pintech.operador@gmail.com`
+- **SuperAdmin**: `soporte@pintech.test`
+- **Admin**: `admin@pintech.test`
+- **Production**: `produccion@pintech.test`
+- **Commercial**: `comercial@pintech.test` (seeded inactive)
+- **Operator**: `operador@pintech.test`
+- Fictitious `.test` addresses on purpose: the repository is public, so never put a real mailbox here.
 - **Password**: Configurable via `SEED_USER_PASSWORD` in `.env` (default defined in `UserSeeder.php`).
 
 ## Active Documentation Index (`docs/`)

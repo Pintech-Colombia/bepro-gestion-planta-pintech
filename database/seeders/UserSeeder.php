@@ -24,6 +24,9 @@ class UserSeeder extends Seeder
 
         $defaultPassword = config('app.default_user_password', env('SEED_USER_PASSWORD', 'Pintech_2026'));
 
+        // Correos ficticios (`.test`, dominio reservado que no recibe correo): el repositorio es público y un correo real
+        // aquí quedaría expuesto a phishing y a que alguien le bloquee el login con intentos fallidos.
+
         // Usuario de soporte técnico con acceso total. En producción se otorga con `users:grant-super-admin`.
         $superAdmin = User::firstOrCreate(
             ['email' => 'soporte@pintech.test'],
@@ -38,7 +41,7 @@ class UserSeeder extends Seeder
         $superAdmin->assignRole(SystemRole::SuperAdmin->value);
 
         $admin = User::firstOrCreate(
-            ['email' => 'pintech.sistemas@gmail.com'],
+            ['email' => 'admin@pintech.test'],
             [
                 'name' => 'Admin Sistemas',
                 'password' => Hash::make($defaultPassword),
@@ -50,7 +53,7 @@ class UserSeeder extends Seeder
         $admin->assignRole(SystemRole::Admin->value);
 
         $production = User::firstOrCreate(
-            ['email' => 'pintech.auxiliar@gmail.com'],
+            ['email' => 'produccion@pintech.test'],
             [
                 'name' => 'Auxiliar Producción',
                 'password' => Hash::make($defaultPassword),
@@ -62,7 +65,7 @@ class UserSeeder extends Seeder
         $production->assignRole(SystemRole::Production->value);
 
         $commercial = User::firstOrCreate(
-            ['email' => 'pintech.comercial@gmail.com'],
+            ['email' => 'comercial@pintech.test'],
             [
                 'name' => 'Gerente Comercial',
                 'password' => Hash::make($defaultPassword),
@@ -74,7 +77,7 @@ class UserSeeder extends Seeder
         $commercial->assignRole(SystemRole::Commercial->value);
 
         $operator = User::firstOrCreate(
-            ['email' => 'pintech.operador@gmail.com'],
+            ['email' => 'operador@pintech.test'],
             [
                 'name' => 'Operador Planta',
                 'password' => Hash::make($defaultPassword),
