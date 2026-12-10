@@ -34,15 +34,10 @@ class IsolateQrHost
             return $next($request);
         }
 
-        $response = $this->belongsToQrHost($request)
+        // La cabecera `noindex` la pone `BlockSearchIndexing` a todas las respuestas, también a este 404.
+        return $this->belongsToQrHost($request)
             ? $next($request)
-            // Se arma aquí y no con abort(): así este 404 también lleva la cabecera de abajo.
             : $this->exceptions->render($request, new NotFoundHttpException);
-
-        // Los tokens son la llave del lote: no deben quedar en buscadores.
-        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
-
-        return $response;
     }
 
     /**

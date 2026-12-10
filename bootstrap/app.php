@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\BlockSearchIndexing;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -47,6 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // final de la pila y no al principio: después de TrustProxies, o el 404 que arma él mismo creería que la visita
         // llegó por HTTP y la página saldría con CSS y JS por http dentro de https (el navegador los bloquea).
         $middleware->append(IsolateQrHost::class);
+
+        // Ninguna página del ERP ni del QR debe quedar en buscadores. Va antes que IsolateQrHost en la pila, así que lo
+        // envuelve y también marca el 404 que él arma.
+        $middleware->prepend(BlockSearchIndexing::class);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
