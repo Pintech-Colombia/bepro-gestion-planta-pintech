@@ -14,7 +14,7 @@ fondo oscuro y la tipografía siguen pendientes. Los logos de BePro no vienen de
 | `images/logo-pintech.png`       | 600×331, transparente | Sidebar en el celular, pantallas de acceso, página de error, correos, Excel de la OP |
 | `images/logo-icon.svg`          | la flor               | Sidebar (`app-logo.tsx`, `app-logo-icon.tsx`) e ícono SVG de la pestaña              |
 | `favicon.ico`                   | 32×32, la flor        | Ícono de la pestaña                                                                  |
-| `apple-touch-icon.png`          | 6640×3664             | Ícono al agregar el sistema a la pantalla de inicio del iPhone                       |
+| `apple-touch-icon.png`          | 180×180, fondo blanco | Ícono al agregar el sistema a la pantalla de inicio del iPhone                       |
 | `images/logo-pintech-pdf.png`   | 420×232, opaco        | PDF de OP, I+D y pie de la cotización                                                |
 | `images/logo-bepro-pdf.png`     | 420×417, opaco        | Encabezado del PDF de la cotización                                                  |
 | `images/logo-bepro-calidad.png` | 184×204, opaco        | Certificado de calidad (PDF)                                                         |
@@ -50,7 +50,6 @@ reduce antes de subirla (Squoosh: ancho 1000, WebP calidad 75) y nunca se toma d
 
 - **SVG falsos:** `logo-icon.svg` (123 KB) guarda la flor como una imagen PNG dentro del SVG, porque CorelDRAW exporta
   así lo que tiene transparencia. Se reemplaza cuando la diseñadora envíe la flor con los pétalos en vector.
-- **`apple-touch-icon.png`:** Apple espera un cuadrado de 180×180 con fondo sólido. Hacerlo con la flor sobre blanco.
 - **`beprocoatings.png`:** se muestra a 80 px en la página del QR (la abren clientes con datos móviles). Recortar el
   margen blanco y reducirlo.
 - Pedir a la diseñadora: flor y logo en vector real, variante para fondo oscuro, confirmar la flor como favicon y el
