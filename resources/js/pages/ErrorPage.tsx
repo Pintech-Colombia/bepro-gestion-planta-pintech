@@ -72,7 +72,7 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
             <div className="flex min-h-svh flex-col items-center justify-center bg-background p-6 md:p-10">
                 <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
                     <img
-                        src="/images/logo-pintech.svg?v=1.1"
+                        src="/images/logo-pintech.png"
                         alt="Logo de Pintech"
                         className="h-20 w-auto object-contain"
                     />
