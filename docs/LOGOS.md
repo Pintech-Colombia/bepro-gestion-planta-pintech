@@ -12,7 +12,7 @@ fondo oscuro y la tipografía siguen pendientes. Los logos de BePro no vienen de
 | Archivo                         | Medidas               | Dónde se usa                                                                         |
 | ------------------------------- | --------------------- | ------------------------------------------------------------------------------------ |
 | `images/logo-pintech.png`       | 600×331, transparente | Sidebar en el celular, pantallas de acceso, página de error, correos, Excel de la OP |
-| `images/logo-icon.svg`          | la flor               | Sidebar (`app-logo.tsx`, `app-logo-icon.tsx`) e ícono SVG de la pestaña              |
+| `images/logo-icon.svg`          | la flor, vector, 3 KB | Sidebar (`app-logo.tsx`, `app-logo-icon.tsx`) e ícono SVG de la pestaña              |
 | `favicon.ico`                   | 32×32, la flor        | Ícono de la pestaña                                                                  |
 | `apple-touch-icon.png`          | 180×180, fondo blanco | Ícono al agregar el sistema a la pantalla de inicio del iPhone                       |
 | `images/logo-pintech-pdf.png`   | 420×232, opaco        | PDF de OP, I+D y pie de la cotización                                                |
@@ -40,6 +40,13 @@ Las imágenes de los PDF se incrustan con `App\Support\ImageDataUri` (una sola p
 
 Los colores de la interfaz del ERP no salen de aquí: son los tokens de `resources/css/app.css` (`DESIGN.md`).
 
+## La flor en vector
+
+`logo-icon.svg` se armó a mano el 2026-12-10: 6 elipses (los pétalos) medidas sobre la flor de la diseñadora, y los
+cruces pintados con los colores de su imagen (la gota oscura del centro es el cruce del pétalo verde con el naranja).
+Reemplazó un SVG de CorelDRAW que guardaba la flor como PNG dentro (123 KB). Si la diseñadora entrega el vector
+oficial, se cambia por ese. Al cambiarla, subir el `?v=` de `app-logo.tsx`, `app-logo-icon.tsx` y `app.blade.php`.
+
 ## Foto del login
 
 `side-login.webp` se generó con Gemini (IA) el 2026-12-10: no lleva crédito. Antes había una foto de Magnific con
@@ -48,7 +55,5 @@ reduce antes de subirla (Squoosh: ancho 1000, WebP calidad 75) y nunca se toma d
 
 ## Pendiente
 
-- **SVG falsos:** `logo-icon.svg` (123 KB) guarda la flor como una imagen PNG dentro del SVG, porque CorelDRAW exporta
-  así lo que tiene transparencia. Se reemplaza cuando la diseñadora envíe la flor con los pétalos en vector.
 - Pedir a la diseñadora: flor y logo en vector real, variante para fondo oscuro, confirmar la flor como favicon y el
   manual de marca.

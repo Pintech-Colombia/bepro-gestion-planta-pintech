@@ -12,7 +12,7 @@ export default function AppLogoIcon(
     return (
         <img
             {...props}
-            src="/images/logo-icon.svg?v=1.1"
+            src="/images/logo-icon.svg?v=2"
             alt="Logo de Pintech"
             width={32}
             height={32}
