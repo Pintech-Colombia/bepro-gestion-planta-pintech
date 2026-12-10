@@ -50,6 +50,18 @@ class PublicQrLandingController extends Controller
                 // se genera en cola después y puede tardar o fallar.
                 'verified' => $qrCode->productionOrder->status === ProductionOrderStatus::Completed,
             ],
+            // Marca y datos de la empresa para el encabezado, el contacto y el pie (config/company.php).
+            'company' => [
+                'legal_name' => config('company.legal_name'),
+                'nit' => config('company.nit'),
+                'city' => config('company.city'),
+                'email' => config('company.email'),
+                'whatsapp' => config('company.whatsapp'),
+                'website_url' => config('company.website_url'),
+                'brand_name' => config('company.brand.name'),
+                'brand_website' => config('company.brand.website'),
+                'brand_website_url' => config('company.brand.website_url'),
+            ],
             // Las estampitas se imprimen antes de completar la orden, y el certificado llega en cola al completarla:
             // mientras no exista, la página lo dice en vez de mostrar solo la ficha técnica.
             'certificate_pending' => $qrCode->documents->doesntContain(

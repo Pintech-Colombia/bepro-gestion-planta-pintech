@@ -1,6 +1,6 @@
 # Sistema de Auditoría y Registro de Actividad
 
-Pintech OS utiliza un sistema de auditoría centralizado para garantizar la trazabilidad de las acciones administrativas y operativas críticas.
+Pintech utiliza un sistema de auditoría centralizado para garantizar la trazabilidad de las acciones administrativas y operativas críticas.
 
 ## 1. Stack Tecnológico
 - **Librería**: `spatie/laravel-activitylog` (v4.0+)

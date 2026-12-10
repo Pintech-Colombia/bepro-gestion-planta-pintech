@@ -27,10 +27,9 @@ function initialPageProps(): { name?: string; plantTimezone?: string } {
 }
 
 const initialProps = initialPageProps();
-const appName =
-    initialProps.name ||
-    import.meta.env.VITE_APP_NAME ||
-    'Pintech Colombia S.A.S';
+// El nombre del sistema llega del servidor (`config('app.name')`). El último respaldo es para una página que se pinte
+// sin las props compartidas.
+const appName = initialProps.name || import.meta.env.VITE_APP_NAME || 'Pintech';
 
 // La zona de planta para mostrar las horas (`lib/plant-time`). Se fija antes del primer render, una sola vez: no cambia
 // entre páginas.

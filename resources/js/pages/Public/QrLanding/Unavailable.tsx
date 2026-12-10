@@ -26,11 +26,13 @@ const MESSAGES: Record<Reason, { title: string; description: string }> = {
 type Props = {
     reason: Reason;
     portfolioUrl: string;
+    brandName: string;
 };
 
 export default function PublicQrLandingUnavailable({
     reason,
     portfolioUrl,
+    brandName,
 }: Props) {
     const message = MESSAGES[reason] ?? MESSAGES.not_found;
 
@@ -41,7 +43,7 @@ export default function PublicQrLandingUnavailable({
                 <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
                     <img
                         src="/images/beprocoatings.png"
-                        alt="BePro Coatings"
+                        alt={brandName}
                         className="h-20 w-auto object-contain"
                     />
 
@@ -58,7 +60,7 @@ export default function PublicQrLandingUnavailable({
                         href={portfolioUrl}
                         className="inline-flex items-center gap-2 rounded-lg bg-bepro-action px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-bepro-action-hover"
                     >
-                        Conocer BePro Coatings
+                        Conocer {brandName}
                         <ExternalLink className="size-4" />
                     </a>
                 </div>

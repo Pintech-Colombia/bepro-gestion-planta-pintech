@@ -1,6 +1,6 @@
 # Guía Técnica: Exportación de Órdenes de Producción (PDF y Excel)
 
-Esta guía documenta la implementación técnica de las funcionalidades de exportación para las Órdenes de Producción en Pintech OS.
+Esta guía documenta la implementación técnica de las funcionalidades de exportación para las Órdenes de Producción en Pintech.
 
 ## 1. Arquitectura de Datos
 

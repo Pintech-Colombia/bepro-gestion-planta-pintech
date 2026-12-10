@@ -20,7 +20,10 @@ declare module '@inertiajs/core' {
             productShortages?: ProductShortage[];
         };
         sharedPageProps: {
+            /** Nombre del sistema (`config('app.name')`): pestañas y encabezados. */
             name: string;
+            /** Razón social (`config/company.php`): pie del login y de recuperar contraseña. */
+            companyName: string;
             auth: Auth;
             sidebarOpen: boolean;
             /** Hoy en la planta (`Y-m-d`): valor por defecto y límite de los campos de fecha. Lo valida PlantDate. */

@@ -1,6 +1,6 @@
 # DESIGN.md
 
-UX contract for Pintech OS. **Every UI change follows it** (people and agents alike). It complements `CLAUDE.md` and
+UX contract for Pintech. **Every UI change follows it** (people and agents alike). It complements `CLAUDE.md` and
 replaces the former `docs/SISTEMA_TEMAS_UI.md`. Rules marked _(pending)_ describe a decision whose code does not exist yet:
 follow the current pattern until it is implemented, and do not invent a third one.
 

@@ -52,6 +52,6 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
                 'count' => $expireMinutes,
             ]))
             ->line(__('Si no solicitaste este cambio, no necesitas realizar ninguna acción.'))
-            ->salutation(__('Saludos, Equipo de Pintech'));
+            ->salutation(__('Saludos, equipo de :app', ['app' => config('app.name')]));
     }
 }

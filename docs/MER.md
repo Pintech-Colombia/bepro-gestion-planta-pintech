@@ -1,4 +1,4 @@
-# MER / Diccionario de Datos - Pintech OS
+# MER / Diccionario de Datos - Pintech
 
 Generado desde el esquema real de PostgreSQL 16 (`migrate:fresh`) el 2026-09-21: 48 tablas (sin `migrations`). Si cambias una
 migración, actualiza este documento.

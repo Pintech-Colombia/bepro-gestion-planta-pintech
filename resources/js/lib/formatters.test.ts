@@ -103,7 +103,7 @@ describe('formatPercent: porcentaje en puntos porcentuales', () => {
     });
 });
 
-describe('NUMBER_KINDS y formatKind: tipos aprobados para Pintech OS', () => {
+describe('NUMBER_KINDS y formatKind: tipos aprobados', () => {
     it('exporta las reglas de los 6 tipos aprobados', () => {
         expect(NUMBER_KINDS.quantity).toEqual({
             maxDecimals: 4,

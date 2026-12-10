@@ -147,3 +147,12 @@ test('asking twice for an existing email answers the same as for an unknown one'
 
     Notification::assertSentToTimes($user, ResetPasswordNotification::class, 1);
 });
+
+test('the reset email signs with the system name and closes with the legal name, without a double period', function () {
+    $html = (string) (new ResetPasswordNotification('token'))->toMail(User::factory()->create())->render();
+
+    expect($html)
+        ->toContain(__('Saludos, equipo de :app', ['app' => config('app.name')]))
+        ->toContain(config('company.legal_name').' '.__('All rights reserved.'))
+        ->not->toContain('S.A.S..');
+});

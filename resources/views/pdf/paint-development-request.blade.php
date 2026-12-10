@@ -162,7 +162,7 @@
 <body>
     {{-- PIE FIJO (va primero en <body> para que DomPDF lo repita desde la hoja 1 tras saltos de página) --}}
     <div class="footer">
-        Solicitud SDR-{{ $request['request_number'] }} &nbsp;·&nbsp; Generado el {{ $generatedAt }} — Pintech OS
+        Solicitud SDR-{{ $request['request_number'] }} &nbsp;·&nbsp; Generado el {{ $generatedAt }} — {{ config('app.name') }}
     </div>
 
     {{-- CABECERA DE CONTROL DOCUMENTAL --}}

@@ -316,7 +316,7 @@
                     <img src="{{ $footerBand }}" alt="">
                     <table class="footer-offices">
                         <tr>
-                            @foreach (config('quotation.footer_offices', []) as $office)
+                            @foreach (config('company.offices', []) as $office)
                                 <td>
                                     <div class="footer-office-title">{{ $office['label'] }}</div>
                                     <div>{{ implode(' / ', $office['phones'] ?? []) }}</div>
@@ -330,9 +330,9 @@
             </td>
             <td class="footer-logo" style="width: 34%;">
                 @if ($pintechLogoBase64)
-                    <img src="{{ $pintechLogoBase64 }}" alt="Pintech">
+                    <img src="{{ $pintechLogoBase64 }}" alt="{{ config('app.name') }}">
                 @else
-                    <div style="font-size: 18pt; font-weight: bold; color: #444;">Pintech</div>
+                    <div style="font-size: 18pt; font-weight: bold; color: #444;">{{ config('app.name') }}</div>
                 @endif
             </td>
         </tr>
@@ -343,16 +343,16 @@
         <tr>
             <td style="width: 30%;">
                 @if ($beproLogoBase64)
-                    <img src="{{ $beproLogoBase64 }}" alt="BePro Coatings" class="header-logo">
+                    <img src="{{ $beproLogoBase64 }}" alt="{{ config('company.brand.name') }}" class="header-logo">
                 @else
-                    <div style="font-size: 18pt; font-weight: bold;">BePro COATINGS</div>
+                    <div style="font-size: 18pt; font-weight: bold;">{{ config('company.brand.name') }}</div>
                 @endif
             </td>
             <td style="width: 70%; vertical-align: bottom;">
                 <div class="quotation-no">Cotización No. {{ $quotation['quotation_number'] }}</div>
                 <div class="band">
                     <img src="{{ $headerBand }}" alt="">
-                    <div class="band-website">{{ config('quotation.brand.website') }}</div>
+                    <div class="band-website">{{ config('company.brand.website') }}</div>
                 </div>
             </td>
         </tr>

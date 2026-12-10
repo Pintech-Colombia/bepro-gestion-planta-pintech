@@ -37,7 +37,8 @@ function assertQrUnavailablePage($response, int $status, string $reason): void
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Public/QrLanding/Unavailable')
             ->where('reason', $reason)
-            ->where('portfolioUrl', 'https://beprocoatings.com'));
+            ->where('portfolioUrl', 'https://beprocoatings.com')
+            ->where('brandName', config('company.brand.name')));
 }
 
 // --- Token ---
@@ -156,14 +157,14 @@ it('shows the unavailable page in spanish for a server error, keeping the status
 it('never falls back to the erp error page on the qr host when its own page fails', function () {
     Exceptions::fake();
     // Las rutas ya se registraron con el portafolio válido: aquí solo falla al pintar la página de error.
-    config(['qr.portfolio_url' => '']);
+    config(['company.brand.website_url' => '']);
 
     $response = $this->get(qrUrl('/zzzzzzzzzzzz'));
 
     $response->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     expect($response->getContent())->not->toContain('ErrorPage')
         ->and($response->getContent())->not->toContain('Public/QrLanding/Unavailable');
-    Exceptions::assertReported(fn (RuntimeException $e): bool => str_contains($e->getMessage(), 'qr.portfolio_url'));
+    Exceptions::assertReported(fn (RuntimeException $e): bool => str_contains($e->getMessage(), 'company.brand.website_url'));
 });
 
 it('limits the qr host to 60 requests per minute per ip', function () {
@@ -190,11 +191,11 @@ it('refuses an empty qr host or the erp host', function (string $host) {
 
 // Vacío, la raíz del dominio del QR se redirigiría a sí misma sin fin.
 it('refuses a portfolio url that is not a full address', function (string $url) {
-    config(['qr.portfolio_url' => $url]);
+    config(['company.brand.website_url' => $url]);
 
     QrHost::portfolioUrl();
 })->with(['empty' => '', 'without scheme' => 'beprocoatings.com', 'other scheme' => 'ftp://beprocoatings.com'])
-    ->throws(RuntimeException::class, 'qr.portfolio_url');
+    ->throws(RuntimeException::class, 'company.brand.website_url');
 
 it('refuses to build a printed url to localhost on a server', function () {
     $qrCode = QrCode::factory()->create();

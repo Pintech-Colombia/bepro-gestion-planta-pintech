@@ -39,7 +39,7 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progre
 
 FROM base AS production
 LABEL org.opencontainers.image.source="https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech" \
-      org.opencontainers.image.description="Pintech OS: imagen de servidor (web, queue y scheduler)"
+      org.opencontainers.image.description="Pintech: imagen de servidor (web, queue y scheduler)"
 
 # - OPcache encendido: el código no cambia dentro de la imagen.
 # - Subidas de 25 MB (la app valida menos; 30 MB los corta Nginx con 413).

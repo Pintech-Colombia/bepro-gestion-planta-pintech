@@ -121,7 +121,11 @@ test('public QR landing does not require authentication and shows available docu
             ->where('lot.number', 4321)
             ->has('documents', 2)
             ->where('lot.verified', true)
-            ->where('certificate_pending', false));
+            ->where('certificate_pending', false)
+            // Marca y datos de la empresa: de config/company.php, no escritos en la página.
+            ->where('company.legal_name', config('company.legal_name'))
+            ->where('company.brand_name', config('company.brand.name'))
+            ->where('company.whatsapp', config('company.whatsapp')));
 });
 
 // Las estampitas se imprimen antes de completar la orden: el QR ya abre, pero sin certificado todavía.

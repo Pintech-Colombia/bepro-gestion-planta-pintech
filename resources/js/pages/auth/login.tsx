@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import { AuthFlashError } from '@/components/auth-flash-error';
 import { AuthStatus } from '@/components/auth-status';
 import { FormActions } from '@/components/form-actions';
@@ -15,9 +15,11 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
+    const { name, companyName } = usePage().props;
+
     return (
         <>
-            <Head title="Iniciar sesión — Pintech" />
+            <Head title="Iniciar sesión" />
 
             <div className="flex min-h-svh w-full items-center justify-center bg-background p-4 text-foreground">
                 <div className="flex w-full max-w-4xl overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-slate-900/10 dark:shadow-slate-950/30">
@@ -86,7 +88,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                 />
                                 <div className="grid leading-tight">
                                     <span className="text-xs tracking-[0.22em] text-muted-foreground uppercase">
-                                        Pintech OS
+                                        {name}
                                     </span>
                                     <span className="text-sm font-semibold text-foreground">
                                         Industrial Control
@@ -202,7 +204,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                 </svg>
                                 Terminal seguro
                             </span>
-                            <span>Pintech Colombia S.A.S</span>
+                            <span>{companyName}</span>
                         </div>
                     </div>
                 </div>

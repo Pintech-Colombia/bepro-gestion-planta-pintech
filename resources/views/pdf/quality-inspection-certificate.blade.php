@@ -180,17 +180,17 @@
         <table class="header-table">
             <tr>
                 <td class="header-left">
-                    <div class="company-name">Pintech Colombia SAS</div>
-                    <div>NIT. 901123507-9</div>
-                    <div>Palmira – Valle del Cauca</div>
-                    <div><a href="mailto:info@pintech.com.co">info@pintech.com.co</a></div>
-                    <div>www.beprocoatings.com</div>
+                    <div class="company-name">{{ config('company.legal_name') }}</div>
+                    <div>NIT. {{ config('company.nit') }}</div>
+                    <div>{{ config('company.city') }}</div>
+                    <div><a href="mailto:{{ config('company.email') }}">{{ config('company.email') }}</a></div>
+                    <div>{{ config('company.brand.website') }}</div>
                 </td>
                 <td class="header-right">
                     @if($logoBase64)
-                        <img src="{{ $logoBase64 }}" alt="BePro Coatings">
+                        <img src="{{ $logoBase64 }}" alt="{{ config('company.brand.name') }}">
                     @else
-                        <div class="fallback-logo">BePro<br>Coatings</div>
+                        <div class="fallback-logo">{{ config('company.brand.name') }}</div>
                     @endif
                 </td>
             </tr>

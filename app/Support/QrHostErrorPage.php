@@ -36,6 +36,7 @@ final class QrHostErrorPage
             $page = Inertia::render('Public/QrLanding/Unavailable', [
                 'reason' => $reason,
                 'portfolioUrl' => QrHost::portfolioUrl(),
+                'brandName' => config('company.brand.name'),
             ])->toResponse($request)->setStatusCode($status);
 
             foreach (self::COPIED_HEADERS as $header) {

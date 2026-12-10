@@ -1,6 +1,6 @@
 # Servidor: staging y producción
 
-Cómo corre Pintech OS en el VPS y cómo se opera. Staging y producción viven en el mismo servidor, aislados: cada uno es
+Cómo corre Pintech en el VPS y cómo se opera. Staging y producción viven en el mismo servidor, aislados: cada uno es
 un proyecto de Docker Compose aparte, con su base, sus archivos, su túnel y sus límites de recursos.
 
 ## Qué hay en el servidor

@@ -263,7 +263,7 @@
 <body>
     {{-- PIE FIJO (va primero en <body> para que DomPDF lo registre desde la hoja 1) --}}
     <div class="footer">
-        Orden {{ $order['order_number'] }} &nbsp;·&nbsp; Generado por Pintech OS — {{ $generatedAt }}
+        Orden {{ $order['order_number'] }} &nbsp;·&nbsp; Generado por {{ config('app.name') }} — {{ $generatedAt }}
     </div>
 
     {{-- ① CABECERA --}}
