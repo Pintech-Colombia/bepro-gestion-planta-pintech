@@ -1,6 +1,6 @@
-# Pintech OS - Sistema de Gestion de Planta
+# Pintech - Sistema de Gestion de Planta
 
-ERP web para **Pintech Colombia S.A.S** (pinturas industriales, automotrices y arquitectonicas), orientado a operacion de planta, trazabilidad e integracion entre Produccion, Administracion y Comercial.
+ERP web para **Pintech Colombia S.A.S.** (pinturas industriales, automotrices y arquitectonicas), orientado a operacion de planta, trazabilidad e integracion entre Produccion, Administracion y Comercial.
 
 ## Estado actual
 
@@ -58,7 +58,7 @@ en `docs/MATRIZ_RBAC.md`.
 - 2FA deshabilitado actualmente
 - Notificacion de reset personalizada:
   - `app/Notifications/ResetPasswordNotification.php`
-  - Firma personalizada: `Saludos, Equipo de Pintech`
+  - Firma personalizada: `Saludos, equipo de Pintech` (con `APP_NAME`)
 
 ### SMTP (desarrollo actual)
 
@@ -72,7 +72,7 @@ MAIL_PORT=465
 MAIL_USERNAME=pintech.sistemas@gmail.com
 MAIL_PASSWORD=<app_password_sin_espacios>
 MAIL_FROM_ADDRESS="pintech.sistemas@gmail.com"
-MAIL_FROM_NAME="Pintech OS"
+MAIL_FROM_NAME="${APP_NAME}"
 ```
 
 > Nota: en tests, `phpunit.xml` ya define `MAIL_MAILER=array` para evitar dependencias SMTP externas.

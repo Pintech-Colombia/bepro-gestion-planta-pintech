@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Support\NumberFormat;
 
-describe('NumberFormat: tipos de número aprobados para Pintech OS', function () {
+describe('NumberFormat: tipos de número aprobados para Pintech', function () {
     it('formatea cantidades (quantity): hasta 4 decimales, sin ceros finales', function (mixed $value, string $expected) {
         expect(NumberFormat::quantity($value))->toBe($expected);
     })->with([

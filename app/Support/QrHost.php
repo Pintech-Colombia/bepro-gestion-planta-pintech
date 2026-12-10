@@ -57,18 +57,18 @@ final class QrHost
     }
 
     /**
-     * A dónde lleva la raíz del dominio del QR. Se llama al registrar las rutas, así que un valor inválido se nota al
+     * A dónde lleva la raíz del dominio del QR: el sitio de la marca. Se llama al registrar las rutas, así que un valor inválido se nota al
      * arrancar (y la revisión de salud revierte el despliegue).
      *
      * @throws \RuntimeException si no es una dirección completa: vacía, la raíz se redirigiría a sí misma sin fin.
      */
     public static function portfolioUrl(): string
     {
-        $url = trim((string) config('qr.portfolio_url'));
+        $url = trim((string) config('company.brand.website_url'));
 
         if (filter_var($url, FILTER_VALIDATE_URL) === false
             || ! in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) {
-            throw new \RuntimeException('qr.portfolio_url (config/qr.php) tiene que ser una dirección completa, p. ej. https://beprocoatings.com.');
+            throw new \RuntimeException('company.brand.website_url (config/company.php) tiene que ser una dirección completa, p. ej. https://beprocoatings.com.');
         }
 
         return $url;

@@ -1,6 +1,6 @@
 # Política de eliminación y relaciones
 
-Fuente de verdad sobre cómo se "quita" un registro en Pintech OS: qué se desactiva, qué se elimina, qué no se toca
+Fuente de verdad sobre cómo se "quita" un registro en Pintech: qué se desactiva, qué se elimina, qué no se toca
 nunca y qué reglas de borrado llevan las claves foráneas. Sustituye a las tareas 2.6 (soft deletes) y 2.7 (eliminación
 inteligente) del plan de la Fase 2, que se funden en una sola.
 

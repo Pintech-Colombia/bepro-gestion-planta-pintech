@@ -1,5 +1,5 @@
 /**
- * Utilidades de formateo de números para Pintech OS
+ * Utilidades de formateo de números
  * Estándar Colombia: puntos para miles, coma para decimales
  *
  * ✔ Optimizado (memoización de Intl)
@@ -216,7 +216,7 @@ export function formatPercent(
 }
 
 /**
- * Formatea un valor según el tipo de número aprobado para Pintech OS:
+ * Formatea un valor según el tipo de número aprobado:
  * - quantity: hasta 4 decimales, sin ceros finales
  * - units: entero
  * - clientPrice: $, entero

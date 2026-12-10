@@ -3,7 +3,7 @@
     @foreach (config('quotation.legal_notes', []) as $note)
         <tr>
             <td class="dash">-</td>
-            <td>{{ $note }}</td>
+            <td>{{ strtr($note, [':brand' => config('company.brand.name')]) }}</td>
         </tr>
     @endforeach
 </table>

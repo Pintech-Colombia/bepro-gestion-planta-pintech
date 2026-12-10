@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-Guidance for Claude Code (claude.ai/code) when working with Pintech OS.
+Guidance for Claude Code (claude.ai/code) when working with Pintech.
 
 ## Project Overview
 
-**Pintech OS** – Web ERP for Pintech Colombia S.A.S (industrial coatings & paint manufacturing).
+**Pintech** – Web ERP for Pintech Colombia S.A.S. (industrial coatings & paint manufacturing).
 - **Stack**: Laravel 13 (PHP 8.3+) + React 19 + Inertia.js v3 + TypeScript + Tailwind CSS v4 + PostgreSQL 16.
 - **Scope**: End-to-end plant operations: raw material inventory (FIFO), formulas, production orders (OP), finished goods inventory, costing/pricing, quotations, sales orders, clients, R&D requests, and QR technical sheets.
 

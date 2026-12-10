@@ -59,6 +59,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            // Razón social, para el pie del login y de recuperar contraseña (config/company.php).
+            'companyName' => config('company.legal_name'),
             // Closures: Inertia solo las evalúa al renderizar una página, no en los POST que redirigen ni en las descargas.
             'auth' => fn (): array => [
                 'user' => $user ? [

@@ -19,7 +19,7 @@ export default function ResetPassword({
 }: Props) {
     return (
         <>
-            <Head title="Restablecer contraseña — Pintech" />
+            <Head title="Restablecer contraseña" />
 
             <Form
                 noValidate

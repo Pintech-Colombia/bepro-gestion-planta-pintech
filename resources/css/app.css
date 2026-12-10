@@ -13,7 +13,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    /* BePro Industrial brand palette */
+    /* Paleta de la marca BePro Coatings: solo la página pública del QR (DESIGN.md) */
     --color-bepro-primary: #002c42;
     --color-bepro-action: #d63384;
     --color-bepro-action-hover: #e45ea4;

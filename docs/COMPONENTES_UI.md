@@ -1,6 +1,6 @@
 # Componentes UI Reutilizables
 
-Documentación de componentes React reutilizables para mantener consistencia visual y funcional en Pintech OS.
+Documentación de componentes React reutilizables para mantener consistencia visual y funcional en Pintech.
 
 ---
 

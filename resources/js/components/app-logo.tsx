@@ -1,10 +1,12 @@
+import { usePage } from '@inertiajs/react';
+
 /**
- * AppLogo Component
- * Uses the official Pintech brand logo (2026 version)
- * Logo files located in: /public/images/logo-pintech.svg
- * For brand guidelines, see: /docs/LOGOS.md
+ * Logo del menú lateral: el ícono de Pintech y el nombre del sistema (`config('app.name')`).
+ * Guía de marca: /docs/LOGOS.md
  */
 export default function AppLogo() {
+    const { name } = usePage().props;
+
     return (
         <div className="flex min-w-0 items-center gap-2">
             <div className="flex aspect-square size-12 items-center justify-center rounded-lg bg-sidebar-primary/10">
@@ -17,14 +19,9 @@ export default function AppLogo() {
                 />
             </div>
 
-            <div className="grid min-w-0 flex-1 text-left leading-tight">
-                <span className="truncate font-semibold text-sidebar-foreground">
-                    Pintech Colombia
-                </span>
-                <span className="truncate text-xs text-sidebar-foreground/70">
-                    Industrial Control OS
-                </span>
-            </div>
+            <span className="min-w-0 flex-1 truncate text-left leading-tight font-semibold text-sidebar-foreground">
+                {name}
+            </span>
         </div>
     );
 }

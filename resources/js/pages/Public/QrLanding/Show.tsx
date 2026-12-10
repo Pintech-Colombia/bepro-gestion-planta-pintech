@@ -33,8 +33,22 @@ type DocumentItem = {
     download_url: string;
 };
 
+/** Marca y datos de la empresa (config/company.php). */
+type Company = {
+    legal_name: string;
+    nit: string;
+    city: string;
+    email: string;
+    whatsapp: string;
+    website_url: string;
+    brand_name: string;
+    brand_website: string;
+    brand_website_url: string;
+};
+
 type Props = {
     product: Product;
+    company: Company;
     lot: Lot;
     documents: DocumentItem[];
     /** Aún sin certificado de calidad: la estampita se imprime antes de completar la orden y el certificado llega después. */
@@ -86,9 +100,10 @@ export default function PublicQrLandingShow({
     product,
     lot,
     documents,
+    company,
     certificate_pending: certificatePending,
 }: Props) {
-    const whatsappNumber = '+573188757659';
+    const whatsappNumber = company.whatsapp;
     const whatsappMessage = encodeURIComponent(
         `Hola, necesito asesoría sobre el producto ${product.name} (Lote: ${lot.number}).`,
     );
@@ -128,7 +143,7 @@ export default function PublicQrLandingShow({
                     <div className="mx-auto flex h-full max-w-3xl items-center justify-between px-6">
                         <img
                             src="/images/beprocoatings.png"
-                            alt="BePro Coatings"
+                            alt={company.brand_name}
                             className="w-auto object-contain transition-all duration-300 ease-in-out"
                             style={{ height: scrolled ? '36px' : '80px' }}
                         />
@@ -368,20 +383,20 @@ export default function PublicQrLandingShow({
                                     </p>
                                     <div className="space-y-2.5">
                                         <a
-                                            href="mailto:info@pintech.com.co"
+                                            href={`mailto:${company.email}`}
                                             className="flex items-center gap-3 rounded-lg bg-bepro-bg p-3.5 text-xs font-semibold text-bepro-primary transition-all duration-200 hover:bg-bepro-primary hover:text-white"
                                         >
                                             <Mail className="h-4 w-4 shrink-0 text-bepro-accent" />
-                                            info@pintech.com.co
+                                            {company.email}
                                         </a>
                                         <a
-                                            href="https://beprocoatings.com"
+                                            href={company.brand_website_url}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="flex items-center gap-3 rounded-lg bg-bepro-bg p-3.5 text-xs font-semibold text-bepro-primary transition-all duration-200 hover:bg-bepro-primary hover:text-white"
                                         >
                                             <Globe className="h-4 w-4 shrink-0 text-bepro-accent" />
-                                            beprocoatings.com
+                                            {company.brand_website}
                                         </a>
                                     </div>
                                 </div>
@@ -394,17 +409,17 @@ export default function PublicQrLandingShow({
                 <footer className="border-t border-gray-100 bg-white px-6 py-10">
                     <div className="mx-auto flex max-w-3xl flex-col items-center justify-between gap-4 text-xs font-semibold text-slate-400 sm:flex-row">
                         <div className="flex flex-col gap-1 text-center sm:text-left">
-                            <span className="font-semibold text-bepro-primary">
-                                PINTECH COLOMBIA S.A.S.
+                            <span className="font-semibold text-bepro-primary uppercase">
+                                {company.legal_name}
                             </span>
                             <span>
-                                NIT 901123507-9 · Palmira, Valle del Cauca
+                                NIT {company.nit} · {company.city}
                             </span>
                         </div>
                         <div className="flex flex-col items-center gap-1 sm:items-end">
                             <div className="flex gap-3 text-slate-400">
                                 <a
-                                    href="https://pintech.com.co"
+                                    href={company.website_url}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="transition-colors hover:text-bepro-accent"
@@ -413,7 +428,7 @@ export default function PublicQrLandingShow({
                                 </a>
                                 <span>·</span>
                                 <a
-                                    href="https://beprocoatings.com"
+                                    href={company.brand_website_url}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="transition-colors hover:text-bepro-accent"

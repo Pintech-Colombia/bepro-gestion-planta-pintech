@@ -368,6 +368,8 @@ it('renders quotation pdf template with bepro layout sections', function () {
         ->toContain('SEDE NEIVA')
         ->toContain('Calle 4 No. 2-06')
         ->toContain('Notas y alcance')
+        ->toContain('equipo técnico de BePro Coatings')
+        ->not->toContain(':brand')
         ->toContain('Móvil: 3009876543')
         // Se busca el atributo y no el nombre suelto: las clases también aparecen en el CSS de la plantilla.
         ->toContain('class="closing closing-stacked"')

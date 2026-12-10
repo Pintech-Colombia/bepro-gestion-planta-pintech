@@ -23,17 +23,16 @@ function businessConfigCode(string $file): string
     return $code;
 }
 
-it('no lee del entorno nada de la configuración de producción ni de cotizaciones', function (string $file): void {
+it('no lee del entorno nada de la configuración de producción, de cotizaciones ni de la empresa', function (string $file): void {
     expect(businessConfigCode($file))->not->toMatch('/\benv\s*\(/');
-})->with(['production.php', 'quotation.php']);
+})->with(['production.php', 'quotation.php', 'company.php']);
 
-// app.php y qr.php sí leen del entorno otras claves (infraestructura): se revisa el valor de estas, con cualquier nombre
-// de variable.
-it('no lee del entorno la zona horaria de la planta ni el portafolio del QR', function (string $file, string $key): void {
+// app.php sí lee del entorno otras claves (infraestructura): se revisa el valor de esta, con cualquier nombre de
+// variable.
+it('no lee del entorno la zona horaria de la planta', function (string $file, string $key): void {
     expect(businessConfigCode($file))->not->toMatch("/'{$key}'\\s*=>[^,\\]]*\\benv\\s*\\(/");
 })->with([
     'zona horaria de la planta' => ['app.php', 'plant_timezone'],
-    'portafolio del QR' => ['qr.php', 'portfolio_url'],
 ]);
 
 it('usa una política de precio de referencia que existe', function (): void {

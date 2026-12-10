@@ -18,17 +18,4 @@ return [
 
     'host' => env('QR_HOST', 'qr.localhost'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Portafolio de la empresa
-    |--------------------------------------------------------------------------
-    |
-    | A dónde lleva la raíz del dominio del QR y el enlace de la página «Este lote no está disponible».
-    |
-    */
-
-    // Fija en el código, igual en todos los entornos (el dominio del QR sí cambia por entorno). QrHost::portfolioUrl()
-    // la valida al arrancar.
-    'portfolio_url' => 'https://beprocoatings.com',
-
 ];
