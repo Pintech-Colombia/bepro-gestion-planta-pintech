@@ -145,7 +145,7 @@ export default function PublicQrLandingShow({
                             src="/images/beprocoatings.png"
                             alt={company.brand_name}
                             className="w-auto object-contain transition-all duration-300 ease-in-out"
-                            style={{ height: scrolled ? '36px' : '80px' }}
+                            style={{ height: scrolled ? '30px' : '68px' }}
                         />
                         <nav className="flex items-center gap-5">
                             <a

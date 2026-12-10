@@ -44,7 +44,7 @@ export default function PublicQrLandingUnavailable({
                     <img
                         src="/images/beprocoatings.png"
                         alt={brandName}
-                        className="h-20 w-auto object-contain"
+                        className="h-17 w-auto object-contain"
                     />
 
                     <div className="space-y-2">

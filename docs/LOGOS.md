@@ -19,7 +19,7 @@ fondo oscuro y la tipografía siguen pendientes. Los logos de BePro no vienen de
 | `images/logo-bepro-pdf.png`     | 420×417, opaco        | Encabezado del PDF de la cotización                                                  |
 | `images/logo-bepro-calidad.png` | 184×204, opaco        | Certificado de calidad (PDF)                                                         |
 | `images/beprologoqr.png`        | 410×500               | Logo en el centro del código QR (`QrImageService`)                                   |
-| `images/beprocoatings.png`      | 1604×1592             | Página pública del QR (`Public/QrLanding`)                                           |
+| `images/beprocoatings.png`      | 203×240, sin margen   | Página pública del QR (`Public/QrLanding`)                                           |
 | `images/side-login.webp`        | 1000×1333, 83 KB      | Foto del login y de «¿Olvidaste tu contraseña?»                                      |
 
 Las imágenes de los PDF se incrustan con `App\Support\ImageDataUri` (una sola pieza para todos los PDF). Las copias
@@ -50,7 +50,5 @@ reduce antes de subirla (Squoosh: ancho 1000, WebP calidad 75) y nunca se toma d
 
 - **SVG falsos:** `logo-icon.svg` (123 KB) guarda la flor como una imagen PNG dentro del SVG, porque CorelDRAW exporta
   así lo que tiene transparencia. Se reemplaza cuando la diseñadora envíe la flor con los pétalos en vector.
-- **`beprocoatings.png`:** se muestra a 80 px en la página del QR (la abren clientes con datos móviles). Recortar el
-  margen blanco y reducirlo.
 - Pedir a la diseñadora: flor y logo en vector real, variante para fondo oscuro, confirmar la flor como favicon y el
   manual de marca.
