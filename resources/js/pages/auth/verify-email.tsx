@@ -1,5 +1,5 @@
 // Components
-import { Form, Head } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { AuthStatus } from '@/components/auth-status';
 import { FormActions } from '@/components/form-actions';
 import TextLink from '@/components/text-link';
@@ -9,8 +9,6 @@ import { send } from '@/routes/verification';
 export default function VerifyEmail({ status }: { status?: string }) {
     return (
         <>
-            <Head title="Verificación de correo electrónico" />
-
             {status === 'verification-link-sent' && (
                 <AuthStatus>
                     Se ha enviado un nuevo enlace de verificación al correo
@@ -46,7 +44,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 }
 
 VerifyEmail.layout = {
-    title: 'Verifica tu correo electrónico',
+    title: 'Verificar correo electrónico',
     description:
         'Por favor, verifica tu dirección de correo electrónico haciendo clic en el enlace que te enviamos por correo.',
 };

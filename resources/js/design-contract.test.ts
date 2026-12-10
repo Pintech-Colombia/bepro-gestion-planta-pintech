@@ -834,9 +834,6 @@ describe('contrato de DESIGN.md', () => {
             'resources/js/pages/Costs/Index.tsx',
             // Página pública de marca del QR: diseño propio fuera del layout de la app.
             'resources/js/pages/Public/QrLanding/',
-            // Panel de marca de las pantallas de acceso: dos columnas con sombra propia.
-            'resources/js/pages/auth/forgot-password.tsx',
-            'resources/js/pages/auth/login.tsx',
         ];
         // El lookbehind ignora las variantes (`hover:*`, `sm:*`).
         const anyRounded = /(?<![\w:/[-])rounded(?:-[\w-]+)?/g;

@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { FormActions } from '@/components/form-actions';
 import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
@@ -7,8 +7,6 @@ import { store } from '@/routes/password/confirm';
 export default function ConfirmPassword() {
     return (
         <>
-            <Head title="Confirmar contraseña" />
-
             <Form
                 noValidate
                 action={store.url()}
@@ -43,7 +41,7 @@ export default function ConfirmPassword() {
 }
 
 ConfirmPassword.layout = {
-    title: 'Confirma tu contraseña',
+    title: 'Confirmar contraseña',
     description:
         'Esta es un área segura de la aplicación. Por favor, confirma tu contraseña antes de continuar.',
 };

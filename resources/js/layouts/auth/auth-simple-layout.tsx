@@ -1,10 +1,11 @@
 /**
- * Auth Simple Layout
- * Layout de autenticación simple centrado
- * Usa el logo oficial Pintech 2026 - ver /docs/LOGOS.md
+ * Layout de las pantallas de acceso: el logo arriba, una tarjeta centrada con el título y el formulario, y el pie con la
+ * razón social. No lleva fotos ni textos que describan el sistema: quien llegue al login sin cuenta no debe saber qué
+ * hay detrás.
  */
-import { Link } from '@inertiajs/react';
-import { home } from '@/routes';
+import { usePage } from '@inertiajs/react';
+import { Card, CardContent } from '@/components/ui/card';
+import { AuthHeading } from '@/layouts/auth/auth-heading';
 import type { AuthLayoutProps } from '@/types';
 
 export default function AuthSimpleLayout({
@@ -12,33 +13,33 @@ export default function AuthSimpleLayout({
     title,
     description,
 }: AuthLayoutProps) {
+    const { name, companyName } = usePage().props;
+
     return (
-        <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-10">
-            <div className="w-full max-w-sm">
-                <div className="flex flex-col gap-8">
-                    <div className="flex flex-col items-center gap-4">
-                        <Link
-                            href={home()}
-                            className="inline-flex items-center justify-center"
-                        >
-                            <img
-                                src="/images/logo-pintech.svg?v=1.1"
-                                alt="Logo de Pintech"
-                                className="h-24 w-auto object-contain"
-                            />
-                        </Link>
-                        <div className="space-y-2 text-center">
-                            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                                {title}
-                            </h1>
-                            <p className="text-center text-sm leading-relaxed text-muted-foreground">
-                                {description}
-                            </p>
-                        </div>
-                    </div>
-                    {children}
-                </div>
-            </div>
+        <div className="flex min-h-svh flex-col bg-background">
+            <header className="mx-auto w-full max-w-5xl px-4 pt-6 sm:px-6 sm:pt-10">
+                <img
+                    src="/images/logo-pintech.png"
+                    alt={name}
+                    className="h-10 w-auto sm:h-12"
+                    draggable={false}
+                />
+            </header>
+
+            <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+                <Card className="w-full max-w-md py-8 sm:py-10">
+                    <CardContent className="flex flex-col gap-6 sm:px-10">
+                        <AuthHeading title={title} description={description} />
+                        {children}
+                    </CardContent>
+                </Card>
+            </main>
+
+            <footer className="mx-auto w-full max-w-5xl px-4 pb-6 sm:px-6">
+                <p className="border-t pt-5 text-xs text-muted-foreground">
+                    © {new Date().getFullYear()} {companyName}
+                </p>
+            </footer>
         </div>
     );
 }

@@ -3,7 +3,7 @@ import { ConfirmDialogProvider } from '@/components/confirm-dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
-import AuthLayout from '@/layouts/auth-layout';
+import AuthLayout, { AuthSplitLayout } from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/Settings/layout';
 import { focusFirstError } from '@/lib/focus-first-error';
 import { setPlantTimezone } from '@/lib/plant-time';
@@ -42,12 +42,11 @@ createInertiaApp({
             case name === 'welcome':
             case name === 'ErrorPage':
                 return null;
-            // Login y recuperación tienen UI propia (split)
-            case name === 'auth/login':
-            case name === 'auth/forgot-password':
-                return null;
             case name.startsWith('Public/'):
                 return null;
+            case name === 'auth/login':
+            case name === 'auth/forgot-password':
+                return AuthSplitLayout;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('Settings/'):
