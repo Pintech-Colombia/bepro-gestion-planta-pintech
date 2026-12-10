@@ -1,377 +1,306 @@
-# Pintech - Sistema de Gestion de Planta
+<div align="center">
 
-ERP web para **Pintech Colombia S.A.S.** (pinturas industriales, automotrices y arquitectonicas), orientado a operacion de planta, trazabilidad e integracion entre Produccion, Administracion y Comercial.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/images/logo-pintech-on-dark.png">
+  <img src="public/images/logo-pintech.png" alt="Pintech" width="260">
+</picture>
 
-## Estado actual
+### Sistema de gestión de planta
 
-- Backend en Laravel 13 + PHP 8.3+
-- Frontend en React 19.2 + Inertia + TypeScript + Tailwind v4
-- Base de datos PostgreSQL 16
-- Autenticacion con Laravel Fortify
-- Roles/permisos con Spatie Permission
-- Sistema de Auditoria con Spatie Activitylog (v4)
-- Recuperacion de contrasena por correo con branding Pintech
-- Tema claro/oscuro y layouts auth personalizados
-- Navegacion Premium con barra lateral dinámica por roles
+ERP web de **Pintech Colombia S.A.S.**, fabricante de pinturas y recubrimientos industriales (marca **BePro Coatings**):
+de la materia prima al pedido del cliente, con trazabilidad por lote y costos exactos.
 
-## Stack tecnico
+[![quality](https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech/actions/workflows/lint.yml/badge.svg?branch=develop)](https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech/actions/workflows/lint.yml)
+[![tests](https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech/actions/workflows/tests.yml/badge.svg?branch=develop)](https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech/actions/workflows/tests.yml)
+[![cd](https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech/actions/workflows/cd.yml/badge.svg?branch=develop)](https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech/actions/workflows/cd.yml)
+<br>
+![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Licencia: propietaria](https://img.shields.io/badge/licencia-propietaria-lightgrey)
 
-- Backend: `laravel/framework` 13.x
-- Frontend: React 19.2, Inertia.js, Vite
-- UI: Tailwind CSS v4 + componentes UI locales
-- DB: PostgreSQL 16
-- Auth: Laravel Fortify
-- Roles: Spatie Laravel Permission
-- Auditoria: Spatie Laravel Activitylog (v4)
-- Testing: Pest
-- Queue: database (para procesos asinc)
-- Cache: database
+</div>
 
-## Roles del sistema
+---
 
-El acceso se decide por **permisos** (Spatie), no por rol. Los permisos se declaran en `App\Enums\Permission` y los
-roles del sistema en `App\Enums\SystemRole` (nombre interno en inglés, etiqueta en español); la matriz completa está
-en `docs/MATRIZ_RBAC.md`.
+## Contenido
 
-- `super-admin`: soporte / tecnología, todos los permisos.
-- `admin`: jefa de la empresa y de producción (catálogo técnico, costos, usuarios).
-- `production` (Producción): auxiliares de producción (crear, operar, revisar y completar órdenes).
-- `operator` (Operador): personal de planta (ejecuta las órdenes).
-- `commercial` (Comercial): clientes, cotizaciones, pedidos y solicitudes de desarrollo; ve precios, nunca costos.
+- [Qué es](#qué-es)
+- [Módulos](#módulos)
+- [Stack](#stack)
+- [Arquitectura](#arquitectura)
+- [Empezar](#empezar)
+- [Desarrollo y calidad](#desarrollo-y-calidad)
+- [Pruebas](#pruebas)
+- [CI/CD y despliegue](#cicd-y-despliegue)
+- [Entornos protegidos](#entornos-protegidos)
+- [Documentación](#documentación)
+- [Cómo contribuir](#cómo-contribuir)
+- [Seguridad](#seguridad)
+- [Licencia](#licencia)
 
-## Funcionalidades principales
+## Qué es
 
-- **Gestión de inventarios**: Control estricto de materias primas y lotes con enfoque PEPS/FIFO.
-- **Ciclo de vida e Integridad**: Manejo de eliminación lógica/activación (`is_active`) garantizando el historial referencial de costos.
-- **Producción y Consumos**: Formulación, órdenes de producción y consumo preciso por lote.
-- **Reportes Profesionales**: Motor de exportación robusto de Órdenes de Producción a formatos **PDF y Excel**.
-- **Gestión Financiera**: Historial de costos, cálculos de margen de ganancia y listas de precios automatizadas.
-- **Trazabilidad**: Alertas operativas, códigos QR, documentos asociados y un sistema profundo de auditoría.
-- **Seguridad**: Control de acceso granular por rol y permisos.
+Pintech reemplaza las hojas de Excel con las que la planta llevaba inventario, fórmulas, órdenes de producción, costos y
+cotizaciones. Une a Producción, Administración y Comercial en un solo sistema:
 
-## Autenticacion y correo
+- **Trazabilidad por lote:** cada movimiento de inventario apunta a un lote; la materia prima se consume en orden FIFO.
+- **Costos exactos:** dinero y cantidades se calculan con aritmética decimal (`bcmath`), nunca con flotantes.
+- **Privacidad de fórmulas:** las materias primas se identifican solo por código; el sistema no guarda su nombre.
+- **Acceso por permisos:** cada pantalla y acción exige un permiso; los roles son conjuntos de permisos.
+- **Auditoría completa:** todo cambio de datos queda registrado con quién, cuándo y qué cambió.
 
-- Login con email/contrasena
-- Recuperacion de contrasena por email
-- Registro publico deshabilitado (creacion de usuarios por admin)
-- Protección robusta contra ataques de enumeración de usuarios y limitación de peticiones (Rate Limiting) optimizada para SPA.
-- 2FA deshabilitado actualmente
-- Notificacion de reset personalizada:
-  - `app/Notifications/ResetPasswordNotification.php`
-  - Firma personalizada: `Saludos, equipo de Pintech` (con `APP_NAME`)
+## Módulos
 
-### SMTP (desarrollo actual)
+| Área                    | Qué incluye                                                                                                                                                                                                                                                    |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Inventario**          | Materias primas por código, entradas, salidas y ajustes con lote y proveedor, consumo FIFO, vencimientos, bodegas (fábrica y almacenes), inventario de producto terminado por lote y traslados                                                                 |
+| **Producción**          | Fórmulas versionadas (con materias primas y productos terminados como ingredientes), órdenes de producción con numeración `OP-AAAA-NNNN`, consumo real, sobreconsumo con motivo, saldos de producción, termoencogido, estampitas de lote, PDF y Excel de la OP |
+| **Comercial**           | Clientes, cotizaciones con PDF, pedidos con aprobación (por aprobar, retenido, aprobado), solicitudes de desarrollo de pinturas (I+D)                                                                                                                          |
+| **Productos y precios** | Portafolio con presentaciones, costo teórico por fórmula, lista de precios con margen                                                                                                                                                                          |
+| **Control y calidad**   | Alertas operativas (stock bajo, vencimientos, variación de precio, sobreconsumo, sustancias controladas para SICOQ), códigos QR por lote con página pública y certificado de calidad                                                                           |
+| **Sistema**             | Usuarios, roles y permisos, auditoría, configuración de catálogos, dashboard por permisos                                                                                                                                                                      |
 
-Configuracion ejemplo usada:
+**Roles del sistema** (`App\Enums\SystemRole`): SuperAdmin (soporte técnico), Admin (gerencia y jefatura de
+producción), Producción, Operador, Comercial y Coordinación comercial. Se pueden crear roles a medida desde la
+aplicación. Matriz completa en [`docs/MATRIZ_RBAC.md`](docs/MATRIZ_RBAC.md).
 
-```env
-MAIL_MAILER=smtp
-MAIL_SCHEME=smtps
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=465
-MAIL_USERNAME=pintech.sistemas@gmail.com
-MAIL_PASSWORD=<app_password_sin_espacios>
-MAIL_FROM_ADDRESS="pintech.sistemas@gmail.com"
-MAIL_FROM_NAME="${APP_NAME}"
+## Stack
+
+| Capa                 | Tecnología                                                                            |
+| :------------------- | :------------------------------------------------------------------------------------ |
+| Backend              | PHP 8.3, Laravel 13, Laravel Fortify (autenticación)                                  |
+| Frontend             | React 19, Inertia.js 3, TypeScript, Tailwind CSS 4, Vite 8, Wayfinder (rutas tipadas) |
+| Base de datos        | PostgreSQL 16 (SQLite en memoria para las pruebas rápidas)                            |
+| Permisos y auditoría | Spatie Laravel Permission, Spatie Laravel Activitylog                                 |
+| Documentos           | DomPDF (PDF), Laravel Excel (XLSX)                                                    |
+| Correo               | Resend (API)                                                                          |
+| Colas y caché        | Base de datos                                                                         |
+| Pruebas              | Pest 4, Vitest                                                                        |
+| Infraestructura      | Docker, GitHub Actions, GHCR, Trivy                                                   |
+
+## Arquitectura
+
+Cada petición sigue el mismo camino:
+
+```
+Ruta (permiso)  →  Form Request (validación y autorización)  →  Controlador delgado
+                                                                   ├─ Filtro   (listados: búsqueda, fechas, estados)
+                                                                   ├─ Acción   (un caso de uso de escritura, en una transacción)
+                                                                   └─ Servicio (lógica de dominio reutilizable)
+                                                                        └─ DecimalCalculator (dinero y cantidades)
 ```
 
-> Nota: en tests, `phpunit.xml` ya define `MAIL_MAILER=array` para evitar dependencias SMTP externas.
+Reglas que el código no rompe:
 
-## Requisitos
+- **Decimales exactos:** todo cálculo de dinero o cantidad pasa por `App\Services\DecimalCalculator`.
+- **Numeración concurrente:** los consecutivos de OP y cotización usan bloqueos consultivos de PostgreSQL.
+- **Sin borrado lógico:** los catálogos se desactivan (`is_active`), los documentos se anulan por estado y los errores
+  del kárdex se corrigen con un movimiento contrario ([`docs/POLITICA_ELIMINACION.md`](docs/POLITICA_ELIMINACION.md)).
+- **Zona horaria:** la aplicación y la base trabajan en UTC; lo que ve el usuario sale en la hora de la planta
+  (`America/Bogota`).
+- **Rutas tipadas:** el frontend nunca escribe URLs a mano; usa las funciones que genera Wayfinder.
 
-### Opción A: Local (Homebrew / sistema)
+Detalle en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) y [`docs/STANDARDS.md`](docs/STANDARDS.md). El contrato de
+interfaz (colores, tipografía, formularios, listados) está en [`DESIGN.md`](DESIGN.md).
 
-- PHP 8.3+ (con extensiones `pdo_pgsql`, `gd`, `zip` requeridas para BD y exportaciones)
-- Composer 2.x
-- Node.js 18+ o superior
-- PostgreSQL 16
+## Empezar
 
-### Opción B: Docker (recomendado para equipos)
+### Requisitos
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (incluye Docker Compose)
-- Git
+**Con Docker (recomendado):** Docker Desktop (con Compose) y Git. No hace falta instalar PHP, Node ni PostgreSQL.
 
-> Con Docker no necesitas instalar PHP, Composer, Node ni PostgreSQL en tu máquina.
+**Sin Docker:** PHP 8.3 con las extensiones `bcmath` (obligatoria), `pdo_pgsql`, `gd`, `intl` y `zip`; Composer 2;
+Node 22 (ver `.nvmrc`); PostgreSQL 16.
 
-## Instalación con Docker (recomendado)
+### Con Docker
 
 ```bash
-# 1. Clonar el repositorio
 git clone https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech.git
 cd bepro-gestion-planta-pintech
+cp .env.example .env                                   # ajusta DB_PASSWORD
 
-# 2. Configurar variables de entorno
-cp .env.example .env
-# Edita .env → Ajusta DB_PASSWORD y las variables de tu app Laravel
-
-# 3. Levantar todo (el entrypoint configura todo automáticamente)
 docker compose -f compose.dev.yaml up -d --build
-
-# 4. Verificar que todo está corriendo
-docker compose -f compose.dev.yaml ps
-
-# 5. (Primera vez) migrar y seedear
-docker compose -f compose.dev.yaml exec php-fpm php artisan migrate
-docker compose -f compose.dev.yaml exec php-fpm php artisan db:seed
+docker compose -f compose.dev.yaml exec php-fpm php artisan migrate --seed
 ```
 
-**¿Qué pasa automáticamente?** Al levantar, el entrypoint de desarrollo:
-- Genera APP_KEY de estar vacia
-- Limpia caches y enlaza storage
-- Inicia PHP-FPM con Xdebug instalado pero apagado (ver [Xdebug](#xdebug))
+Al levantar, el contenedor genera `APP_KEY` si falta, limpia cachés y enlaza `storage`. Servicios:
 
-**Servicios disponibles:**
-| Servicio | URL | Puerto |
-|----------|-----|--------|
-| App (Nginx) | http://localhost:8000 | 8000 |
-| Vite (HMR) | http://localhost:5173 | 5173 |
-| PostgreSQL | localhost | 5432 |
+| Servicio                   | Dirección             |
+| :------------------------- | :-------------------- |
+| Aplicación                 | http://localhost:8000 |
+| Vite (recarga en caliente) | http://localhost:5173 |
+| PostgreSQL                 | `localhost:5432`      |
 
-**Comandos Docker frecuentes:**
-```bash
-docker compose -f compose.dev.yaml exec php-fpm php artisan <comando>  # Ejecutar artisan
-docker compose -f compose.dev.yaml exec php-fpm php artisan tinker      # Tinker
-docker compose -f compose.dev.yaml exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: php-fpm ./vendor/bin/pest  # Tests (SQLite en memoria)
-docker compose -f compose.dev.yaml logs -f web php-fpm                  # Ver logs
-docker compose -f compose.dev.yaml down                                 # Detener todo
-docker compose -f compose.dev.yaml up -d --build                        # Rebuild
-```
-
-> **Nota:** Si tienes PostgreSQL local (Homebrew) corriendo en el puerto 5432, detenlo antes de usar Docker o cambia `DB_PORT` en tu `.env`.
-
-### Xdebug
-
-Viene instalado en los contenedores de desarrollo (nunca en producción) pero **apagado**: encendido en todos los modos,
-cada página tardaba de 6 a 11 veces más. El modo lo decide la variable `XDEBUG_MODE` al levantar el contenedor, sin
-reconstruir la imagen:
-
-```bash
-XDEBUG_MODE=debug docker compose -f compose.dev.yaml up -d php-fpm   # Encender el depurador (paso a paso desde el editor)
-docker compose -f compose.dev.yaml up -d php-fpm                     # Volver a apagarlo
-docker compose -f compose.dev.yaml restart web                       # Después de cualquiera de los dos (si no, Nginx da 502)
-docker compose -f compose.dev.yaml exec -e XDEBUG_MODE=debug -e XDEBUG_TRIGGER=1 php-fpm php artisan <comando>  # Solo para un comando
-```
-
-Aun encendido, solo actúa en las peticiones que lo piden (`start_with_request=trigger`): con la extensión «Xdebug
-helper» del navegador o agregando `?XDEBUG_TRIGGER=1` a la URL. Con `debug`, el editor debe escuchar en el puerto 9003.
-Con `profile`, cada petición pedida deja un archivo `cachegrind.out.*` en `/tmp` del contenedor; bórralos al terminar.
-
-## Instalación sin Docker (manual)
-
-1. **Clonar el repositorio e instalar dependencias:**
-   ```bash
-   git clone https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech.git
-   cd bepro-gestion-planta-pintech
-   composer install
-   npm install
-   ```
-
-2. **Configurar el entorno:**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
-
-3. **Preparar la Base de Datos:**
-   - Crea una base de datos vacía en PostgreSQL (ej. `pintech_os`).
-   - Configura las credenciales en tu archivo `.env`:
-     ```env
-     DB_CONNECTION=pgsql
-     DB_HOST=127.0.0.1
-     DB_PORT=5432
-     DB_DATABASE=pintech_os
-     DB_USERNAME=tu_usuario
-     DB_PASSWORD=tu_contrasena
-     ```
-
-4. **Migrar la base de datos e inyectar datos iniciales:**
-   ```bash
-   php artisan migrate
-   
-   # ¡Recomendado en desarrollo! Poblar la base de datos con datos de prueba, roles y usuario admin:
-   php artisan db:seed
-   ```
-   > **Nota:** Al ejecutar los seeders, se generan usuarios de prueba para cada rol del sistema (`super-admin`, `admin`, `production`, `operator`, `commercial`). Las credenciales están en `CLAUDE.md` (sección *Demo Credentials*) y la contraseña se define con `SEED_USER_PASSWORD` en `.env` (por defecto, la de `database/seeders/UserSeeder.php`). Esos usuarios solo se crean en `local` y `testing`.
-
-## Desarrollo local
-
-### Con Docker (recomendado)
-
-```bash
-docker compose -f compose.dev.yaml up -d          # Levanta todo
-docker compose -f compose.dev.yaml logs -f        # Ver logs
-docker compose -f compose.dev.yaml down           # Detener
-```
+> `vendor/` y `node_modules/` viven en volúmenes de Docker, no en tu carpeta. Si cambia `composer.lock` o
+> `package-lock.json`, instala dentro del contenedor (comandos en [`CLAUDE.md`](CLAUDE.md), «Docker»).
+> Si ya tienes PostgreSQL local en el puerto 5432, detenlo o cambia `POSTGRES_PORT` en `.env`.
 
 ### Sin Docker
 
 ```bash
-composer dev                  # Opción rápida (levanta todo)
+git clone https://github.com/Pintech-Colombia/bepro-gestion-planta-pintech.git
+cd bepro-gestion-planta-pintech
+composer install && npm install
+cp .env.example .env && php artisan key:generate       # configura DB_* hacia tu PostgreSQL
+php artisan migrate --seed
+composer dev                                           # servidor, cola, logs y Vite a la vez
 ```
 
-O manualmente:
+### Datos y usuarios de prueba
+
+`db:seed` siembra los catálogos base y, en desarrollo, datos ficticios: materias primas, productos, fórmulas, lotes y
+pedidos. También crea un usuario por rol, solo en `local` y `testing`, con correos ficticios (`admin@pintech.test`,
+`produccion@pintech.test`…, lista en [`CLAUDE.md`](CLAUDE.md), «Demo Credentials»); la contraseña se define con
+`SEED_USER_PASSWORD` en `.env`.
+
+### Correo
+
+En desarrollo, `MAIL_MAILER=log` escribe los correos en `storage/logs`. En staging y producción se envían con Resend:
+`MAIL_MAILER=resend` y `RESEND_API_KEY`. Las pruebas usan `array` (`phpunit.xml`).
+
+## Desarrollo y calidad
 
 ```bash
-# Terminal 1
-php artisan serve
-
-# Terminal 2
-php artisan queue:work
-
-# Terminal 3
-npm run dev
+composer dev               # servidor + cola + logs (pail) + Vite
+composer ci:check          # todo lo que revisa el CI: ESLint, Prettier, TypeScript, Vitest, Pint y Pest
+composer lint              # formatea el PHP (Pint)
+npm run lint               # corrige con ESLint
+npm run format             # formatea con Prettier
+npm run types:check        # TypeScript sin compilar
+php artisan optimize:clear # limpia todas las cachés
 ```
 
-Si usas Reverb:
+### Xdebug
+
+Viene instalado en el contenedor de desarrollo (nunca en producción), pero apagado: encendido, cada página tardaba de 6
+a 11 veces más. El modo se elige al levantar `php-fpm`, sin reconstruir la imagen:
 
 ```bash
-php artisan reverb:start
+XDEBUG_MODE=debug docker compose -f compose.dev.yaml up -d php-fpm   # encenderlo
+docker compose -f compose.dev.yaml up -d php-fpm                     # apagarlo
+docker compose -f compose.dev.yaml restart web                       # después de cualquiera de los dos (si no, Nginx da 502)
+docker compose -f compose.dev.yaml exec -e XDEBUG_MODE=debug -e XDEBUG_TRIGGER=1 php-fpm php artisan <comando>  # un solo comando
 ```
 
-## Scripts utiles
+Aun encendido, solo actúa en las peticiones que lo piden (`?XDEBUG_TRIGGER=1` o la extensión «Xdebug helper»); el
+editor escucha en el puerto 9003.
+
+## Pruebas
+
+Pest corre por defecto sobre SQLite en memoria (`phpunit.xml`), rápido y sin servicios externos. Con Docker, dentro
+del contenedor (las dos `-e` son obligatorias: sin ellas apunta a la base de desarrollo y la guarda de pruebas lo
+rechaza):
 
 ```bash
-npm run dev
-npm run build
-npm run types:check
-./vendor/bin/pest
-./vendor/bin/pint
-php artisan optimize:clear
+docker compose -f compose.dev.yaml exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: php-fpm ./vendor/bin/pest --parallel
 ```
 
-## Testing
-
-- Framework: Pest
-- Config de test en `phpunit.xml`:
-  - `DB_CONNECTION=sqlite` (`:memory:`)
-  - `MAIL_MAILER=array`
-  - `QUEUE_CONNECTION=sync`
-
-Ejemplos:
+Sin Docker:
 
 ```bash
-./vendor/bin/pest
-./vendor/bin/pest tests/Feature/Auth/PasswordResetTest.php
+./vendor/bin/pest --parallel                              # toda la suite
+./vendor/bin/pest tests/Feature/Quotations                # una carpeta
+./vendor/bin/pest --filter="creates a production order"   # por nombre
+npm run test:js                                           # funciones puras del frontend (Vitest)
 ```
 
-### Tests contra PostgreSQL
-
-SQLite no tiene los advisory locks de los consecutivos, ni las restricciones CHECK de inventario, ni los índices
-parciales. CI ejecuta la suite en ambos motores; en local, con el contenedor de desarrollo levantado:
+SQLite no tiene los bloqueos consultivos de los consecutivos ni las restricciones `CHECK` de inventario, así que el CI
+corre también sobre **PostgreSQL 16**. En local, con el contenedor de desarrollo:
 
 ```bash
 docker compose -f compose.dev.yaml up -d postgres
 docker compose -f compose.dev.yaml exec -T postgres psql -U postgres -c "CREATE DATABASE pintech_erp_test"
 
-DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=pintech_erp_test \
-  DB_USERNAME=postgres DB_PASSWORD="$(grep '^DB_PASSWORD=' .env | cut -d= -f2-)" ./vendor/bin/pest
+DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT="${POSTGRES_PORT:-5432}" DB_DATABASE=pintech_erp_test DB_USERNAME=postgres \
+  DB_PASSWORD="$(grep '^DB_PASSWORD=' .env | cut -d= -f2-)" ./vendor/bin/pest --parallel
 ```
 
-Las variables de entorno mandan sobre `phpunit.xml`, que fija SQLite. Usa una base aparte (`pintech_erp_test`):
-`RefreshDatabase` recrea el esquema en cada test.
+Las pruebas solo aceptan una base `:memory:` o cuyo nombre termine en `_test` (`tests/Support/TestDatabaseGuard.php`).
 
-## Integración continua
+## CI/CD y despliegue
 
-Dos workflows, en cada PR a `develop` y `main`. Después de fusionar, los vuelve a correr `cd` sobre el commit fusionado,
-y ese commit solo se despliega si pasan (ver «Despliegue»):
+| Workflow   | Cuándo                          | Qué hace                                                                                                                               |
+| :--------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`  | Cada PR                         | Pint, Prettier, ESLint, TypeScript y Vitest en modo comprobación; `composer audit` y `npm audit` (bloquean si el PR toca dependencias) |
+| `tests`    | Cada PR                         | La suite de Pest en SQLite y en PostgreSQL 16                                                                                          |
+| `security` | Cada PR y todos los días        | Escaneo de imágenes y lockfiles con Trivy: un aviso nuevo pone el job en rojo aunque nadie haga push                                   |
+| `cd`       | Cada merge a `develop` o `main` | Prueba el commit fusionado, compila la imagen una vez, la escanea y la despliega                                                       |
 
-- **quality**: Pint, Prettier, ESLint y TypeScript **en modo comprobación** (fallan, no corrigen), más `composer audit`
-  y `npm audit --omit=dev`, que **bloquean** si hay vulnerabilidades conocidas (la auditoría de las herramientas de
-  desarrollo solo avisa). Levanta PostgreSQL y migra antes de generar las rutas de Wayfinder, que tipa los parámetros
-  leyendo el esquema: sin base de datos los tipos cambian y `tsc` falla sin motivo real.
-- **tests**: la suite en SQLite y en PostgreSQL 16, ambas con `--parallel`.
+- **Merge a `develop`** → staging, automático.
+- **Merge a `main`** → producción, con la **misma imagen** que pasó por staging y con aprobación manual en GitHub. Un
+  hotfix cuyo árbol no tiene imagen se compila y pasa primero por staging.
 
-Los tres jobs corren a la vez y cachean `vendor` y `node_modules`, así que el tiempo total es el del más lento.
+Staging y producción usan la misma imagen (`.docker/production/app/Dockerfile`: Nginx y PHP-FPM sobre
+`serversideup/php`), publicada en GHCR. Nunca se compila en el servidor. El script `pintech-deploy`
+despliega por digest: migra antes de cambiar los contenedores, sincroniza los roles (`RolePermissionSeeder`) y vuelve
+sola a la imagen anterior si la nueva no responde sana.
 
-Para que sirvan de barrera hay que **proteger `develop` y `main`** en GitHub exigiendo ambos checks antes de fusionar.
+Operación del servidor, copias de seguridad y restauración: [`.docker/server/README.md`](.docker/server/README.md).
 
-**Dependencias:** Dependabot (`.github/dependabot.yml`) abre cada lunes PR contra `develop` con las actualizaciones de
-Composer y npm, incluidas las dependencias indirectas (parches y menores agrupados en un PR por ecosistema; las mayores, por separado) y cada mes las de GitHub
-Actions. Pasan por el mismo CI: si está en verde, se revisa el changelog y se fusiona. Una versión mayor de un paquete
-que genera documentos (`dompdf`, `maatwebsite/excel`) exige además revisar a mano un PDF y un Excel.
+Para que el CI sirva de barrera, `develop` y `main` deben estar **protegidas** en GitHub, con `quality` y `tests` como
+checks obligatorios.
 
-## Despliegue (staging y producción)
+**Dependencias:** Dependabot abre cada lunes PR contra `develop` (Composer, npm e imágenes de Docker; GitHub Actions
+cada mes). Pasan por el mismo CI; una versión mayor de un paquete que genera documentos (`dompdf`,
+`maatwebsite/excel`) exige además revisar a mano un PDF y un Excel.
 
-Staging y producción corren en el mismo VPS, aislados, con la **misma imagen de servidor**
-(`.docker/production/app/Dockerfile`: Nginx y PHP-FPM en un contenedor, sobre serversideup/php) y el mismo
-`compose.prod.yaml`, cada uno como proyecto de Compose aparte. Nunca se compila en el servidor: el workflow `cd` prueba
-el commit, compila la imagen una vez, la sube a GHCR, la escanea con Trivy y la despliega por digest y SSH.
+## Entornos protegidos
 
-- **Merge a `develop`:** llega solo a staging. Trivy avisa, pero no frena.
-- **Merge a `main`:** promueve la misma imagen que corrió en staging (se busca por el árbol de archivos). Trivy frena, y
-  producción espera tu aprobación en GitHub. Si el árbol no tiene imagen (un hotfix), se compila y pasa por staging antes
-  de pedir la aprobación.
+Todo entorno que no sea `local` ni `testing` (también un `APP_ENV` mal escrito) queda protegido por
+`App\Support\DeploymentEnvironment`:
 
-Cada despliegue lo hace `pintech-deploy <entorno> <digest>`: migra con la imagen nueva antes de reemplazar los
-contenedores, ejecuta `RolePermissionSeeder` y `permission:cache-reset`, y vuelve sola a la imagen anterior si la nueva
-no queda sana. Al final corre `roles:audit`: un rol personalizado mal armado no frena el despliegue, queda como
-advertencia en su salida y como `ok-con-avisos` en `deploys.log`. Instalación, operación, copias de seguridad y restauración:
-[`.docker/server/README.md`](.docker/server/README.md).
+- **Comandos destructivos bloqueados** (`migrate:fresh`, `migrate:rollback`, `db:wipe` y similares). Un cambio de
+  esquema va siempre en una migración nueva, compatible con la versión anterior.
+- **Contraseñas exigentes:** 12 caracteres, mayúsculas y minúsculas, números, símbolos y no filtradas.
+- **Sin usuarios de prueba:** los usuarios no se siembran; el primero se crea con `users:create-admin` y los demás
+  desde la pantalla de usuarios.
+- **Datos de prueba solo en staging:** en producción, `db:seed` siembra solo unidades, bodegas y roles; en staging,
+  además, los datos de demostración (`DemoDataSeeder`). Los datos reales entran por pantalla o con
+  `php artisan import:base-data`.
 
-- **`RolePermissionSeeder` es obligatorio en cada despliegue**, no solo el primero: crea los permisos nuevos del enum,
-  elimina los retirados y reasigna a cada rol del sistema sus permisos por defecto. Si se omite, las pantallas nuevas
-  responden 403; en una base recién creada, **todos** los usuarios reciben 403.
-- Es idempotente y nunca toca los roles creados desde la UI. Si un cambio de reglas deja alguno inválido (permisos
-  reservados, obligatorios o dependencias), lo avisa en la salida; el detalle se ve con `php artisan roles:audit`, que
-  termina con error mientras quede alguno. Se corrigen a mano desde la pantalla de roles.
-- En producción, `php artisan db:seed --force` solo siembra la base: unidades y bodegas (solo con la tabla vacía, así
-  que volver a correrlo no deshace lo editado) y los roles (sincronizados, como en cada despliegue). Los datos de prueba
-  (`DemoDataSeeder`) y los usuarios de prueba con sus bodegas se saltan solos. Los datos reales entran por el importador
-  (`import:base-data`) o por pantalla.
-- **Primer usuario** de un entorno nuevo: `php artisan users:create-admin`. Pide nombre, correo y contraseña (la
-  contraseña no queda en el historial de la consola), la valida con las reglas exigentes y crea un SuperAdmin. Los
-  demás usuarios se crean desde la pantalla de usuarios. En staging y producción los usuarios **no** se siembran.
-- Usuario de soporte: `php artisan users:grant-super-admin {email}` sobre un usuario existente y activo.
+En un entorno nuevo, el primer usuario se crea con `php artisan users:create-admin` y los catálogos base con
+`php artisan db:seed --force`. Staging se puede resetear solo a mano y por una persona; producción nunca. Cómo se
+corren estos comandos en el servidor: [`.docker/server/README.md`](.docker/server/README.md), «Comandos sueltos».
 
-### Entornos protegidos (staging y producción)
+## Documentación
 
-Todo entorno que no sea `local` ni `testing` (también un `APP_ENV` mal escrito) queda protegido
-(`App\Support\DeploymentEnvironment`):
+| Documento                                                                        | Contenido                                                                       |
+| :------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| [`DESIGN.md`](DESIGN.md)                                                         | Contrato de interfaz: temas, colores, tonos, tipografía, formularios y listados |
+| [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)                                   | Arquitectura y decisiones de diseño                                             |
+| [`docs/STANDARDS.md`](docs/STANDARDS.md)                                         | Estándares de código y convenciones                                             |
+| [`docs/MER.md`](docs/MER.md)                                                     | Modelo entidad-relación y diccionario de datos                                  |
+| [`docs/MATRIZ_RBAC.md`](docs/MATRIZ_RBAC.md)                                     | Roles, permisos y decisiones de implementación                                  |
+| [`docs/POLITICA_COSTOS_MATERIA_PRIMA.md`](docs/POLITICA_COSTOS_MATERIA_PRIMA.md) | Costeo FIFO y precio de referencia                                              |
+| [`docs/POLITICA_ELIMINACION.md`](docs/POLITICA_ELIMINACION.md)                   | Qué se desactiva, qué se anula y qué se borra                                   |
+| [`docs/SISTEMA_AUDITORIA.md`](docs/SISTEMA_AUDITORIA.md)                         | Registro de actividad y eventos de seguridad                                    |
+| [`docs/COMPONENTES_UI.md`](docs/COMPONENTES_UI.md)                               | Componentes reutilizables                                                       |
+| [`docs/production-exports.md`](docs/production-exports.md)                       | PDF y Excel de la orden de producción                                           |
+| [`docs/LOGOS.md`](docs/LOGOS.md)                                                 | Logos e imágenes de marca                                                       |
+| [`CLAUDE.md`](CLAUDE.md)                                                         | Comandos, reglas de negocio e invariantes, en resumen                           |
 
-- Bloqueados `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback` y `db:wipe`. Un cambio de esquema
-  va siempre en una migración nueva.
-- Contraseñas exigentes: 12 caracteres, mayúsculas y minúsculas, números, símbolos y no filtradas.
+## Cómo contribuir
 
-**Datos de demostración en staging**, una sola vez y a mano (nunca en el despliegue automático): primero
-`php artisan users:create-admin`, después `php artisan db:seed --force`. Siembra catálogos, productos, fórmulas
-ficticias, lotes y pedidos de prueba, sin usuarios. Es idempotente: correrlo otra vez no duplica nada.
+1. Crea una rama desde `develop`: `feat/…`, `fix/…`, `refactor/…`, `docs/…` o `chore/…`.
+2. Escribe los commits con [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`…).
+3. Antes de abrir el PR, corre `composer ci:check`.
+4. Abre el PR hacia `develop`. Se fusiona con el CI en verde y la revisión hecha.
+5. `main` solo recibe lo que ya pasó por staging.
 
-**Resetear la base de staging** es una excepción: a mano, por una persona, nunca el despliegue automático ni un agente.
-La variable `ALLOW_DESTRUCTIVE_COMMANDS=true` se pasa **solo al contenedor suelto** que corre el comando, y nunca se
-escribe en el `.env`: así no hay que acordarse de quitarla, y los contenedores que siguen corriendo nunca la ven.
+El código va en inglés (clases, métodos, columnas); los textos de la interfaz y los comentarios, en español.
 
-```bash
-cd /srv/pintech/staging
-sudo docker compose run --rm -e ALLOW_DESTRUCTIVE_COMMANDS=true web php artisan migrate:fresh --force
-```
+## Seguridad
 
-Después, `users:create-admin` y `db:seed --force` como arriba, ya sin la variable. Funciona aunque el contenedor web
-tenga la configuración en caché: la aplicación lee esta variable del entorno del proceso, no de `config()`. Producción
-no se puede resetear: ignora la variable.
+Es un sistema de uso interno de Pintech Colombia S.A.S. Si encuentras una vulnerabilidad, repórtala directamente al
+responsable de TI de la empresa, con los pasos para reproducirla, y no la compartas por otros medios.
 
-## Base de datos
+Ninguna página del sistema se deja indexar en buscadores (`X-Robots-Tag: noindex`).
 
-El esquema consolidado actual se documenta en:
+## Licencia
 
-- `docs/MER.md`
+Software propietario. © 2026 Pintech Colombia S.A.S. Todos los derechos reservados. No se permite copiar, modificar
+ni distribuir este código sin autorización escrita de la empresa.
 
-Incluye tablas de negocio y tablas de soporte (cache, jobs, auth, permisos).
-
-## Documentacion
-
-Carpeta `docs/`:
-
-- `MER.md` - Modelo entidad-relación y diccionario de datos completo.
-- `STANDARDS.md` - Estándares de código, paginación y diseño.
-- `ARQUITECTURA.md` - Guía y decisiones de arquitectura del sistema.
-- `POLITICA_COSTOS_MATERIA_PRIMA.md` - Costeo FIFO y precios de referencia.
-- `MATRIZ_RBAC.md` - Matriz de roles y permisos del sistema; §8, las decisiones de implementación que cita el código.
-- `COMPONENTES_UI.md` - Componentes reutilizables (FormattedNumber, FormattedDate, DataListing y RowActions).
-- `DESIGN.md` (raíz del repositorio) - Contrato de UX: tema claro/oscuro, colores, tonos, tipografía y componentes.
-- `SISTEMA_AUDITORIA.md` - Guía del registro de actividad y auditoría.
-- `LOGOS.md` - Guía de assets y branding corporativo.
-- `production-exports.md` - Módulo de exportación de órdenes a PDF y Excel.
-
-## Autor
-
-Andres Stiven Cebay Ceballos (ADSO) - 2026
+Desarrollado por Andrés Stiven Cebay Ceballos.
