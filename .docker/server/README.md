@@ -188,8 +188,28 @@ sudo docker compose --project-directory /srv/pintech/staging run --rm web php ar
 sudo docker compose --project-directory /srv/pintech/staging run --rm web php artisan db:seed --force      # datos de demostración, solo staging y una vez
 ```
 
-El primer usuario, los datos de demostración y el reset de staging se explican en el README principal («Entornos
-protegidos»).
+Las reglas de los entornos protegidos (qué siembra `db:seed` y qué comandos se bloquean) están en el README principal,
+«Entornos protegidos».
+
+**Usuario de soporte** sobre una cuenta existente y activa:
+
+```bash
+sudo docker compose --project-directory /srv/pintech/<entorno> run --rm web php artisan users:grant-super-admin {email}
+```
+
+### Resetear la base de staging
+
+Es una excepción: a mano, por una persona, nunca el despliegue automático ni un agente. `ALLOW_DESTRUCTIVE_COMMANDS=true`
+se pasa **solo al contenedor suelto** que corre el comando y nunca se escribe en el `.env`: así no hay que acordarse de
+quitarla, y los contenedores que siguen corriendo nunca la ven. Funciona aunque el contenedor tenga la configuración en
+caché, porque la aplicación lee la variable del entorno del proceso, no de `config()`.
+
+```bash
+sudo docker compose --project-directory /srv/pintech/staging run --rm -e ALLOW_DESTRUCTIVE_COMMANDS=true web php artisan migrate:fresh --force
+```
+
+Después, `users:create-admin` y `db:seed --force` como arriba, sin la variable. Producción no se puede resetear: ignora
+la variable.
 
 ### Recalcular precios y costos a mano
 
