@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { BrandLogo } from '@/components/brand-logo';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { NotificationsBell } from '@/components/notifications-bell';
 import ThemeToggleButton from '@/components/theme-toggle-button';
@@ -61,11 +62,7 @@ export function AppSidebarHeader({
                         </Button>
 
                         <Link href={dashboard()} className="lg:hidden">
-                            <img
-                                src="/images/logo-pintech.png"
-                                alt="Logo de Pintech"
-                                className="h-8 w-auto object-contain"
-                            />
+                            <BrandLogo className="h-6" />
                         </Link>
                     </div>
 

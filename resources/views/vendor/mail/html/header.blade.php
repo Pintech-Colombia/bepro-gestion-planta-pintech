@@ -6,7 +6,7 @@
 <tr>
 <td class="header">
 <a href="{{ $url }}" style="display: inline-block;">
-<img src="{{ rtrim(config('app.url'), '/') . '/images/logo-pintech.png' }}" class="logo" alt="{{ config('app.name') }}" style="height:64px;width:auto;object-fit:contain;">
+<img src="{{ rtrim(config('app.url'), '/') . '/images/logo-pintech.png?v=2' }}" class="logo" alt="{{ config('app.name') }}" style="height:45px;width:auto;object-fit:contain;">
 </a>
 </td>
 </tr>

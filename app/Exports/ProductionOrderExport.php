@@ -63,11 +63,12 @@ class ProductionOrderExport extends StringValueBinder implements FromView, WithC
         $drawing->setName('Pintech Logo');
         $drawing->setDescription('Logo Corporativo');
         $drawing->setPath($logoPath);
-        $drawing->setHeight(56);
+        // El logo viene sin margen (515 × 234): a 40 px de alto mide unos 88 de ancho.
+        $drawing->setHeight(40);
         $drawing->setCoordinates('A1');
         // Centrado en el recuadro del logo (A1:C3, unos 189 × 96 px).
-        $drawing->setOffsetX(44);
-        $drawing->setOffsetY(20);
+        $drawing->setOffsetX(50);
+        $drawing->setOffsetY(28);
 
         return $drawing;
     }

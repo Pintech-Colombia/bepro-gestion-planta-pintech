@@ -4,23 +4,25 @@ Inventario de las imágenes de `public/`, dónde se usa cada una y qué falta. E
 marca de producto («BePro Coatings») salen de `config/app.php` y `config/company.php`, nunca de una imagen.
 
 Los logos de Pintech los entregó la diseñadora (40º Publicidad, 2026-04-13/14): el logo completo («LINEAS 2026», SVG y
-PNG), la flor sola («FLOR», SVG y JPG) y la identidad cromática (PDF). El manual de marca completo, la variante para
-fondo oscuro y la tipografía siguen pendientes. Los logos de BePro no vienen de esa entrega.
+PNG), la flor sola («FLOR», SVG y JPG) y la identidad cromática (PDF). El manual de marca completo y la tipografía
+siguen pendientes. La variante para fondo oscuro (`logo-pintech-on-dark.png`) es la de la página web de la empresa
+(`pintech.com.co`, `logo_pintech_b.png`, 2020). Los logos de BePro no vienen de esa entrega.
 
 ## Inventario
 
-| Archivo                         | Medidas               | Dónde se usa                                                                         |
-| ------------------------------- | --------------------- | ------------------------------------------------------------------------------------ |
-| `images/logo-pintech.png`       | 600×331, transparente | Sidebar en el celular, pantallas de acceso, página de error, correos, Excel de la OP |
-| `images/logo-icon.svg`          | la flor, vector, 3 KB | Sidebar (`app-logo.tsx`, `app-logo-icon.tsx`) e ícono SVG de la pestaña              |
-| `favicon.ico`                   | 32×32, la flor        | Ícono de la pestaña                                                                  |
-| `apple-touch-icon.png`          | 180×180, fondo blanco | Ícono al agregar el sistema a la pantalla de inicio del iPhone                       |
-| `images/logo-pintech-pdf.png`   | 420×232, opaco        | PDF de OP, I+D y pie de la cotización                                                |
-| `images/logo-bepro-pdf.png`     | 420×417, opaco        | Encabezado del PDF de la cotización                                                  |
-| `images/logo-bepro-calidad.png` | 184×204, opaco        | Certificado de calidad (PDF)                                                         |
-| `images/beprologoqr.png`        | 410×500               | Logo en el centro del código QR (`QrImageService`)                                   |
-| `images/beprocoatings.png`      | 203×240, sin margen   | Página pública del QR (`Public/QrLanding`)                                           |
-| `images/side-login.webp`        | 1000×1333, 83 KB      | Foto del login y de «¿Olvidaste tu contraseña?»                                      |
+| Archivo                           | Medidas                 | Dónde se usa                                                                          |
+| --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+| `images/logo-pintech.png`         | 515×234, sin margen     | Modo claro (`<BrandLogo>`): barra del celular, acceso, error; correos, Excel de la OP |
+| `images/logo-pintech-on-dark.png` | 551×250, letras blancas | Sidebar abierto (`app-logo.tsx`) y modo oscuro (`<BrandLogo>`)                        |
+| `images/logo-icon.svg`            | la flor, vector, 3 KB   | Sidebar plegado (`app-logo.tsx`) e ícono SVG de la pestaña                            |
+| `favicon.ico`                     | 32×32, la flor          | Ícono de la pestaña                                                                   |
+| `apple-touch-icon.png`            | 180×180, fondo blanco   | Ícono al agregar el sistema a la pantalla de inicio del iPhone                        |
+| `images/logo-pintech-pdf.png`     | 420×232, opaco          | PDF de OP, I+D y pie de la cotización                                                 |
+| `images/logo-bepro-pdf.png`       | 420×417, opaco          | Encabezado del PDF de la cotización                                                   |
+| `images/logo-bepro-calidad.png`   | 184×204, opaco          | Certificado de calidad (PDF)                                                          |
+| `images/beprologoqr.png`          | 410×500                 | Logo en el centro del código QR (`QrImageService`)                                    |
+| `images/beprocoatings.png`        | 203×240, sin margen     | Página pública del QR (`Public/QrLanding`)                                            |
+| `images/side-login.webp`          | 1000×1333, 83 KB        | Foto del login y de «¿Olvidaste tu contraseña?»                                       |
 
 Las imágenes de los PDF se incrustan con `App\Support\ImageDataUri` (una sola pieza para todos los PDF). Las copias
 `-pdf` son opacas a propósito: DomPDF gasta mucha memoria con PNG transparentes.
@@ -45,7 +47,7 @@ Los colores de la interfaz del ERP no salen de aquí: son los tokens de `resourc
 `logo-icon.svg` se armó a mano el 2026-12-10: 6 elipses (los pétalos) medidas sobre la flor de la diseñadora, y los
 cruces pintados con los colores de su imagen (la gota oscura del centro es el cruce del pétalo verde con el naranja).
 Reemplazó un SVG de CorelDRAW que guardaba la flor como PNG dentro (123 KB). Si la diseñadora entrega el vector
-oficial, se cambia por ese. Al cambiarla, subir el `?v=` de `app-logo.tsx`, `app-logo-icon.tsx` y `app.blade.php`.
+oficial, se cambia por ese. Al cambiarla, subir el `?v=` de `app-logo.tsx` y `app.blade.php`.
 
 ## Foto del login
 
@@ -55,5 +57,4 @@ reduce antes de subirla (Squoosh: ancho 1000, WebP calidad 75) y nunca se toma d
 
 ## Pendiente
 
-- Pedir a la diseñadora: flor y logo en vector real, variante para fondo oscuro, confirmar la flor como favicon y el
-  manual de marca.
+- Si algún día llegan de la diseñadora: logo en vector real y manual de marca.

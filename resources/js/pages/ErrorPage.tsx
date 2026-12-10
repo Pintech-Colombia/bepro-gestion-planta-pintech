@@ -6,6 +6,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Home } from 'lucide-react';
 
+import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 import { dashboard, login } from '@/routes';
 import { edit as editProfile } from '@/routes/profile';
@@ -71,11 +72,7 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
 
             <div className="flex min-h-svh flex-col items-center justify-center bg-background p-6 md:p-10">
                 <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
-                    <img
-                        src="/images/logo-pintech.png"
-                        alt="Logo de Pintech"
-                        className="h-20 w-auto object-contain"
-                    />
+                    <BrandLogo className="h-14" />
 
                     <div className="space-y-2">
                         <p className="text-6xl font-semibold tracking-tight text-muted-foreground">
