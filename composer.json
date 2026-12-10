@@ -113,6 +113,12 @@
         },
         "platform": {
             "php": "8.3"
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-4hy6-m98j-dz9f": "CVE-2026-114508, corregido en 13.27.0. El rango publicado (\">=12.45.0|<13.27.0\", con | en vez de coma) marca toda versión >= 12.45. Quitar cuando Packagist lo corrija.",
+                "PKSA-8qx3-n5y5-vvnd": "CVE-2025-27515, corregido en 11.44.1 y 12.1.1. El rango publicado (\"<11.44.1|>=12|<12.1.1\") marca toda versión >= 12. Quitar cuando Packagist lo corrija."
+            }
         }
     },
     "minimum-stability": "stable"
