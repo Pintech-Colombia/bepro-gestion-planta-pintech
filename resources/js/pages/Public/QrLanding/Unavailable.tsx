@@ -42,7 +42,7 @@ export default function PublicQrLandingUnavailable({
             <main className="flex min-h-svh flex-col items-center justify-center bg-bepro-bg px-6 py-10 text-bepro-text antialiased">
                 <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
                     <img
-                        src="/images/beprocoatings.png"
+                        src="/images/beprocoatings.png?v=2"
                         alt={brandName}
                         className="h-17 w-auto object-contain"
                     />
