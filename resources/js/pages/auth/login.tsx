@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { AuthEmailInput } from '@/components/auth-email-input';
 import { AuthStatus } from '@/components/auth-status';
 import { FormActions } from '@/components/form-actions';
@@ -50,12 +50,12 @@ export default function Login({ status, canResetPassword }: Props) {
                                 />
                             </FormField>
                             {canResetPassword && (
-                                <a
+                                <Link
                                     href={request.url()}
                                     className="justify-self-end text-sm text-primary hover:underline"
                                 >
                                     ¿Olvidaste tu contraseña?
-                                </a>
+                                </Link>
                             )}
                         </div>
 

@@ -1,9 +1,13 @@
 import { Mail } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 /** El campo de correo de las pantallas de acceso (login y recuperación), con el ícono del sobre. */
-export function AuthEmailInput(props: ComponentProps<typeof Input>) {
+export function AuthEmailInput({
+    className,
+    ...props
+}: ComponentProps<typeof Input>) {
     return (
         <div className="relative">
             <Mail
@@ -16,7 +20,7 @@ export function AuthEmailInput(props: ComponentProps<typeof Input>) {
                 autoComplete="email"
                 placeholder="nombre@empresa.com"
                 {...props}
-                className="pl-9"
+                className={cn('pl-9', className)}
             />
         </div>
     );

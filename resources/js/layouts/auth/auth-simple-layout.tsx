@@ -3,9 +3,10 @@
  * razón social. No lleva fotos ni textos que describan el sistema: quien llegue al login sin cuenta no debe saber qué
  * hay detrás.
  */
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Card, CardContent } from '@/components/ui/card';
 import { AuthHeading } from '@/layouts/auth/auth-heading';
+import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
 export default function AuthSimpleLayout({
@@ -18,12 +19,15 @@ export default function AuthSimpleLayout({
     return (
         <div className="flex min-h-svh flex-col bg-background">
             <header className="mx-auto w-full max-w-5xl px-4 pt-6 sm:px-6 sm:pt-10">
-                <img
-                    src="/images/logo-pintech.png"
-                    alt={name}
-                    className="h-10 w-auto sm:h-12"
-                    draggable={false}
-                />
+                {/* Con sesión abierta (confirmar contraseña, verificar correo), es la salida de vuelta al sistema. */}
+                <Link href={home()} className="inline-flex">
+                    <img
+                        src="/images/logo-pintech.png"
+                        alt={name}
+                        className="h-10 w-auto sm:h-12"
+                        draggable={false}
+                    />
+                </Link>
             </header>
 
             <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">

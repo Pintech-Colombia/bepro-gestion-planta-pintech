@@ -6,9 +6,10 @@
  * La foto (`side-login.webp`) se generó con Gemini (IA) el 2026-12-10: no lleva crédito. Se sirve a 1000×1333 en WebP
  * (unos 85 KB); si se cambia, se reduce igual (Squoosh) antes de subirla.
  */
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Card } from '@/components/ui/card';
 import { AuthHeading } from '@/layouts/auth/auth-heading';
+import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
 export default function AuthSplitLayout({
@@ -34,12 +35,15 @@ export default function AuthSplitLayout({
                 </div>
 
                 <div className="flex w-full flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:w-1/2">
-                    <img
-                        src="/images/logo-pintech.png"
-                        alt={name}
-                        className="h-10 w-auto self-start"
-                        draggable={false}
-                    />
+                    {/* Lleva al inicio, igual que en las demás pantallas de acceso. */}
+                    <Link href={home()} className="inline-flex self-start">
+                        <img
+                            src="/images/logo-pintech.png"
+                            alt={name}
+                            className="h-10 w-auto"
+                            draggable={false}
+                        />
+                    </Link>
                     <AuthHeading title={title} description={description} />
                     {children}
                     <p className="text-xs text-muted-foreground">
