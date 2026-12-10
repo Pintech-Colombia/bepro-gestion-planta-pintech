@@ -27,7 +27,6 @@ phpunit.xml
 
 # Documentation and assets
 docs/
-imagenes/
 
 # AI agent configs
 .agents/

@@ -4,6 +4,7 @@
  * hay detrás.
  */
 import { Link, usePage } from '@inertiajs/react';
+import { BrandLogo } from '@/components/brand-logo';
 import { Card, CardContent } from '@/components/ui/card';
 import { AuthHeading } from '@/layouts/auth/auth-heading';
 import { home } from '@/routes';
@@ -14,19 +15,14 @@ export default function AuthSimpleLayout({
     title,
     description,
 }: AuthLayoutProps) {
-    const { name, companyName } = usePage().props;
+    const { companyName } = usePage().props;
 
     return (
         <div className="flex min-h-svh flex-col bg-background">
             <header className="mx-auto w-full max-w-5xl px-4 pt-6 sm:px-6 sm:pt-10">
                 {/* Con sesión abierta (confirmar contraseña, verificar correo), es la salida de vuelta al sistema. */}
                 <Link href={home()} className="inline-flex">
-                    <img
-                        src="/images/logo-pintech.png"
-                        alt={name}
-                        className="h-10 w-auto sm:h-12"
-                        draggable={false}
-                    />
+                    <BrandLogo className="h-7 sm:h-9" />
                 </Link>
             </header>
 

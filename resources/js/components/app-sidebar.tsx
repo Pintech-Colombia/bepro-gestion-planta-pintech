@@ -68,7 +68,7 @@ const navigationGroups: NavGroup[] = [
         label: '',
         items: [
             {
-                title: 'Dashboard',
+                title: 'Inicio',
                 allowedPermissions: ['dashboard.view'],
                 href: dashboard().url,
                 icon: LayoutDashboard,

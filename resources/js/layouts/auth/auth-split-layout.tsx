@@ -7,6 +7,7 @@
  * (unos 85 KB); si se cambia, se reduce igual (Squoosh) antes de subirla.
  */
 import { Link, usePage } from '@inertiajs/react';
+import { BrandLogo } from '@/components/brand-logo';
 import { Card } from '@/components/ui/card';
 import { AuthHeading } from '@/layouts/auth/auth-heading';
 import { home } from '@/routes';
@@ -17,7 +18,7 @@ export default function AuthSplitLayout({
     title,
     description,
 }: AuthLayoutProps) {
-    const { name, companyName } = usePage().props;
+    const { companyName } = usePage().props;
 
     return (
         <div className="flex min-h-svh items-center justify-center bg-background p-4">
@@ -37,12 +38,7 @@ export default function AuthSplitLayout({
                 <div className="flex w-full flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:w-1/2">
                     {/* Lleva al inicio, igual que en las demás pantallas de acceso. */}
                     <Link href={home()} className="inline-flex self-start">
-                        <img
-                            src="/images/logo-pintech.png"
-                            alt={name}
-                            className="h-10 w-auto"
-                            draggable={false}
-                        />
+                        <BrandLogo className="h-7" />
                     </Link>
                     <AuthHeading title={title} description={description} />
                     {children}

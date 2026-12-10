@@ -142,10 +142,10 @@ export default function PublicQrLandingShow({
                 >
                     <div className="mx-auto flex h-full max-w-3xl items-center justify-between px-6">
                         <img
-                            src="/images/beprocoatings.png"
+                            src="/images/beprocoatings.png?v=2"
                             alt={company.brand_name}
                             className="w-auto object-contain transition-all duration-300 ease-in-out"
-                            style={{ height: scrolled ? '36px' : '80px' }}
+                            style={{ height: scrolled ? '30px' : '68px' }}
                         />
                         <nav className="flex items-center gap-5">
                             <a

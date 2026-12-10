@@ -196,6 +196,12 @@
     body {
         @apply bg-background text-foreground antialiased;
     }
+
+    /* La barra de desplazamiento del menú lateral va con su color: la del navegador es blanca y desentona. */
+    [data-sidebar='content'] {
+        scrollbar-color: var(--sidebar-border) transparent;
+        scrollbar-width: thin;
+    }
 }
 
 /*

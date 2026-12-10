@@ -1,144 +1,60 @@
-# Pintech Brand Logo Assets
+# Logos e imágenes de marca
 
-> **Nota importante:** Los logos oficiales fueron proporcionados por el departamento de diseño.
-> "AL MOMENTO DE APROBAR EL DISEÑO VERIFIQUE DATOS, MEDIDAS, ORTOGRAFÍA, ETC.
-> DESPUÉS DE APROBADO DAREMOS POR ENTENDIDO QUE ES RESPONSABILIDAD TOTAL DEL CLIENTE"
+Inventario de las imágenes de `public/`, dónde se usa cada una y qué falta. El nombre del sistema, la razón social y la
+marca de producto («BePro Coatings») salen de `config/app.php` y `config/company.php`, nunca de una imagen.
 
-## 📁 Ubicación de Archivos
+Los logos de Pintech los entregó la diseñadora (40º Publicidad, 2026-04-13/14): el logo completo («LINEAS 2026», SVG y
+PNG), la flor sola («FLOR», SVG y JPG) y la identidad cromática (PDF). El manual de marca completo y la tipografía
+siguen pendientes. La variante para fondo oscuro (`logo-pintech-on-dark.png`) es la de la página web de la empresa
+(`pintech.com.co`, `logo_pintech_b.png`, 2020). Los logos de BePro no vienen de esa entrega.
 
-Los logos oficiales de Pintech Colombia S.A.S se encuentran en:
+## Inventario
 
-```
-public/
-├── images/
-│   ├── logo-pintech.png    # Logo completo PNG (2026)
-│   ├── logo-pintech.svg    # Logo completo SVG (2026)
-│   └── logo-icon.svg       # ICONO FLORAL solo (2026)
-├── favicon.ico             # Favicon (Flor)
-├── favicon-logo.png        # Icono PNG (Compatibilidad)
-└── apple-touch-icon.png    # Icono para dispositivos Apple
-```
+| Archivo                           | Medidas                 | Dónde se usa                                                                          |
+| --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+| `images/logo-pintech.png`         | 515×234, sin margen     | Modo claro (`<BrandLogo>`): barra del celular, acceso, error; correos, Excel de la OP |
+| `images/logo-pintech-on-dark.png` | 551×250, letras blancas | Sidebar abierto (`app-logo.tsx`) y modo oscuro (`<BrandLogo>`)                        |
+| `images/logo-icon.svg`            | la flor, vector, 3 KB   | Sidebar plegado (`app-logo.tsx`) e ícono SVG de la pestaña                            |
+| `favicon.ico`                     | 32×32, la flor          | Ícono de la pestaña                                                                   |
+| `apple-touch-icon.png`            | 180×180, fondo blanco   | Ícono al agregar el sistema a la pantalla de inicio del iPhone                        |
+| `images/logo-pintech-pdf.png`     | 420×232, opaco          | PDF de OP, I+D y pie de la cotización                                                 |
+| `images/logo-bepro-pdf.png`       | 420×417, opaco          | Encabezado del PDF de la cotización                                                   |
+| `images/logo-bepro-calidad.png`   | 184×204, opaco          | Certificado de calidad (PDF)                                                          |
+| `images/beprologoqr.png`          | 410×500                 | Logo en el centro del código QR (`QrImageService`)                                    |
+| `images/beprocoatings.png`        | 203×240, sin margen     | Página pública del QR (`Public/QrLanding`)                                            |
+| `images/side-login.webp`          | 1000×1333, 83 KB        | Foto del login y de «¿Olvidaste tu contraseña?»                                       |
 
+Las imágenes de los PDF se incrustan con `App\Support\ImageDataUri` (una sola pieza para todos los PDF). Las copias
+`-pdf` son opacas a propósito: DomPDF gasta mucha memoria con PNG transparentes.
 
-## 🎨 Identidad Cromática
+## Paleta (identidad cromática de la diseñadora)
 
+| Color                    | RGB           | Hex       |
+| ------------------------ | ------------- | --------- |
+| Azul cielo               | 113, 208, 246 | `#71D0F6` |
+| Verde                    | 103, 189, 0   | `#67BD00` |
+| Amarillo                 | 255, 242, 18  | `#FFF212` |
+| Naranja claro            | 253, 185, 46  | `#FDB92E` |
+| Naranja                  | 241, 97, 54   | `#F16136` |
+| Violeta                  | 139, 133, 191 | `#8B85BF` |
+| Gris del texto «Pintech» | 55, 52, 53    | `#373435` |
+| Gris del eslogan         | 132, 134, 136 | `#848688` |
 
-El logo utiliza la siguiente paleta de colores:
+Los colores de la interfaz del ERP no salen de aquí: son los tokens de `resources/css/app.css` (`DESIGN.md`).
 
-| Color       | Uso                        | Valor Aproximado     |
-| ----------- | -------------------------- | -------------------- |
-| Gris oscuro | Texto principal            | `#373435`            |
-| Gris medio  | Elementos secundarios      | `#727376`, `#848688` |
-| Blanco      | Fondos, espacios en blanco | `#FEFEFE`            |
+## La flor en vector
 
-## 🚀 Uso en la Aplicación
+`logo-icon.svg` se armó a mano el 2026-12-10: 6 elipses (los pétalos) medidas sobre la flor de la diseñadora, y los
+cruces pintados con los colores de su imagen (la gota oscura del centro es el cruce del pétalo verde con el naranja).
+Reemplazó un SVG de CorelDRAW que guardaba la flor como PNG dentro (123 KB). Si la diseñadora entrega el vector
+oficial, se cambia por ese. Al cambiarla, subir el `?v=` de `app-logo.tsx` y `app.blade.php`.
 
-### Componente Logo Principal (Sidebar)
+## Foto del login
 
-```tsx
-import AppLogo from '@/components/app-logo';
+`side-login.webp` se generó con Gemini (IA) el 2026-12-10: no lleva crédito. Antes había una foto de Magnific con
+licencia gratuita, que exige mostrar «Designed by Magnific» con enlace; se cambió para no llevarlo. Una foto nueva se
+reduce antes de subirla (Squoosh: ancho 1000, WebP calidad 75) y nunca se toma de un buscador sin revisar su licencia.
 
-// En tu layout o componente
-<AppLogo />;
-```
+## Pendiente
 
-### Componente Icono de Logo
-
-```tsx
-import AppLogoIcon from '@/components/app-logo-icon';
-
-// Usar como imagen con props adicionales
-<AppLogoIcon className="h-8 w-auto" />;
-```
-
-### Uso Directo en HTML/Blade
-
-```html
-<!-- Logo PNG -->
-<img src="/images/logo-pintech.png" alt="Pintech logo" />
-
-<!-- Logo SVG -->
-<img src="/images/logo-pintech.svg" alt="Pintech logo" />
-```
-
-## 🔄 Lugares donde se utiliza el logo
-
-| Ubicación          | Archivo                                             | Uso                            |
-| ------------------ | --------------------------------------------------- | ------------------------------ |
-| Sidebar            | `resources/js/components/app-sidebar.tsx`           | Logo principal                 |
-| Sidebar Header     | `resources/js/components/app-sidebar-header.tsx`    | Logo en header                 |
-| Login              | `resources/js/pages/auth/login.tsx`                 | Logo en panel de autenticación |
-| Forgot Password    | `resources/js/pages/auth/forgot-password.tsx`       | Logo en recuperación           |
-| Auth Split Layout  | `resources/js/layouts/auth/auth-split-layout.tsx`   | Logo en layouts de auth        |
-| Auth Simple Layout | `resources/js/layouts/auth/auth-simple-layout.tsx`  | Logo en layouts de auth        |
-| Auth Card Layout   | `resources/js/layouts/auth/auth-card-layout.tsx`    | Logo en layouts de auth        |
-| Email Header       | `resources/views/vendor/mail/html/header.blade.php` | Logo en emails                 |
-| User Menu          | `resources/js/components/user-menu-content.tsx`     | Logo en menú de usuario        |
-
-## 📋 Especificaciones Técnicas
-
-- **Formato PNG**: 27.94 cm × 21.59 cm, fondo transparente
-- **Formato SVG**: Vectorial escalable, compatible con CorelDRAW
-- **Diseño**: Logo LÍNEAS 2026 versión oficial
-
-## 🔧 Modificaciones Realizadas (2026-04-14)
-
-A continuación se detallan los cambios realizados para implementar el logo oficial 2026:
-
-### 1. Archivos de Logo Reemplazados
-
-| Archivo                          | Razón del Cambio                                                                                                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `public/images/logo-pintech.png` | Reemplazado versión anterior (34 KB) por logo oficial 2026 (507 KB). El archivo anterior era temporal y no representaba la identidad visual oficial de la marca. |
-| `public/images/logo-pintech.svg` | **NUEVO** - Agregado logo vectorial oficial para usos donde se requiera escalabilidad sin pérdida de calidad.                                                    |
-
-### 2. Componentes de React Modificados
-
-| Archivo                                            | Cambio Realizado                                                                                                             | Razón                                                                                           |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `resources/js/components/app-logo.tsx`             | Agregada documentación JSDoc con referencia a este documento y ubicación de archivos.                                        | Mejorar mantenibilidad y rastreabilidad del asset.                                              |
-| `resources/js/components/app-logo-icon.tsx`        | **Refactorizado completamente**: cambiado de SVG inline genérico a componente que renderiza imagen PNG del logo oficial.     | El SVG anterior era un placeholder genérico, no el logo de Pintech. Ahora usa el asset oficial. |
-| `resources/js/layouts/auth/auth-split-layout.tsx`  | Actualizada referencia de `/favicon-logo.png` a `/images/logo-pintech.png` y ajustado tamaño de `h-10 w-10` a `h-16 w-auto`. | Unificar el uso del logo oficial en todos los layouts de autenticación con tamaño apropiado.    |
-| `resources/js/layouts/auth/auth-simple-layout.tsx` | Actualizada referencia de `/favicon-logo.png` a `/images/logo-pintech.png` y ajustado tamaño de `h-40 w-40` a `h-24 w-auto`. | Logo demasiado grande para el contexto; se redujo manteniendo proporción con `w-auto`.          |
-| `resources/js/layouts/auth/auth-card-layout.tsx`   | Actualizada referencia de `/favicon-logo.png` a `/images/logo-pintech.png` y ajustado tamaño de `h-10 w-10` a `h-16 w-auto`. | Consistencia visual con otros layouts de autenticación.                                         |
-
-### 3. Vistas de Email Modificadas
-
-| Archivo                                             | Cambio Realizado                                                                                                                        | Razón                                                                                                     |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `resources/views/vendor/mail/html/header.blade.php` | Actualizada ruta de `/favicon-logo.png` a `/images/logo-pintech.png` y cambiado `width:64px` por `width:auto` para mantener proporción. | Los emails deben mostrar el logo oficial de la marca, no el favicon. El ancho fijo distorsionaba el logo. |
-
-### 4. Archivos de Favicon/Iconos Actualizados
-
-| Archivo                       | Cambio Realizado                                | Razón                                                                                     |
-| ----------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `public/favicon-logo.png`     | **Reemplazado** - Copia del nuevo logo oficial. | Mantener compatibilidad con referencias existentes mientras se transiciona al nuevo path. |
-| `public/apple-touch-icon.png` | **Reemplazado** - Copia del nuevo logo oficial. | Icono para dispositivos iOS debe usar el logo oficial de la marca.                        |
-| `public/favicon.ico`          | **Eliminado**                                   | Archivo obsoleto, no se referencia en la aplicación.                                      |
-| `public/favicon.svg`          | **Eliminado**                                   | Archivo obsoleto, no se referencia en la aplicación.                                      |
-
-## 🗑️ Archivos Eliminados
-
-Los siguientes archivos anteriores fueron reemplazados:
-
-- `public/images/logo-pintech.png` (versión anterior, 34 KB) → Reemplazado por versión 2026
-- `public/favicon.ico` → Eliminado, no utilizado
-- `public/favicon.svg` → Eliminado, no utilizado
-- `public/apple-touch-icon.png` (versión anterior) → Reemplazado por versión 2026
-
-## 📝 Historial de Cambios
-
-| Fecha      | Cambio                        | Responsable  |
-| ---------- | ----------------------------- | ------------ |
-| 2026-04-14 | Migración a logo oficial 2026 | Andrés Cebay |
-
-## ⚠️ Notas de Mantenimiento
-
-1. **No modificar los archivos SVG manualmente** - Fueron creados con CorelDRAW
-2. **Para actualizaciones de marca**, contactar al departamento de diseño
-3. **Verificar ortografía y datos** antes de aprobar cualquier cambio en los logos
-4. **Todos los cambios aprobados** son responsabilidad del cliente según comunicación oficial
-
----
-
-**Pintech Colombia S.A.S** - Manual de Marca Digital
+- Si algún día llegan de la diseñadora: logo en vector real y manual de marca.
