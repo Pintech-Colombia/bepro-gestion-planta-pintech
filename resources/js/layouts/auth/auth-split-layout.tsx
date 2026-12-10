@@ -1,9 +1,14 @@
 /**
- * Auth Split Layout
- * Layout de autenticación con panel dividido
- * Usa el logo oficial Pintech 2026 - ver /docs/LOGOS.md
+ * Layout del login y de «¿Olvidaste tu contraseña?»: la foto a la izquierda (solo desde `md`) y el formulario a la
+ * derecha. Ni la foto ni el formulario llevan textos que describan el sistema: quien llegue sin cuenta no debe saber
+ * qué hay detrás.
+ *
+ * La foto (`side-login.webp`) se generó con Gemini (IA) el 2026-12-10: no lleva crédito. Se sirve a 1000×1333 en WebP
+ * (unos 85 KB); si se cambia, se reduce igual (Squoosh) antes de subirla.
  */
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { Card } from '@/components/ui/card';
+import { AuthHeading } from '@/layouts/auth/auth-heading';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -12,44 +17,40 @@ export default function AuthSplitLayout({
     title,
     description,
 }: AuthLayoutProps) {
+    const { name, companyName } = usePage().props;
+
     return (
-        <div className="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0">
-            <div className="relative hidden h-full flex-col border-r border-border bg-card p-10 text-card-foreground lg:flex">
-                <div className="absolute inset-0 bg-linear-to-br from-slate-900 via-slate-900 to-slate-800" />
-                <Link
-                    href={home()}
-                    className="relative z-20 inline-flex w-fit items-center justify-center"
-                >
+        <div className="flex min-h-svh items-center justify-center bg-background p-4">
+            <Card className="w-full max-w-4xl flex-row gap-0 overflow-hidden py-0">
+                <div className="relative hidden w-1/2 md:block">
                     <img
-                        src="/images/logo-pintech.svg?v=1.1"
-                        alt="Logo de Pintech"
-                        className="h-16 w-auto object-contain"
+                        src="/images/side-login.webp"
+                        alt=""
+                        // En el celular el panel está oculto: así el navegador no la descarga.
+                        loading="lazy"
+                        className="absolute inset-0 size-full object-cover"
+                        draggable={false}
                     />
-                </Link>
-            </div>
-            <div className="w-full lg:p-8">
-                <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[350px]">
-                    <Link
-                        href={home()}
-                        className="inline-flex items-center justify-center lg:hidden"
-                    >
+                    <div className="absolute inset-0 bg-primary/40" />
+                </div>
+
+                <div className="flex w-full flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:w-1/2">
+                    {/* Lleva al inicio, igual que en las demás pantallas de acceso. */}
+                    <Link href={home()} className="inline-flex self-start">
                         <img
-                            src="/images/logo-pintech.svg?v=1.1"
-                            alt="Logo de Pintech"
-                            className="h-16 w-auto object-contain"
+                            src="/images/logo-pintech.png"
+                            alt={name}
+                            className="h-10 w-auto"
+                            draggable={false}
                         />
                     </Link>
-                    <div className="flex flex-col items-start gap-2 text-left sm:items-center sm:text-center">
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                            {title}
-                        </h1>
-                        <p className="text-sm leading-relaxed text-balance text-muted-foreground">
-                            {description}
-                        </p>
-                    </div>
+                    <AuthHeading title={title} description={description} />
                     {children}
+                    <p className="text-xs text-muted-foreground">
+                        © {new Date().getFullYear()} {companyName}
+                    </p>
                 </div>
-            </div>
+            </Card>
         </div>
     );
 }

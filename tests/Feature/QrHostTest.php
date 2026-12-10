@@ -114,7 +114,12 @@ it('does not log anyone in through the qr host', function () {
 it('keeps the erp working on other hosts', function () {
     // La revisión de salud de Docker llama a `/up` por localhost.
     $this->get('http://localhost/up')->assertSuccessful();
-    $this->get(erpUrl('/login'))->assertSuccessful()->assertHeaderMissing('X-Robots-Tag');
+    $this->get(erpUrl('/login'))->assertSuccessful();
+});
+
+it('keeps every erp page out of search engines', function () {
+    $this->get(erpUrl('/login'))->assertSuccessful()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    $this->get(erpUrl('/no-existe'))->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 });
 
 it('does not serve the public page on the erp host', function () {

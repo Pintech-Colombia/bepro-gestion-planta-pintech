@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { FormActions } from '@/components/form-actions';
 import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
@@ -19,8 +19,6 @@ export default function ResetPassword({
 }: Props) {
     return (
         <>
-            <Head title="Restablecer contraseña" />
-
             <Form
                 noValidate
                 action={update.url()}
@@ -84,5 +82,5 @@ export default function ResetPassword({
 
 ResetPassword.layout = {
     title: 'Restablecer contraseña',
-    description: 'Ingresa tu nueva contraseña para continuar',
+    description: 'Ingresa tu nueva contraseña para continuar.',
 };
