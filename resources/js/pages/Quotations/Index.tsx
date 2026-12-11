@@ -20,6 +20,7 @@ import {
     index as quotationsIndex,
     show as quotationsShow,
 } from '@/routes/quotations';
+import type { QuotationStatus } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 type QuotationRow = {
@@ -27,7 +28,7 @@ type QuotationRow = {
     quotation_number: number | null;
     client: { id: number; business_name: string };
     creator?: { name: string } | null;
-    status: string;
+    status: QuotationStatus;
     status_label: string;
     quotation_date: string | null;
     total: number;

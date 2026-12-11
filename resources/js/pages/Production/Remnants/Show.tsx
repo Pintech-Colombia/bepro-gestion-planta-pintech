@@ -25,6 +25,7 @@ import {
     show as remnantShow,
 } from '@/routes/production/remnants';
 import { show as productionOrderShow } from '@/routes/production-orders';
+import type { RemnantMovementType, RemnantStatus } from '@/types/enums';
 
 type RemnantDetail = {
     id: number;
@@ -49,7 +50,7 @@ type RemnantDetail = {
     kg_per_product_unit: string;
     /** Solo con `costs.view`. */
     unit_cost: string | null;
-    status: string;
+    status: RemnantStatus;
     notes: string | null;
     created_by_name: string | null;
     created_at: string | null;
@@ -57,7 +58,7 @@ type RemnantDetail = {
 
 type RemnantMovement = {
     id: number;
-    type: string;
+    type: RemnantMovementType;
     /** Hacia dónde movió los kilos: la cantidad llega sin signo. */
     direction: 'in' | 'out';
     quantity_kg: string;

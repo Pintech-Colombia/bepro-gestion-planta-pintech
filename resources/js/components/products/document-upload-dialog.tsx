@@ -20,8 +20,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-
-export type ProductDocumentType = 'technical_data_sheet' | 'safety_data_sheet';
+import type { ProductDocumentType } from '@/types/enums';
 
 export type ProductDocumentTypeOption = {
     value: ProductDocumentType;

@@ -28,6 +28,7 @@ import {
     show as formulasShow,
 } from '@/routes/formulas';
 import { show as productsShow } from '@/routes/products';
+import type { FormulaLineCostingBasis } from '@/types/enums';
 
 type FormulaLine = {
     id: number;
@@ -37,7 +38,7 @@ type FormulaLine = {
     /** Un producto como ingrediente (PT consumible), con cómo se costea (P14). */
     /** `unit_symbol`: la unidad del producto de la línea; su peso por unidad se lee en ella («1,3 kg/gal»). */
     product?: { id: number; name: string; unit_symbol?: string | null } | null;
-    costing_basis: string | null;
+    costing_basis: FormulaLineCostingBasis | null;
     /** «Se costea como» armado en el servidor (enum o presentación); nulo si falta elegirlo. */
     costing_label: string | null;
     costing_variant?: { id: number; presentation_label: string } | null;

@@ -17,6 +17,7 @@ import {
     index as requestsIndex,
     show as requestsShow,
 } from '@/routes/paint-development-requests';
+import type { PaintDevelopmentRequestStatus } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 type RequestRow = {
@@ -24,7 +25,7 @@ type RequestRow = {
     request_number: number;
     client_name: string | null;
     creator?: { name: string } | null;
-    status: string;
+    status: PaintDevelopmentRequestStatus;
     status_label: string;
     project_name: string;
     sample_due_date: string | null;

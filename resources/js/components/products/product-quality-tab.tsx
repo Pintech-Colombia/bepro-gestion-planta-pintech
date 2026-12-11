@@ -10,10 +10,7 @@ import { DetailItem, DetailList } from '@/components/detail-list';
 import { FormattedDate } from '@/components/formatted-date';
 import Heading from '@/components/heading';
 import { DocumentUploadDialog } from '@/components/products/document-upload-dialog';
-import type {
-    ProductDocumentType,
-    ProductDocumentTypeOption,
-} from '@/components/products/document-upload-dialog';
+import type { ProductDocumentTypeOption } from '@/components/products/document-upload-dialog';
 import { ToneBadge } from '@/components/tone-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +21,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useConfirm } from '@/hooks/use-confirm';
 import { formatNumber } from '@/lib/formatters';
+import type { ProductDocumentType } from '@/types/enums';
 
 export type ProductDocumentItem = {
     id: number;

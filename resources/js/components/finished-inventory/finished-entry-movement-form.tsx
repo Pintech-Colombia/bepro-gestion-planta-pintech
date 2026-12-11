@@ -6,10 +6,10 @@ import { FormActions } from '@/components/form-actions';
 import { SheetBody, SheetFooter } from '@/components/ui/sheet';
 import { idPayload } from '@/lib/numeric-input';
 import { store as storeFinishedMovement } from '@/routes/finished-inventory-movements';
+import type { FinishedInventoryMovementReason } from '@/types/enums';
 import type {
     FinishedBatchOption,
     FinishedEntryVariantOption,
-    FinishedMovementReason,
     FinishedReasonOption,
     FinishedWarehouseOption,
 } from '@/types/finished-inventory';
@@ -43,7 +43,7 @@ export function FinishedEntryMovementForm({
         finished_product_batch_id: '',
         warehouse_id: defaultWarehouseId ? String(defaultWarehouseId) : '',
         type: 'entry' as const,
-        reason: 'adjustment' as FinishedMovementReason,
+        reason: 'adjustment' as FinishedInventoryMovementReason,
         quantity: '',
         movement_date: plantToday,
         notes: '',

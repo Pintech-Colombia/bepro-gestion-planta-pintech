@@ -19,15 +19,16 @@ import {
     index as salesOrdersIndex,
     show as salesOrdersShow,
 } from '@/routes/sales-orders';
+import type { SalesOrderPriority, SalesOrderStatus } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 interface SalesOrderRow {
     id: number;
     client: { id: number; business_name: string };
     creator?: { name: string } | null;
-    status: string;
+    status: SalesOrderStatus;
     status_label: string;
-    priority: string;
+    priority: SalesOrderPriority;
     priority_label: string;
     required_date: string | null;
     estimated_delivery_date: string | null;

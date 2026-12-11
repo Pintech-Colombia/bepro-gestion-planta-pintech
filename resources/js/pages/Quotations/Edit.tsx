@@ -16,6 +16,7 @@ import {
     index as quotationsIndex,
     show as quotationsShow,
 } from '@/routes/quotations';
+import type { PaymentMethod, QuotationValidity } from '@/types/enums';
 
 type QuotationDetail = {
     id: number;
@@ -32,8 +33,8 @@ type QuotationDetail = {
     thickness_mils: string | null;
     application_method: string | null;
     quotation_date: string | null;
-    validity_days: number | null;
-    payment_method: string | null;
+    validity_days: QuotationValidity | null;
+    payment_method: PaymentMethod | null;
     delivery_time: string | null;
     area: string | null;
     notes: string | null;

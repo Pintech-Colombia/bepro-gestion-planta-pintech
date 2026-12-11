@@ -1,3 +1,5 @@
+import type { ProductionOrderStatus, SalesOrderStatus } from '@/types/enums';
+
 export type AlertBreakdown = {
     stock_bajo: number;
     vencimiento_proximo: number;
@@ -11,7 +13,7 @@ export type AlertBreakdown = {
 export type DashboardProductionOrder = {
     id: number;
     order_number: string;
-    status: string;
+    status: ProductionOrderStatus;
     product_name: string | null;
     planned_date: string | null;
     /** Devuelta por revisión: el motivo para corregir. */
@@ -20,7 +22,7 @@ export type DashboardProductionOrder = {
 
 export type DashboardSalesOrder = {
     id: number;
-    status: string;
+    status: SalesOrderStatus;
     client_name: string | null;
     required_date: string | null;
 };

@@ -20,14 +20,13 @@ use App\Enums\RemnantStatus;
 use App\Enums\SalesOrderPriority;
 use App\Enums\SalesOrderStatus;
 use App\Enums\WarehouseType;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
+use Tests\Support\ModelEnumCasts;
 
 /**
  * Cada columna de enum con los casos que admite su CHECK `{tabla}_{columna}_check`. Una columna con cast a un enum que no
  * esté aquí (ni en `enumColumnsWithoutCheck`) hace fallar la prueba: hay que crearle su CHECK en una migración. Las
- * columnas se descubren por el cast del modelo: una columna de enum sin cast no la ve (hoy no hay ninguna).
+ * columnas salen de `ModelEnumCasts`: una columna de enum sin cast no la ve (hoy no hay ninguna).
  *
  * @return array<string, list<BackedEnum>>
  */
@@ -104,34 +103,17 @@ test('el CHECK de cada columna de enum admite exactamente los casos del enum', f
 test('toda columna con cast a un enum tiene su CHECK', function (): void {
     $checked = enumCheckColumns();
     $exempt = enumColumnsWithoutCheck();
-    $found = [];
+    $casts = ModelEnumCasts::all();
 
-    foreach (File::files(app_path('Models')) as $file) {
-        $class = 'App\\Models\\'.$file->getFilenameWithoutExtension();
-
-        if (! is_subclass_of($class, Model::class) || (new ReflectionClass($class))->isAbstract()) {
+    foreach ($casts as $qualified => $enum) {
+        if (array_key_exists($qualified, $exempt)) {
             continue;
         }
 
-        $model = new $class;
-
-        foreach ($model->getCasts() as $column => $cast) {
-            if (! is_string($cast) || ! enum_exists($cast) || ! is_subclass_of($cast, BackedEnum::class)) {
-                continue;
-            }
-
-            $qualified = $model->getTable().'.'.$column;
-            $found[] = $qualified;
-
-            if (array_key_exists($qualified, $exempt)) {
-                continue;
-            }
-
-            expect($checked)->toHaveKey($qualified, message: "{$qualified} tiene cast a {$cast} pero no está en enumCheckColumns()");
-            expect($checked[$qualified][0])->toBeInstanceOf($cast, "{$qualified} declara otro enum que su cast");
-        }
+        expect($checked)->toHaveKey($qualified, message: "{$qualified} tiene cast a {$enum} pero no está en enumCheckColumns()");
+        expect($checked[$qualified][0])->toBeInstanceOf($enum, "{$qualified} declara otro enum que su cast");
     }
 
     // Ninguna entrada sobra: cada una corresponde a un cast real.
-    expect(array_diff([...array_keys($checked), ...array_keys($exempt)], $found))->toBe([]);
+    expect(array_diff([...array_keys($checked), ...array_keys($exempt)], array_keys($casts)))->toBe([]);
 });

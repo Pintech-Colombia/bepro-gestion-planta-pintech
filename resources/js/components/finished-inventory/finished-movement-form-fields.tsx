@@ -22,9 +22,12 @@ import { finishedLotLabel } from '@/lib/finished-lot';
 import { formatKind } from '@/lib/formatters';
 import { UNITS_MAX_DIGITS } from '@/lib/number-types';
 import type {
+    FinishedInventoryMovementReason,
+    InventoryMovementType,
+} from '@/types/enums';
+import type {
     FinishedBatchOption,
     FinishedEntryVariantOption,
-    FinishedMovementReason,
     FinishedProductOption,
     FinishedReasonOption,
     FinishedVariantOption,
@@ -35,8 +38,8 @@ export type FinishedMovementFormData = {
     finished_product_batch_id: string;
     warehouse_id: string;
     destination_warehouse_id?: string;
-    type?: 'entry' | 'exit';
-    reason: FinishedMovementReason;
+    type?: InventoryMovementType;
+    reason: FinishedInventoryMovementReason;
     quantity: string;
     movement_date: string;
     notes: string;
@@ -306,7 +309,7 @@ export function FinishedMovementFormFields({
                             onValueChange={(value) =>
                                 form.setData(
                                     'reason',
-                                    value as FinishedMovementReason,
+                                    value as FinishedInventoryMovementReason,
                                 )
                             }
                         >

@@ -20,6 +20,7 @@ import {
     destroy as warehousesDestroy,
 } from '@/routes/warehouses';
 import { form as warehousesAssignUsersForm } from '@/routes/warehouses/assign-users';
+import type { WarehouseType } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 type WarehouseRow = {
@@ -27,7 +28,7 @@ type WarehouseRow = {
     name: string;
     city: string;
     address: string | null;
-    type: 'factory' | 'storage';
+    type: WarehouseType;
     is_active: boolean;
     users_count: number;
     can: {

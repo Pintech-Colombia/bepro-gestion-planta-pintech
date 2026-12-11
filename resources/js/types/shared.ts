@@ -1,3 +1,5 @@
+import type { AlertSeverity, AlertType } from '@/types/enums';
+
 /** Bodega en el selector de la cabecera (`warehouseContext`, HandleInertiaRequests). */
 export type WarehouseOption = {
     id: number;
@@ -14,8 +16,8 @@ export type WarehouseContext = {
 export type NewAlert = {
     id: number;
     message: string;
-    severity: string;
-    type: string;
+    severity: AlertSeverity;
+    type: AlertType;
     type_label: string;
 };
 
@@ -36,9 +38,9 @@ export type UserNotifications = {
 /** Alerta sin resolver de la campana de la cabecera. */
 export type RecentAlert = {
     id: number;
-    type: string;
+    type: AlertType;
     type_label: string;
-    severity: string;
+    severity: AlertSeverity;
     severity_label: string;
     message: string;
     created_at: string | null;

@@ -31,6 +31,7 @@ import {
     updateStatus as salesOrdersUpdateStatus,
 } from '@/routes/sales-orders';
 import { edit as salesOrderItemsEdit } from '@/routes/sales-orders/items';
+import type { SalesOrderPriority, SalesOrderStatus } from '@/types/enums';
 
 type ProductItem = {
     id: number;
@@ -52,11 +53,11 @@ type SalesOrderDetail = {
         contact_name: string | null;
         phone: string | null;
     };
-    status: string;
+    status: SalesOrderStatus;
     status_label: string;
     /** La huella de las líneas que se muestran (`SalesOrder::linesVersion`); aprobar la devuelve. */
     lines_version: string;
-    priority: string;
+    priority: SalesOrderPriority;
     priority_label: string;
     required_date: string | null;
     estimated_delivery_date: string | null;

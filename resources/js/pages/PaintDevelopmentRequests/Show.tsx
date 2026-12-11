@@ -38,6 +38,7 @@ import {
     updateStatus as requestsUpdateStatus,
     exportPdf as requestsExportPdf,
 } from '@/routes/paint-development-requests';
+import type { PaintDevelopmentRequestStatus } from '@/types/enums';
 
 type Payload = Record<string, unknown>;
 
@@ -56,7 +57,7 @@ type Props = {
         application_payload: Payload;
         specifications_payload: Payload;
         schema_version: number;
-        status: string;
+        status: PaintDevelopmentRequestStatus;
         status_label: string;
         review_notes: string | null;
         reviewed_at: string | null;

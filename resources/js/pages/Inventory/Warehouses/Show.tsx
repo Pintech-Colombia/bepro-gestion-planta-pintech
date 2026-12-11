@@ -16,6 +16,7 @@ import {
     show as warehousesShow,
 } from '@/routes/warehouses';
 import { form as assignUsersForm } from '@/routes/warehouses/assign-users';
+import type { WarehouseType } from '@/types/enums';
 
 type UserItem = {
     id: number;
@@ -49,7 +50,7 @@ type Props = {
         name: string;
         city: string;
         address: string | null;
-        type: 'factory' | 'storage';
+        type: WarehouseType;
         is_active: boolean;
         users: UserItem[];
         finished_inventories: FinishedInventoryItem[];
