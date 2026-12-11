@@ -16,6 +16,7 @@ use App\Services\PaintDevelopmentRequestService;
 use App\Services\TimezoneService;
 use App\Support\EnumOptions;
 use App\Support\ImageDataUri;
+use App\Support\PaintDevelopmentOptions;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,6 +81,7 @@ class PaintDevelopmentRequestController extends Controller
         return Inertia::render('PaintDevelopmentRequests/Create', [
             // «Guardar y enviar» solo con el permiso de enviar; sin él, se guarda en borrador.
             'canSubmit' => $request->user()?->can(Permission::PaintDevelopmentRequestsSubmit->value) ?? false,
+            'options' => PaintDevelopmentOptions::forFrontend(),
         ]);
     }
 
@@ -115,6 +117,7 @@ class PaintDevelopmentRequestController extends Controller
                 'submit' => $request->user()?->can('submit', $paintDevelopmentRequest) ?? false,
             ],
             'nextStatusOptions' => EnumOptions::for($paintDevelopmentRequest->status->nextTransitions()),
+            'options' => PaintDevelopmentOptions::forFrontend(),
         ]);
     }
 
@@ -127,6 +130,7 @@ class PaintDevelopmentRequestController extends Controller
         return Inertia::render('PaintDevelopmentRequests/Edit', [
             'request' => $this->buildRequestData($paintDevelopmentRequest),
             'canSubmit' => $request->user()?->can('submit', $paintDevelopmentRequest) ?? false,
+            'options' => PaintDevelopmentOptions::forFrontend(),
         ]);
     }
 

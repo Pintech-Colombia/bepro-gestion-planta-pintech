@@ -14,6 +14,7 @@ import ApplicationStep from '@/components/paint-development-requests/steps/Appli
 import ContextStep from '@/components/paint-development-requests/steps/ContextStep';
 import PerformanceStep from '@/components/paint-development-requests/steps/PerformanceStep';
 import SpecificationsStep from '@/components/paint-development-requests/steps/SpecificationsStep';
+import type { PaintDevOptionLists } from '@/components/paint-development-requests/types';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -259,6 +260,8 @@ type Props = {
     submitLabel: string;
     /** Con el permiso de enviar: sin él, solo se guarda en borrador (el servidor lo exige igual). */
     canSubmit: boolean;
+    /** Las opciones cerradas del cuestionario (`PaintDevelopmentOptions`). */
+    options: PaintDevOptionLists;
 };
 
 const STEPS = [
@@ -281,6 +284,7 @@ export default function PaintDevelopmentRequestForm({
     saveLabel,
     submitLabel,
     canSubmit,
+    options,
 }: Props) {
     const { data, setData, post, put, processing, errors, transform } =
         useForm<PaintDevFormData>(toFormData(initialData));
@@ -445,12 +449,12 @@ export default function PaintDevelopmentRequestForm({
                     'Indica si habrá ciclos térmicos.';
             }
 
-            if (ctx.sustrato === 'Otro' && !ctx.otro_sustrato) {
+            if (ctx.sustrato === 'other' && !ctx.otro_sustrato) {
                 errs['context_payload.otro_sustrato'] =
                     'Especifica el sustrato.';
             }
 
-            if (ctx.pintura_existente === 'Sí' && !ctx.sistema_existente) {
+            if (ctx.pintura_existente === 'yes' && !ctx.sistema_existente) {
                 errs['context_payload.sistema_existente'] =
                     'Describe el sistema de pintura actual.';
             }
@@ -570,7 +574,7 @@ export default function PaintDevelopmentRequestForm({
                     'Describe el sistema completo previsto.';
             }
 
-            if (app.tecnologia === 'Otra' && !app.otra_tecnologia) {
+            if (app.tecnologia === 'other' && !app.otra_tecnologia) {
                 errs['application_payload.otra_tecnologia'] =
                     'Especifica la tecnología.';
             }
@@ -760,6 +764,7 @@ export default function PaintDevelopmentRequestForm({
                     {step === 1 && (
                         <ContextStep
                             data={data}
+                            options={options.context_payload}
                             setPayload={handleSetPayload}
                             setData={handleSetData}
                             errors={combinedErrors}
@@ -769,6 +774,7 @@ export default function PaintDevelopmentRequestForm({
                     {step === 2 && (
                         <PerformanceStep
                             data={data}
+                            options={options.performance_payload}
                             setPayload={handleSetPayload}
                             setData={handleSetData}
                             errors={combinedErrors}
@@ -777,6 +783,7 @@ export default function PaintDevelopmentRequestForm({
                     {step === 3 && (
                         <ApplicationStep
                             data={data}
+                            options={options.application_payload}
                             setPayload={handleSetPayload}
                             setData={handleSetData}
                             errors={combinedErrors}
@@ -785,6 +792,7 @@ export default function PaintDevelopmentRequestForm({
                     {step === 4 && (
                         <SpecificationsStep
                             data={data}
+                            options={options.specifications_payload}
                             setPayload={handleSetPayload}
                             setData={handleSetData}
                             errors={combinedErrors}

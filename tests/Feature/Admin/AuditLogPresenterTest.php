@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\FinishedInventory;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
+use App\Models\PaintDevelopmentRequest;
 use App\Models\ProductionOrder;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
@@ -240,4 +241,20 @@ test('las categorías se nombran con su familia sin una consulta por cada una', 
     expect($presented->map(fn (array $log): string => $log['changes'][0]['after'])->all())
         ->toBe(['RESINA EPOXI · EPOXI', 'RESINA ALQUIDICA · ALQUIDICA', 'RESINA BASE AGUA · BASE AGUA'])
         ->and($familyReads)->toBe(1);
+});
+
+test('las respuestas de opción de una solicitud de desarrollo salen con su etiqueta, no con el código', function (): void {
+    $changes = changesByField(presentLog([
+        'subject_type' => PaintDevelopmentRequest::class,
+        'subject_id' => 1,
+        'properties' => [
+            'old' => ['context_payload' => ['sustrato' => 'carbon_steel', 'preparacion' => ['cleaning_degreasing'], 'quimicos' => 'Ácidos']],
+            'attributes' => ['context_payload' => ['sustrato' => 'aluminum', 'preparacion' => ['cleaning_degreasing', 'abrasive_blasting'], 'quimicos' => 'Bases']],
+        ],
+    ]));
+
+    expect($changes['context_payload.sustrato'])->toMatchArray(['before' => 'Acero al carbono', 'after' => 'Aluminio'])
+        ->and($changes['context_payload.preparacion']['after'])->toBe('Limpieza / desengrase, Chorro abrasivo')
+        // Un campo de texto libre sigue como se escribió.
+        ->and($changes['context_payload.quimicos'])->toMatchArray(['before' => 'Ácidos', 'after' => 'Bases']);
 });

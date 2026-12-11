@@ -10,10 +10,12 @@ use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\Concerns\HasAuditDescription;
 use App\Models\Formula;
+use App\Models\PaintDevelopmentRequest;
 use App\Models\ProductVariant;
 use App\Models\RawMaterialCategory;
 use App\Services\TimezoneService;
 use App\Support\NumberFormat;
+use App\Support\PaintDevelopmentOptions;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -162,6 +164,7 @@ final class AuditLogPresenter
             // entero antes y después, que no se puede leer.
             if ($this->splitsIntoKeys($before[$field] ?? null, $after[$field] ?? null)) {
                 array_push($changes, ...$this->objectDiff(
+                    $subject,
                     $field,
                     $this->isObject($before[$field] ?? null) ? $before[$field] : [],
                     $this->isObject($after[$field] ?? null) ? $after[$field] : [],
@@ -201,23 +204,27 @@ final class AuditLogPresenter
 
     /**
      * Las claves que cambiaron dentro de un objeto JSON, con la etiqueta del campo y la de la clave («Aplicación
-     * (solicitud) · superficie»). Un nivel: lo anidado más adentro se muestra como texto.
+     * (solicitud) · superficie»). Un nivel: lo anidado más adentro se muestra como texto. Las respuestas de opción
+     * cerrada de una solicitud de desarrollo se guardan como código y aquí se leen con su etiqueta.
      *
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
      * @return list<AuditChange>
      */
-    private function objectDiff(string $field, array $before, array $after): array
+    private function objectDiff(?string $subject, string $field, array $before, array $after): array
     {
         $fieldLabel = self::attributeLabel($field) ?? $field;
+        $readable = fn (int|string $key, mixed $value): mixed => $subject === PaintDevelopmentRequest::class
+            ? PaintDevelopmentOptions::display($field, (string) $key, $value)
+            : $value;
         $changes = [];
 
         foreach (array_unique([...array_keys($before), ...array_keys($after)]) as $key) {
             $hasBefore = array_key_exists($key, $before) && $before[$key] !== null && $before[$key] !== '';
             $hasAfter = array_key_exists($key, $after) && $after[$key] !== null && $after[$key] !== '';
 
-            $formattedBefore = $hasBefore ? $this->formatValue(null, $before[$key]) : null;
-            $formattedAfter = $hasAfter ? $this->formatValue(null, $after[$key]) : null;
+            $formattedBefore = $hasBefore ? $this->formatValue(null, $readable($key, $before[$key])) : null;
+            $formattedAfter = $hasAfter ? $this->formatValue(null, $readable($key, $after[$key])) : null;
 
             // Vacío a vacío («» → null) o el mismo texto («1» → 1): no es un cambio que mostrar.
             if ($formattedBefore === $formattedAfter) {

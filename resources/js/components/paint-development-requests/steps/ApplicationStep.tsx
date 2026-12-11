@@ -4,17 +4,6 @@ import PairFields from '@/components/paint-development-requests/fields/PairField
 import SelectField from '@/components/paint-development-requests/fields/SelectField';
 import TextAreaField from '@/components/paint-development-requests/fields/TextAreaField';
 import TextField from '@/components/paint-development-requests/fields/TextField';
-import {
-    metodoOptions,
-    geometriaOptions,
-    antidescuelgueOptions,
-    vehiculoOptions,
-    tecnologiaOptions,
-    componentesOptions,
-    relacionMezclaOptions,
-    ajustadorOptions,
-    restriccionesOptions,
-} from '@/components/paint-development-requests/options';
 import type { StepProps } from '@/components/paint-development-requests/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -38,6 +27,7 @@ function appArray(payload: Record<string, unknown>, key: string): string[] {
 
 export default function ApplicationStep({
     data,
+    options,
     setPayload,
     errors,
 }: StepProps) {
@@ -57,7 +47,7 @@ export default function ApplicationStep({
                         onChange={(v) =>
                             setPayload('application_payload', 'metodo', v)
                         }
-                        options={metodoOptions}
+                        options={options.metodo}
                         required
                         error={errors['application_payload.metodo']}
                     />
@@ -101,7 +91,7 @@ export default function ApplicationStep({
                         onChange={(v) =>
                             setPayload('application_payload', 'geometria', v)
                         }
-                        options={geometriaOptions}
+                        options={options.geometria}
                         required
                         error={errors['application_payload.geometria']}
                     />
@@ -174,7 +164,7 @@ export default function ApplicationStep({
                                 v,
                             )
                         }
-                        options={antidescuelgueOptions}
+                        options={options.antidescuelgue}
                         required
                         error={errors['application_payload.antidescuelgue']}
                     />
@@ -206,7 +196,7 @@ export default function ApplicationStep({
                         onChange={(v) =>
                             setPayload('application_payload', 'vehiculo', v)
                         }
-                        options={vehiculoOptions}
+                        options={options.vehiculo}
                         required
                         error={errors['application_payload.vehiculo']}
                     />
@@ -217,7 +207,7 @@ export default function ApplicationStep({
                         onChange={(v) => {
                             setPayload('application_payload', 'tecnologia', v);
 
-                            if (v !== 'Otra') {
+                            if (v !== 'other') {
                                 setPayload(
                                     'application_payload',
                                     'otra_tecnologia',
@@ -225,11 +215,11 @@ export default function ApplicationStep({
                                 );
                             }
                         }}
-                        options={tecnologiaOptions}
+                        options={options.tecnologia}
                         required
                         error={errors['application_payload.tecnologia']}
                     />
-                    {appValue(app, 'tecnologia') === 'Otra' && (
+                    {appValue(app, 'tecnologia') === 'other' && (
                         <div className="md:col-span-2">
                             <TextField
                                 id="application_payload.otra_tecnologia"
@@ -258,7 +248,7 @@ export default function ApplicationStep({
                         onChange={(v) =>
                             setPayload('application_payload', 'componentes', v)
                         }
-                        options={componentesOptions}
+                        options={options.componentes}
                         required
                         error={errors['application_payload.componentes']}
                     />
@@ -273,7 +263,7 @@ export default function ApplicationStep({
                                 v,
                             )
                         }
-                        options={relacionMezclaOptions}
+                        options={options.relacion_mezcla}
                     />
                     <NumberField
                         id="application_payload.pot_life"
@@ -303,7 +293,7 @@ export default function ApplicationStep({
                         onChange={(v) =>
                             setPayload('application_payload', 'ajustador', v)
                         }
-                        options={ajustadorOptions}
+                        options={options.ajustador}
                         required
                         error={errors['application_payload.ajustador']}
                     />
@@ -329,7 +319,7 @@ export default function ApplicationStep({
                                     v,
                                 )
                             }
-                            options={restriccionesOptions}
+                            options={options.restricciones}
                         />
                     </div>
                     <div className="md:col-span-2">

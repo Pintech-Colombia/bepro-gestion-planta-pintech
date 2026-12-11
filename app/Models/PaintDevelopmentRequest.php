@@ -8,6 +8,7 @@ use App\Enums\PaintDevelopmentRequestStatus;
 use App\Enums\Permission;
 use App\Models\Concerns\HasAuditDescription;
 use App\Support\NumberFormat;
+use App\Support\PaintDevelopmentOptions;
 use Database\Factories\PaintDevelopmentRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -173,9 +174,9 @@ class PaintDevelopmentRequest extends Model
      * @var array<string, array{source: string, value: string}>
      */
     public const CONDITIONAL_PAYLOAD_FIELDS = [
-        'otro_sustrato' => ['source' => 'sustrato', 'value' => 'Otro'],
-        'sistema_existente' => ['source' => 'pintura_existente', 'value' => 'Sí'],
-        'otra_tecnologia' => ['source' => 'tecnologia', 'value' => 'Otra'],
+        'otro_sustrato' => ['source' => 'sustrato', 'value' => 'other'],
+        'sistema_existente' => ['source' => 'pintura_existente', 'value' => 'yes'],
+        'otra_tecnologia' => ['source' => 'tecnologia', 'value' => 'other'],
     ];
 
     /**
@@ -190,9 +191,14 @@ class PaintDevelopmentRequest extends Model
         'specifications_payload' => ['kit_ab', 'secados', 'estabilidad', 'almacenamiento', 'criterios_aprobacion', 'observaciones'],
     ];
 
-    /** Una respuesta como se lee en el PDF: el 0 es un dato, y un texto en un campo numérico sigue como texto. */
+    /**
+     * Una respuesta como se lee en el PDF: la etiqueta de cada opción (`PaintDevelopmentOptions`), el 0 es un dato, y un
+     * texto en un campo numérico sigue como texto.
+     */
     public static function displayPayloadValue(string $payload, string $field, mixed $value): string
     {
+        $value = PaintDevelopmentOptions::display($payload, $field, $value);
+
         if (is_array($value)) {
             $value = implode(', ', $value);
         }

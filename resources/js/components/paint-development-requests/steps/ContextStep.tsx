@@ -5,16 +5,6 @@ import RadioGroup from '@/components/paint-development-requests/fields/RadioGrou
 import SelectField from '@/components/paint-development-requests/fields/SelectField';
 import TextAreaField from '@/components/paint-development-requests/fields/TextAreaField';
 import TextField from '@/components/paint-development-requests/fields/TextField';
-import {
-    sustratoOptions,
-    estadoSuperficieOptions,
-    pinturaExistenteOptions,
-    preparacionOptions,
-    exposicionOptions,
-    aguaHumedadOptions,
-    corrosividadOptions,
-    ciclosTermicosOptions,
-} from '@/components/paint-development-requests/options';
 import type { StepProps } from '@/components/paint-development-requests/types';
 import { PlantDateInput } from '@/components/plant-date-input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,6 +29,7 @@ function ctxArray(payload: Record<string, unknown>, key: string): string[] {
 
 export default function ContextStep({
     data,
+    options,
     setPayload,
     setData,
     errors,
@@ -129,7 +120,7 @@ export default function ContextStep({
                         onChange={(v) => {
                             setPayload('context_payload', 'sustrato', v);
 
-                            if (v !== 'Otro') {
+                            if (v !== 'other') {
                                 setPayload(
                                     'context_payload',
                                     'otro_sustrato',
@@ -137,11 +128,11 @@ export default function ContextStep({
                                 );
                             }
                         }}
-                        options={sustratoOptions}
+                        options={options.sustrato}
                         required
                         error={errors['context_payload.sustrato']}
                     />
-                    {ctxValue(ctx, 'sustrato') === 'Otro' && (
+                    {ctxValue(ctx, 'sustrato') === 'other' && (
                         <TextField
                             id="context_payload.otro_sustrato"
                             label="Especifica el sustrato"
@@ -168,7 +159,7 @@ export default function ContextStep({
                                 v,
                             )
                         }
-                        options={estadoSuperficieOptions}
+                        options={options.estado_superficie}
                         required
                         error={errors['context_payload.estado_superficie']}
                     />
@@ -183,7 +174,7 @@ export default function ContextStep({
                                 v,
                             );
 
-                            if (v !== 'Sí') {
+                            if (v !== 'yes') {
                                 setPayload(
                                     'context_payload',
                                     'sistema_existente',
@@ -191,11 +182,11 @@ export default function ContextStep({
                                 );
                             }
                         }}
-                        options={pinturaExistenteOptions}
+                        options={options.pintura_existente}
                         required
                         error={errors['context_payload.pintura_existente']}
                     />
-                    {ctxValue(ctx, 'pintura_existente') === 'Sí' && (
+                    {ctxValue(ctx, 'pintura_existente') === 'yes' && (
                         <TextAreaField
                             id="context_payload.sistema_existente"
                             label="Sistema de pintura actual"
@@ -219,7 +210,7 @@ export default function ContextStep({
                         onChange={(v) =>
                             setPayload('context_payload', 'preparacion', v)
                         }
-                        options={preparacionOptions}
+                        options={options.preparacion}
                         required
                         error={errors['context_payload.preparacion']}
                     />
@@ -238,7 +229,7 @@ export default function ContextStep({
                         onChange={(v) =>
                             setPayload('context_payload', 'exposicion', v)
                         }
-                        options={exposicionOptions}
+                        options={options.exposicion}
                         required
                         error={errors['context_payload.exposicion']}
                     />
@@ -249,7 +240,7 @@ export default function ContextStep({
                         onChange={(v) =>
                             setPayload('context_payload', 'agua_humedad', v)
                         }
-                        options={aguaHumedadOptions}
+                        options={options.agua_humedad}
                         required
                         error={errors['context_payload.agua_humedad']}
                     />
@@ -260,7 +251,7 @@ export default function ContextStep({
                         onChange={(v) =>
                             setPayload('context_payload', 'corrosividad', v)
                         }
-                        options={corrosividadOptions}
+                        options={options.corrosividad}
                     />
                     <PairFields
                         payload="context_payload"
@@ -295,7 +286,7 @@ export default function ContextStep({
                         onChange={(v) =>
                             setPayload('context_payload', 'ciclos_termicos', v)
                         }
-                        options={ciclosTermicosOptions}
+                        options={options.ciclos_termicos}
                         required
                         error={errors['context_payload.ciclos_termicos']}
                     />

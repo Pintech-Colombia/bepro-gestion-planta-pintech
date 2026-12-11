@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 
 import type { RawPaintDevFormData } from '@/components/paint-development-requests/PaintDevelopmentRequestForm';
 import PaintDevelopmentRequestForm from '@/components/paint-development-requests/PaintDevelopmentRequestForm';
+import type { PaintDevOptionLists } from '@/components/paint-development-requests/types';
 import {
     edit as requestsEdit,
     index as requestsIndex,
@@ -12,11 +13,13 @@ import {
 type Props = {
     request: RawPaintDevFormData & { id: number; request_number: number };
     canSubmit: boolean;
+    options: PaintDevOptionLists;
 };
 
 export default function PaintDevelopmentRequestEdit({
     request,
     canSubmit,
+    options,
 }: Props) {
     return (
         <>
@@ -30,6 +33,7 @@ export default function PaintDevelopmentRequestEdit({
                 saveLabel="Guardar cambios"
                 submitLabel="Guardar y enviar"
                 canSubmit={canSubmit}
+                options={options}
             />
         </>
     );

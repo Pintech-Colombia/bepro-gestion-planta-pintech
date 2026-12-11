@@ -940,7 +940,7 @@ Solicitudes de desarrollo de pintura.
 | `city` | VARCHAR(255) |  |  |
 | `sample_due_date` | DATE |  | entrega comprometida de la muestra; no antes de hoy en planta al crear; un borrador conserva la suya (`PlantDate`), pero no se envía a revisión si ya pasó |
 | `current_product` | VARCHAR(255) | sí |  |
-| `context_payload` | JSONB | sí |  |
+| `context_payload` | JSONB | sí | respuestas del cuestionario; las de opción cerrada guardan el código (`carbon_steel`), no la etiqueta: las listas viven en `App\Support\PaintDevelopmentOptions` y se validan contra ella (igual en los cuatro bloques) |
 | `performance_payload` | JSONB | sí |  |
 | `application_payload` | JSONB | sí |  |
 | `specifications_payload` | JSONB | sí |  |

@@ -3,16 +3,6 @@ import NumberField from '@/components/paint-development-requests/fields/NumberFi
 import SelectField from '@/components/paint-development-requests/fields/SelectField';
 import TextAreaField from '@/components/paint-development-requests/fields/TextAreaField';
 import TextField from '@/components/paint-development-requests/fields/TextField';
-import {
-    funcionOptions,
-    vidaUtilOptions,
-    prioridadOptions,
-    pruebasOptions,
-    brilloOptions,
-    texturaOptions,
-    cubricionOptions,
-    retencionOptions,
-} from '@/components/paint-development-requests/options';
 import type { StepProps } from '@/components/paint-development-requests/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -36,6 +26,7 @@ function perfArray(payload: Record<string, unknown>, key: string): string[] {
 
 export default function PerformanceStep({
     data,
+    options,
     setPayload,
     errors,
 }: StepProps) {
@@ -55,7 +46,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'funcion', v)
                         }
-                        options={funcionOptions}
+                        options={options.funcion}
                         required
                         error={errors['performance_payload.funcion']}
                     />
@@ -66,7 +57,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'vida_util', v)
                         }
-                        options={vidaUtilOptions}
+                        options={options.vida_util}
                         required
                         error={errors['performance_payload.vida_util']}
                     />
@@ -77,7 +68,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'prioridad', v)
                         }
-                        options={prioridadOptions}
+                        options={options.prioridad}
                         required
                         error={errors['performance_payload.prioridad']}
                     />
@@ -88,7 +79,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'pruebas', v)
                         }
-                        options={pruebasOptions}
+                        options={options.pruebas}
                     />
                     <div className="grid gap-4 md:grid-cols-2">
                         <NumberField
@@ -185,7 +176,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'brillo', v)
                         }
-                        options={brilloOptions}
+                        options={options.brillo}
                         required
                         error={errors['performance_payload.brillo']}
                     />
@@ -196,7 +187,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'textura', v)
                         }
-                        options={texturaOptions}
+                        options={options.textura}
                         required
                         error={errors['performance_payload.textura']}
                     />
@@ -207,7 +198,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'cubricion', v)
                         }
-                        options={cubricionOptions}
+                        options={options.cubricion}
                         required
                         error={errors['performance_payload.cubricion']}
                     />
@@ -228,7 +219,7 @@ export default function PerformanceStep({
                         onChange={(v) =>
                             setPayload('performance_payload', 'retencion', v)
                         }
-                        options={retencionOptions}
+                        options={options.retencion}
                         required
                         error={errors['performance_payload.retencion']}
                     />

@@ -41,49 +41,49 @@ function paintDevPayload(array $overrides = []): array
         'sample_due_date' => now()->addDays(30)->toDateString(),
         'current_product' => 'Pintura existente X',
         'context_payload' => [
-            'sustrato' => 'Acero al carbono',
-            'estado_superficie' => 'Nueva / sin pintar',
-            'pintura_existente' => 'No',
-            'preparacion' => ['Limpieza / desengrase'],
-            'exposicion' => ['Interior'],
-            'agua_humedad' => 'Humedad ambiental',
-            'ciclos_termicos' => 'No',
+            'sustrato' => 'carbon_steel',
+            'estado_superficie' => 'new_unpainted',
+            'pintura_existente' => 'no',
+            'preparacion' => ['cleaning_degreasing'],
+            'exposicion' => ['interior'],
+            'agua_humedad' => 'ambient_humidity',
+            'ciclos_termicos' => 'no',
         ],
         'performance_payload' => [
-            'funcion' => ['Anticorrosiva'],
-            'vida_util' => '5–10 años',
-            'prioridad' => 'Máxima protección',
+            'funcion' => ['anticorrosive'],
+            'vida_util' => '5_to_10_years',
+            'prioridad' => 'max_protection',
             'color' => 'RAL 7040',
-            'brillo' => 'Semimate',
-            'textura' => 'Lisa',
-            'cubricion' => 'Dos manos',
-            'retencion' => 'Alta',
+            'brillo' => 'semi_matte',
+            'textura' => 'smooth',
+            'cubricion' => 'two_coats',
+            'retencion' => 'high',
             'indispensable' => 'Adherencia > 1000 psi',
         ],
         'application_payload' => [
-            'metodo' => ['Airless'],
-            'geometria' => 'Estructuras grandes',
+            'metodo' => ['airless'],
+            'geometria' => 'large_structures',
             'manos' => '2',
             'repinte' => '24 horas',
             'servicio' => '72 horas',
-            'antidescuelgue' => 'Normal',
-            'vehiculo' => 'Base agua',
-            'tecnologia' => 'Epóxica',
-            'componentes' => '2K — Dos componentes',
-            'ajustador' => 'No',
+            'antidescuelgue' => 'normal',
+            'vehiculo' => 'waterborne',
+            'tecnologia' => 'epoxy',
+            'componentes' => '2k',
+            'ajustador' => 'no',
             'sistema_capas' => 'Imprimante + intermedia + acabado',
         ],
         'specifications_payload' => [
             'secados' => 'Tacto 2h, repinte 24h',
             'estabilidad' => '12 meses a 10–30 °C',
-            'presentacion' => ['Galón', '5 galones'],
+            'presentacion' => ['gallon', 'five_gallons'],
             'consumo' => '300 galones/mes',
-            'frecuencia' => 'Mensual',
-            'meta_competidor' => 'Igualar desempeño',
+            'frecuencia' => 'monthly',
+            'meta_competidor' => 'match_performance',
             'costo_objetivo' => '$28.000 COP/kg',
             'cantidad_prueba' => '5 galones',
             'aprobador' => 'Carlos Ruiz',
-            'forma_aprobacion' => 'Prueba industrial en campo',
+            'forma_aprobacion' => 'field_trial',
             'criterios_aprobacion' => 'Aprobación por el cliente',
         ],
     ], $overrides);
@@ -257,7 +257,7 @@ it('validates conditional fields on store', function () {
     $payload = paintDevPayload([
         'context_payload' => array_merge(
             paintDevPayload()['context_payload'],
-            ['sustrato' => 'Otro', 'otro_sustrato' => '']
+            ['sustrato' => 'other', 'otro_sustrato' => '']
         ),
     ]);
 
@@ -265,6 +265,36 @@ it('validates conditional fields on store', function () {
         ->post(route('paint-development-requests.store'), $payload);
 
     $response->assertSessionHasErrors('context_payload.otro_sustrato');
+});
+
+it('accepts only the codes of each option list', function (string $field, mixed $value) {
+    $payload = paintDevPayload();
+    data_set($payload, $field, $value);
+
+    $this->actingAs($this->comercialUser)
+        ->post(route('paint-development-requests.store'), $payload)
+        ->assertSessionHasErrors($field);
+})->with([
+    'la etiqueta en vez del código' => ['context_payload.sustrato', 'Acero al carbono'],
+    'un código de otra lista' => ['performance_payload.brillo', 'smooth'],
+    'un valor inventado en una casilla' => ['context_payload.preparacion.0', '<script>x</script>'],
+    '«Sí» en vez de yes' => ['context_payload.pintura_existente', 'Sí'],
+]);
+
+it('stores codes and shows their labels in the detail', function () {
+    $this->actingAs($this->comercialUser)
+        ->post(route('paint-development-requests.store'), paintDevPayload())
+        ->assertRedirect();
+
+    $request = PaintDevelopmentRequest::query()->sole();
+
+    expect($request->context_payload['sustrato'])->toBe('carbon_steel')
+        ->and($request->specifications_payload['presentacion'])->toBe(['gallon', 'five_gallons']);
+
+    $this->actingAs($this->comercialUser)
+        ->get(route('paint-development-requests.show', $request))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('options.context_payload.sustrato.0', ['value' => 'carbon_steel', 'label' => 'Acero al carbono']));
 });
 
 it('validates temperature range on store', function () {

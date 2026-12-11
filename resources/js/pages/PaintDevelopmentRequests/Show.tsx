@@ -9,6 +9,11 @@ import { FormattedNumber } from '@/components/formatted-number';
 import { PageHeader } from '@/components/page-header';
 import { payloadFieldApplies } from '@/components/paint-development-requests/conditional-fields';
 import { isNumericPayloadValue } from '@/components/paint-development-requests/numeric-payload';
+import type {
+    PaintDevOption,
+    PaintDevOptionLists,
+    PaintDevPayloadKey,
+} from '@/components/paint-development-requests/types';
 import { StatusBadge } from '@/components/status-badge';
 
 import { Button } from '@/components/ui/button';
@@ -71,19 +76,28 @@ type Props = {
         updateStatus: boolean;
         submit: boolean;
     };
-    nextStatusOptions: { id: string; label: string }[];
+    nextStatusOptions: { value: string; label: string }[];
+    /** Las opciones cerradas del cuestionario: el JSON guarda el código y aquí se lee la etiqueta. */
+    options: PaintDevOptionLists;
 };
 
-function formatArrayValue(value: unknown): string {
+// La etiqueta de cada código en los campos con opciones; un valor fuera de la lista se muestra tal cual.
+function formatPayloadValue(
+    value: unknown,
+    options: PaintDevOption[] | undefined,
+): string {
+    const label = (item: unknown): string =>
+        options?.find((option) => option.value === item)?.label ?? String(item);
+
     if (Array.isArray(value)) {
-        return value.join(', ');
+        return value.map(label).join(', ');
     }
 
     if (value === null || value === undefined) {
         return '';
     }
 
-    return String(value);
+    return label(value);
 }
 
 // Una sección de respuestas, a todo el ancho y en dos columnas.
@@ -91,14 +105,12 @@ function PayloadSection({
     title,
     payloadKey,
     payload,
+    options,
 }: {
     title: string;
-    payloadKey:
-        | 'context_payload'
-        | 'performance_payload'
-        | 'application_payload'
-        | 'specifications_payload';
+    payloadKey: PaintDevPayloadKey;
     payload: Payload;
+    options: Record<string, PaintDevOption[]>;
 }) {
     return (
         <Card>
@@ -126,7 +138,13 @@ function PayloadSection({
                                             kind="quantity"
                                         />
                                     ) : (
-                                        formatArrayValue(value)
+                                        formatPayloadValue(
+                                            value,
+                                            // Solo las listas propias: una clave como «toString» no es una lista.
+                                            Object.hasOwn(options, key)
+                                                ? options[key]
+                                                : undefined,
+                                        )
                                     )
                                 }
                                 valueClassName="whitespace-pre-wrap"
@@ -142,6 +160,7 @@ export default function PaintDevelopmentRequestShow({
     request,
     can,
     nextStatusOptions,
+    options,
 }: Props) {
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
     // Con `useForm`, un 422 del servidor (transición que ya no aplica, notas muy largas) se muestra bajo su campo.
@@ -323,24 +342,28 @@ export default function PaintDevelopmentRequestShow({
                     title="1. Contexto — Proyecto, sustrato y exposición"
                     payloadKey="context_payload"
                     payload={request.context_payload}
+                    options={options.context_payload}
                 />
 
                 <PayloadSection
                     title="2. Desempeño — Función, resistencia y acabado"
                     payloadKey="performance_payload"
                     payload={request.performance_payload}
+                    options={options.performance_payload}
                 />
 
                 <PayloadSection
                     title="3. Aplicación — Método, espesores y tecnología"
                     payloadKey="application_payload"
                     payload={request.application_payload}
+                    options={options.application_payload}
                 />
 
                 <PayloadSection
                     title="4. Especificaciones — Control, suministro y aprobación"
                     payloadKey="specifications_payload"
                     payload={request.specifications_payload}
+                    options={options.specifications_payload}
                 />
             </div>
 
@@ -374,8 +397,8 @@ export default function PaintDevelopmentRequestShow({
                                     <SelectContent>
                                         {nextStatusOptions.map((opt) => (
                                             <SelectItem
-                                                key={opt.id}
-                                                value={opt.id}
+                                                key={opt.value}
+                                                value={opt.value}
                                             >
                                                 {opt.label}
                                             </SelectItem>

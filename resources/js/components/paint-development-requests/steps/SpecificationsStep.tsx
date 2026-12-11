@@ -2,12 +2,6 @@ import CheckboxGroup from '@/components/paint-development-requests/fields/Checkb
 import SelectField from '@/components/paint-development-requests/fields/SelectField';
 import TextAreaField from '@/components/paint-development-requests/fields/TextAreaField';
 import TextField from '@/components/paint-development-requests/fields/TextField';
-import {
-    presentacionOptions,
-    frecuenciaOptions,
-    metaCompetidorOptions,
-    formaAprobacionOptions,
-} from '@/components/paint-development-requests/options';
 import type { StepProps } from '@/components/paint-development-requests/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -31,6 +25,7 @@ function specArray(payload: Record<string, unknown>, key: string): string[] {
 
 export default function SpecificationsStep({
     data,
+    options,
     setPayload,
     errors,
 }: StepProps) {
@@ -140,7 +135,7 @@ export default function SpecificationsStep({
                                 v,
                             )
                         }
-                        options={presentacionOptions}
+                        options={options.presentacion}
                         required
                         error={errors['specifications_payload.presentacion']}
                     />
@@ -166,7 +161,7 @@ export default function SpecificationsStep({
                                 v,
                             )
                         }
-                        options={frecuenciaOptions}
+                        options={options.frecuencia}
                         required
                         error={errors['specifications_payload.frecuencia']}
                     />
@@ -223,7 +218,7 @@ export default function SpecificationsStep({
                                 v,
                             )
                         }
-                        options={metaCompetidorOptions}
+                        options={options.meta_competidor}
                         required
                         error={errors['specifications_payload.meta_competidor']}
                     />
@@ -279,7 +274,7 @@ export default function SpecificationsStep({
                                 v,
                             )
                         }
-                        options={formaAprobacionOptions}
+                        options={options.forma_aprobacion}
                         required
                         error={
                             errors['specifications_payload.forma_aprobacion']

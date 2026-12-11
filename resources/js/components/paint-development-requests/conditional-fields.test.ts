@@ -4,9 +4,9 @@ import { payloadFieldApplies } from '@/components/paint-development-requests/con
 
 describe('payloadFieldApplies: campos condicionales de la solicitud de I+D', () => {
     it.each([
-        ['otro_sustrato', 'sustrato', 'Otro', 'Acero'],
-        ['sistema_existente', 'pintura_existente', 'Sí', 'No'],
-        ['otra_tecnologia', 'tecnologia', 'Otra', 'Epóxica'],
+        ['otro_sustrato', 'sustrato', 'other', 'carbon_steel'],
+        ['sistema_existente', 'pintura_existente', 'yes', 'no'],
+        ['otra_tecnologia', 'tecnologia', 'other', 'epoxy'],
     ])(
         '%s aplica solo según %s',
         (field, source, requiredValue, otherValue) => {

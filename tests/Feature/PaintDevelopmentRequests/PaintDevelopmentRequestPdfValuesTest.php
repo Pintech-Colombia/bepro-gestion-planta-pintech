@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Requests\PaintDevelopmentRequests\StorePaintDevelopmentRequest;
 use App\Models\PaintDevelopmentRequest;
+use App\Support\PaintDevelopmentOptions;
 
 it('shows a zero as a value and formats the technical numbers', function () {
     expect(PaintDevelopmentRequest::displayPayloadValue('application_payload', 'voc', 0))->toBe('0')
@@ -20,6 +21,35 @@ it('leaves free text and text inside a numeric field as written', function () {
     expect(PaintDevelopmentRequest::displayPayloadValue('context_payload', 'sustrato', '1000'))->toBe('1000')
         ->and(PaintDevelopmentRequest::displayPayloadValue('application_payload', 'manos', '3,5,1'))->toBe('3,5,1')
         ->and(PaintDevelopmentRequest::displayPayloadValue('context_payload', 'preparacion', ['SA 2.5', 'St 3']))->toBe('SA 2.5, St 3');
+});
+
+it('shows the label of each option code, and an unknown value as written', function () {
+    expect(PaintDevelopmentRequest::displayPayloadValue('context_payload', 'sustrato', 'carbon_steel'))->toBe('Acero al carbono')
+        ->and(PaintDevelopmentRequest::displayPayloadValue('specifications_payload', 'presentacion', ['gallon', 'five_gallons']))
+        ->toBe('Galón, 5 galones')
+        ->and(PaintDevelopmentRequest::displayPayloadValue('context_payload', 'pintura_existente', 'yes'))->toBe('Sí')
+        ->and(PaintDevelopmentRequest::displayPayloadValue('context_payload', 'otro_sustrato', 'other'))->toBe('other');
+});
+
+it('validates every option list against its codes, and the conditions use those codes', function () {
+    $rules = (new StorePaintDevelopmentRequest)->rules();
+
+    foreach (PaintDevelopmentOptions::LISTS as $payload => $fields) {
+        foreach ($fields as $field => $options) {
+            $key = array_key_exists("{$payload}.{$field}.*", $rules) ? "{$payload}.{$field}.*" : "{$payload}.{$field}";
+
+            expect($rules)->toHaveKey($key)
+                ->and(collect($rules[$key])->map(fn (mixed $rule) => (string) $rule)->all())
+                ->toContain((string) PaintDevelopmentOptions::rule($payload, $field));
+        }
+    }
+
+    foreach (PaintDevelopmentRequest::CONDITIONAL_PAYLOAD_FIELDS as $field => $condition) {
+        $payload = collect(PaintDevelopmentRequest::PAYLOAD_FIELD_LABELS)->search(fn (array $labels) => array_key_exists($field, $labels));
+
+        expect(PaintDevelopmentOptions::LISTS[$payload][$condition['source']])->toHaveKey($condition['value'])
+            ->and($rules["{$payload}.{$field}"])->toContain("required_if:{$payload}.{$condition['source']},{$condition['value']}");
+    }
 });
 
 it('keeps the numeric fields the same as the validation rules and the form', function () {
@@ -72,12 +102,12 @@ it('defines a readable Spanish label for every validated payload field', functio
 
 it('filters conditional payload fields and groups short fields before full-width fields', function () {
     $rowsWhenHidden = PaintDevelopmentRequest::pdfPayloadRows('context_payload', [
-        'sustrato' => 'Acero al carbono',
+        'sustrato' => 'carbon_steel',
         'otro_sustrato' => '',
-        'estado_superficie' => 'Nueva / sin pintar',
-        'pintura_existente' => 'No',
+        'estado_superficie' => 'new_unpainted',
+        'pintura_existente' => 'no',
         'sistema_existente' => '',
-        'preparacion' => ['Chorro abrasivo', 'Limpieza / desengrase'],
+        'preparacion' => ['abrasive_blasting', 'cleaning_degreasing'],
         'temp_min' => '-5',
         'temp_max' => '80',
         'quimicos' => 'Salpicaduras de aceite',
@@ -96,9 +126,9 @@ it('filters conditional payload fields and groups short fields before full-width
         ->and($rowsWhenHidden[3][0]['full_width'])->toBeTrue();
 
     $rowsWhenShown = PaintDevelopmentRequest::pdfPayloadRows('context_payload', [
-        'sustrato' => 'Otro',
+        'sustrato' => 'other',
         'otro_sustrato' => 'Fibra de vidrio',
-        'pintura_existente' => 'Sí',
+        'pintura_existente' => 'yes',
         'sistema_existente' => 'Epóxico antiguo en dos capas',
     ]);
 
@@ -140,7 +170,7 @@ it('keeps conditional and full-width payload fields aligned with the frontend fo
 it('handles numeric payload keys without throwing a TypeError', function () {
     $rows = PaintDevelopmentRequest::pdfPayloadRows('context_payload', [
         0 => 'Valor con clave entera',
-        'sustrato' => 'Acero al carbono',
+        'sustrato' => 'carbon_steel',
     ]);
 
     $keys = collect($rows)->flatten(1)->pluck('key')->all();
