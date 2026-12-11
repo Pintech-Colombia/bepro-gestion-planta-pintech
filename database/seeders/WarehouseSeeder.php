@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\WarehouseType;
 use App\Models\Warehouse;
 use Illuminate\Database\Seeder;
 
@@ -27,14 +28,14 @@ class WarehouseSeeder extends Seeder
                 'name' => 'Planta Cali',
                 'city' => 'Cali',
                 'address' => 'Sede Principal Cali',
-                'type' => 'factory',
+                'type' => WarehouseType::Factory,
                 'is_active' => true,
             ],
             [
                 'name' => 'Bodega Neiva',
                 'city' => 'Neiva',
                 'address' => 'Sede Neiva',
-                'type' => 'storage',
+                'type' => WarehouseType::Storage,
                 'is_active' => true,
             ],
         ];

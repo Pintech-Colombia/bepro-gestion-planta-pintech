@@ -12,6 +12,16 @@ enum RemnantStatus: string implements HasTone
     case PartiallyConsumed = 'partially_consumed';
     case Consumed = 'consumed';
 
+    /**
+     * Estados con kilos disponibles: el saldo aún se puede consumir en una OP.
+     *
+     * @return array<int, self>
+     */
+    public static function withStock(): array
+    {
+        return [self::Available, self::PartiallyConsumed];
+    }
+
     public function label(): string
     {
         return match ($this) {

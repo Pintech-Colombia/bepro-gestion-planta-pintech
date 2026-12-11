@@ -95,7 +95,7 @@ class ProductionRemnant extends Model
      */
     public function scopeAvailable(Builder $query): void
     {
-        $query->whereIn('status', [RemnantStatus::Available, RemnantStatus::PartiallyConsumed]);
+        $query->whereIn('status', RemnantStatus::withStock());
     }
 
     public function sourceOrder(): BelongsTo

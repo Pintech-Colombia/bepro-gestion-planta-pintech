@@ -33,6 +33,16 @@ enum ProductionOrderStatus: string implements HasTone
      */
     public static function cancellable(): array
     {
+        return self::inPlant();
+    }
+
+    /**
+     * Estados en que la orden está en planta: se produce y aún no se entregó a revisión.
+     *
+     * @return array<int, self>
+     */
+    public static function inPlant(): array
+    {
         return [self::Pending, self::InProgress];
     }
 

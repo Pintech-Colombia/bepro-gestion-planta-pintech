@@ -59,11 +59,11 @@ class StoreInventoryMovementRequest extends FormRequest
             ],
             'batch_id' => ['nullable', 'integer', Rule::exists('inventory_batches', 'id')],
             'production_order_id' => ['prohibited'],
-            'type' => ['bail', 'required', Rule::in(['entry', 'exit'])],
+            'type' => ['bail', 'required', Rule::enum(InventoryMovementType::class)],
             'quantity' => ['bail', 'required', ...NumberType::Quantity->rules(), 'gt:0'],
             'cost_price' => [
                 'bail',
-                Rule::requiredIf(fn () => $this->input('type') === 'entry'),
+                Rule::requiredIf(fn () => $this->input('type') === InventoryMovementType::Entry->value),
                 'nullable',
                 // Con 2 decimales (P5-4) y mayor que 0: un lote a precio 0 abarata las OP que lo consumen (D3).
                 ...NumberType::Money->rules(),

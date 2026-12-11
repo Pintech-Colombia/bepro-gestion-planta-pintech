@@ -42,12 +42,12 @@ class SalesOrderPolicy
         }
 
         if ($user->can(Permission::SalesOrdersEdit->value)) {
-            return in_array($salesOrder->status, [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold, SalesOrderStatus::Pending], true);
+            return in_array($salesOrder->status, [...SalesOrderStatus::approvalQueue(), SalesOrderStatus::Pending], true);
         }
 
         return $user->can(Permission::SalesOrdersEditOwn->value)
             && (int) $salesOrder->created_by === $user->id
-            && in_array($salesOrder->status, [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold], true);
+            && in_array($salesOrder->status, SalesOrderStatus::approvalQueue(), true);
     }
 
     /**
@@ -64,7 +64,7 @@ class SalesOrderPolicy
      */
     public function approve(User $user, SalesOrder $salesOrder): bool
     {
-        return in_array($salesOrder->status, [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold], true)
+        return in_array($salesOrder->status, SalesOrderStatus::approvalQueue(), true)
             && $user->can(Permission::SalesOrdersApprove->value)
             && $this->canAccess($user, $salesOrder);
     }

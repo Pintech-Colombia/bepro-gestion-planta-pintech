@@ -136,7 +136,7 @@ class RemnantDrawdown
      */
     private function covers(ProductionRemnant $remnant, string $quantityKg): bool
     {
-        return in_array($remnant->status, [RemnantStatus::Available, RemnantStatus::PartiallyConsumed], true)
+        return in_array($remnant->status, RemnantStatus::withStock(), true)
             && $this->calculator->cmp($quantityKg, (string) $remnant->available_quantity_kg, 4) <= 0;
     }
 }

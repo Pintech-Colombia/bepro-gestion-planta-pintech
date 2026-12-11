@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Requests\Warehouses;
 
 use App\Enums\TextFormat;
+use App\Enums\WarehouseType;
 use App\Http\Requests\Concerns\NormalizesText;
 use App\Models\Warehouse;
 use App\Rules\UniqueIgnoringCase;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreWarehouseRequest extends FormRequest
 {
@@ -25,7 +27,7 @@ class StoreWarehouseRequest extends FormRequest
             'name' => ['bail', 'required', 'string', 'max:100', new UniqueIgnoringCase('warehouses', 'name')],
             'city' => ['bail', 'required', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
-            'type' => ['required', 'string', 'in:factory,storage'],
+            'type' => ['required', 'string', Rule::enum(WarehouseType::class)],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }
