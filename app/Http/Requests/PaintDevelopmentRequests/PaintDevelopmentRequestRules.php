@@ -6,6 +6,7 @@ namespace App\Http\Requests\PaintDevelopmentRequests;
 
 use App\Models\PaintDevelopmentRequest;
 use App\Rules\PlantDate;
+use App\Support\PaintDevelopmentOptions;
 
 trait PaintDevelopmentRequestRules
 {
@@ -63,34 +64,34 @@ trait PaintDevelopmentRequestRules
 
             // Contexto
             'context_payload' => ['required', 'array'],
-            'context_payload.sustrato' => ['required', 'string', 'max:255'],
-            'context_payload.estado_superficie' => ['required', 'string', 'max:255'],
-            'context_payload.otro_sustrato' => ['nullable', 'string', 'max:255', 'required_if:context_payload.sustrato,Otro'],
-            'context_payload.pintura_existente' => ['required', 'string', 'in:Sí,No,No se sabe'],
-            'context_payload.sistema_existente' => ['nullable', 'string', 'max:5000', 'required_if:context_payload.pintura_existente,Sí'],
+            'context_payload.sustrato' => ['required', 'string', PaintDevelopmentOptions::rule('context_payload', 'sustrato')],
+            'context_payload.estado_superficie' => ['required', 'string', PaintDevelopmentOptions::rule('context_payload', 'estado_superficie')],
+            'context_payload.otro_sustrato' => ['nullable', 'string', 'max:255', 'required_if:context_payload.sustrato,other'],
+            'context_payload.pintura_existente' => ['required', 'string', PaintDevelopmentOptions::rule('context_payload', 'pintura_existente')],
+            'context_payload.sistema_existente' => ['nullable', 'string', 'max:5000', 'required_if:context_payload.pintura_existente,yes'],
             'context_payload.preparacion' => ['required', 'array'],
-            'context_payload.preparacion.*' => ['string', 'max:255'],
+            'context_payload.preparacion.*' => ['string', PaintDevelopmentOptions::rule('context_payload', 'preparacion')],
             'context_payload.exposicion' => ['required', 'array'],
-            'context_payload.exposicion.*' => ['string', 'max:255'],
-            'context_payload.agua_humedad' => ['required', 'string', 'max:255'],
-            'context_payload.corrosividad' => ['nullable', 'string', 'max:255'],
+            'context_payload.exposicion.*' => ['string', PaintDevelopmentOptions::rule('context_payload', 'exposicion')],
+            'context_payload.agua_humedad' => ['required', 'string', PaintDevelopmentOptions::rule('context_payload', 'agua_humedad')],
+            'context_payload.corrosividad' => ['nullable', 'string', PaintDevelopmentOptions::rule('context_payload', 'corrosividad')],
             // De GNL y criogénicos (−196 °C) a siliconados y cerámicos de alta temperatura (650 a 1.000 °C).
             'context_payload.temp_min' => $this->technicalNumber('min:-200', '1000'),
             'context_payload.temp_max' => [
                 ...$this->technicalNumber('min:-200', '1000'),
                 $this->notBelow('context_payload.temp_min', __('La temperatura mínima no puede ser mayor que la máxima.')),
             ],
-            'context_payload.ciclos_termicos' => ['required', 'string', 'max:255'],
+            'context_payload.ciclos_termicos' => ['required', 'string', PaintDevelopmentOptions::rule('context_payload', 'ciclos_termicos')],
             'context_payload.quimicos' => ['nullable', 'string', 'max:5000'],
 
             // Desempeño
             'performance_payload' => ['required', 'array'],
             'performance_payload.funcion' => ['required', 'array'],
-            'performance_payload.funcion.*' => ['string', 'max:255'],
-            'performance_payload.vida_util' => ['required', 'string', 'max:255'],
-            'performance_payload.prioridad' => ['required', 'string', 'max:255'],
+            'performance_payload.funcion.*' => ['string', PaintDevelopmentOptions::rule('performance_payload', 'funcion')],
+            'performance_payload.vida_util' => ['required', 'string', PaintDevelopmentOptions::rule('performance_payload', 'vida_util')],
+            'performance_payload.prioridad' => ['required', 'string', PaintDevelopmentOptions::rule('performance_payload', 'prioridad')],
             'performance_payload.pruebas' => ['nullable', 'array'],
-            'performance_payload.pruebas.*' => ['string', 'max:255'],
+            'performance_payload.pruebas.*' => ['string', PaintDevelopmentOptions::rule('performance_payload', 'pruebas')],
             // Pull-off en psi (ASTM D4541): los equipos llegan a unos 3.500 psi con el dado de 20 mm.
             'performance_payload.adherencia_obj' => $this->technicalNumber('gt:0', '10000'),
             // Horas de cámara salina (ASTM B117 no fija duración; lo usual va de 24 a 5.000 h).
@@ -99,22 +100,22 @@ trait PaintDevelopmentRequestRules
             'performance_payload.indispensable' => ['required', 'string', 'max:5000'],
             'performance_payload.negociable' => ['nullable', 'string', 'max:5000'],
             'performance_payload.color' => ['required', 'string', 'max:255'],
-            'performance_payload.brillo' => ['required', 'string', 'max:255'],
-            'performance_payload.textura' => ['required', 'string', 'max:255'],
-            'performance_payload.cubricion' => ['required', 'string', 'max:255'],
+            'performance_payload.brillo' => ['required', 'string', PaintDevelopmentOptions::rule('performance_payload', 'brillo')],
+            'performance_payload.textura' => ['required', 'string', PaintDevelopmentOptions::rule('performance_payload', 'textura')],
+            'performance_payload.cubricion' => ['required', 'string', PaintDevelopmentOptions::rule('performance_payload', 'cubricion')],
             // Tolerancia de color: de negro a blanco hay ΔE = 100. 0 no es una tolerancia que se pueda medir.
             'performance_payload.delta_e' => $this->technicalNumber('gt:0', '100'),
-            'performance_payload.retencion' => ['required', 'string', 'max:255'],
+            'performance_payload.retencion' => ['required', 'string', PaintDevelopmentOptions::rule('performance_payload', 'retencion')],
             'performance_payload.acabado_ref' => ['nullable', 'string', 'max:5000'],
 
             // Aplicación
             'application_payload' => ['required', 'array'],
             'application_payload.metodo' => ['required', 'array'],
-            'application_payload.metodo.*' => ['string', 'max:255'],
+            'application_payload.metodo.*' => ['string', PaintDevelopmentOptions::rule('application_payload', 'metodo')],
             // Hay productos que se aplican sobre superficies calientes, hasta 200 a 250 °C.
             'application_payload.temp_aplicacion' => $this->technicalNumber('min:-30', '250'),
             'application_payload.humedad_aplicacion' => $this->technicalNumber('min:0', '100'),
-            'application_payload.geometria' => ['required', 'string', 'max:255'],
+            'application_payload.geometria' => ['required', 'string', PaintDevelopmentOptions::rule('application_payload', 'geometria')],
             // Mils por mano: un intumescente epóxico llega a unos 790 mils (20 mm) en una sola mano.
             'application_payload.dft_min' => $this->technicalNumber('gt:0', '1200'),
             'application_payload.dft_max' => [
@@ -124,21 +125,21 @@ trait PaintDevelopmentRequestRules
             'application_payload.manos' => ['required', 'integer', 'min:1', 'max:20'],
             'application_payload.repinte' => ['required', 'string', 'max:255'],
             'application_payload.servicio' => ['required', 'string', 'max:255'],
-            'application_payload.antidescuelgue' => ['required', 'string', 'max:255'],
+            'application_payload.antidescuelgue' => ['required', 'string', PaintDevelopmentOptions::rule('application_payload', 'antidescuelgue')],
             'application_payload.equipo_detalle' => ['nullable', 'string', 'max:5000'],
-            'application_payload.vehiculo' => ['required', 'string', 'max:255'],
-            'application_payload.tecnologia' => ['required', 'string', 'max:255'],
-            'application_payload.otra_tecnologia' => ['nullable', 'string', 'max:255', 'required_if:application_payload.tecnologia,Otra'],
-            'application_payload.componentes' => ['required', 'string', 'max:255'],
-            'application_payload.relacion_mezcla' => ['nullable', 'string', 'max:255'],
+            'application_payload.vehiculo' => ['required', 'string', PaintDevelopmentOptions::rule('application_payload', 'vehiculo')],
+            'application_payload.tecnologia' => ['required', 'string', PaintDevelopmentOptions::rule('application_payload', 'tecnologia')],
+            'application_payload.otra_tecnologia' => ['nullable', 'string', 'max:255', 'required_if:application_payload.tecnologia,other'],
+            'application_payload.componentes' => ['required', 'string', PaintDevelopmentOptions::rule('application_payload', 'componentes')],
+            'application_payload.relacion_mezcla' => ['nullable', 'string', PaintDevelopmentOptions::rule('application_payload', 'relacion_mezcla')],
             // Minutos: el de un bicomponente va de minutos a unas 8 horas. Un monocomponente lo deja vacío.
             'application_payload.pot_life' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'application_payload.solidos_vol' => $this->technicalNumber('min:0', '100'),
-            'application_payload.ajustador' => ['required', 'string', 'max:255'],
+            'application_payload.ajustador' => ['required', 'string', PaintDevelopmentOptions::rule('application_payload', 'ajustador')],
             // g/L: 0 es un producto sin VOC; un solvente puro ronda 880.
             'application_payload.voc' => $this->technicalNumber('min:0', '1000'),
             'application_payload.restricciones' => ['nullable', 'array'],
-            'application_payload.restricciones.*' => ['string', 'max:255'],
+            'application_payload.restricciones.*' => ['string', PaintDevelopmentOptions::rule('application_payload', 'restricciones')],
             'application_payload.sistema_capas' => ['required', 'string', 'max:5000'],
 
             // Especificaciones
@@ -150,17 +151,17 @@ trait PaintDevelopmentRequestRules
             'specifications_payload.secados' => ['required', 'string', 'max:5000'],
             'specifications_payload.estabilidad' => ['required', 'string', 'max:5000'],
             'specifications_payload.presentacion' => ['required', 'array'],
-            'specifications_payload.presentacion.*' => ['string', 'max:255'],
+            'specifications_payload.presentacion.*' => ['string', PaintDevelopmentOptions::rule('specifications_payload', 'presentacion')],
             'specifications_payload.consumo' => ['required', 'string', 'max:255'],
-            'specifications_payload.frecuencia' => ['required', 'string', 'max:255'],
+            'specifications_payload.frecuencia' => ['required', 'string', PaintDevelopmentOptions::rule('specifications_payload', 'frecuencia')],
             'specifications_payload.almacenamiento' => ['nullable', 'string', 'max:5000'],
             'specifications_payload.kit_ab' => ['nullable', 'string', 'max:5000'],
             'specifications_payload.competidor' => ['nullable', 'string', 'max:255'],
-            'specifications_payload.meta_competidor' => ['required', 'string', 'max:255'],
+            'specifications_payload.meta_competidor' => ['required', 'string', PaintDevelopmentOptions::rule('specifications_payload', 'meta_competidor')],
             'specifications_payload.costo_objetivo' => ['required', 'string', 'max:255'],
             'specifications_payload.cantidad_prueba' => ['required', 'string', 'max:255'],
             'specifications_payload.aprobador' => ['required', 'string', 'max:255'],
-            'specifications_payload.forma_aprobacion' => ['required', 'string', 'max:255'],
+            'specifications_payload.forma_aprobacion' => ['required', 'string', PaintDevelopmentOptions::rule('specifications_payload', 'forma_aprobacion')],
             'specifications_payload.criterios_aprobacion' => ['required', 'string', 'max:5000'],
             'specifications_payload.observaciones' => ['nullable', 'string', 'max:5000'],
         ];

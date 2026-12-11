@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 
 import PaintDevelopmentRequestForm from '@/components/paint-development-requests/PaintDevelopmentRequestForm';
+import type { PaintDevOptionLists } from '@/components/paint-development-requests/types';
 import {
     create as requestsCreate,
     index as requestsIndex,
@@ -9,8 +10,10 @@ import {
 
 export default function PaintDevelopmentRequestCreate({
     canSubmit,
+    options,
 }: {
     canSubmit: boolean;
+    options: PaintDevOptionLists;
 }) {
     return (
         <>
@@ -24,6 +27,7 @@ export default function PaintDevelopmentRequestCreate({
                 saveLabel="Guardar borrador"
                 submitLabel="Guardar y enviar"
                 canSubmit={canSubmit}
+                options={options}
             />
         </>
     );

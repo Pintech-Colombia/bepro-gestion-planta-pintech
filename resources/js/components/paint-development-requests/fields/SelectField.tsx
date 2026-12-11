@@ -1,4 +1,5 @@
 import { FormField } from '@/components/form-field';
+import type { PaintDevOption } from '@/components/paint-development-requests/types';
 
 type Props = {
     /** El `id` del campo: igual a la llave del error, para que el foco llegue a él ante un 422. */
@@ -6,7 +7,7 @@ type Props = {
     label: string;
     value: string;
     onChange: (value: string) => void;
-    options: string[];
+    options: PaintDevOption[];
     placeholder?: string;
     required?: boolean;
     error?: string;
@@ -31,8 +32,8 @@ export default function SelectField({
             >
                 <option value="">{placeholder}</option>
                 {options.map((o) => (
-                    <option key={o} value={o}>
-                        {o}
+                    <option key={o.value} value={o.value}>
+                        {o.label}
                     </option>
                 ))}
             </select>
