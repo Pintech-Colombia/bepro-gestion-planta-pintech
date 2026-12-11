@@ -32,7 +32,7 @@ class AlertService
     }
 
     /**
-     * @return array{stock_bajo: int, vencimiento_proximo: int, variacion_precio: int, paint_development_request: int, sobreconsumo: int, fallo_recalculo: int, sicoq: int}
+     * @return array{low_stock: int, upcoming_expiration: int, price_variation: int, paint_development_request: int, overconsumption: int, recalculation_failure: int, sicoq: int}
      */
     public function unresolvedBreakdown(?User $user): array
     {
@@ -44,12 +44,12 @@ class AlertService
             ->pluck('total', 'type');
 
         return [
-            'stock_bajo' => (int) ($counts[AlertType::StockBajo->value] ?? 0),
-            'vencimiento_proximo' => (int) ($counts[AlertType::VencimientoProximo->value] ?? 0),
-            'variacion_precio' => (int) ($counts[AlertType::VariacionPrecio->value] ?? 0),
+            'low_stock' => (int) ($counts[AlertType::LowStock->value] ?? 0),
+            'upcoming_expiration' => (int) ($counts[AlertType::UpcomingExpiration->value] ?? 0),
+            'price_variation' => (int) ($counts[AlertType::PriceVariation->value] ?? 0),
             'paint_development_request' => (int) ($counts[AlertType::PaintDevelopmentRequest->value] ?? 0),
-            'sobreconsumo' => (int) ($counts[AlertType::Sobreconsumo->value] ?? 0),
-            'fallo_recalculo' => (int) ($counts[AlertType::FalloRecalculo->value] ?? 0),
+            'overconsumption' => (int) ($counts[AlertType::Overconsumption->value] ?? 0),
+            'recalculation_failure' => (int) ($counts[AlertType::RecalculationFailure->value] ?? 0),
             'sicoq' => (int) ($counts[AlertType::Sicoq->value] ?? 0),
         ];
     }
@@ -97,7 +97,7 @@ class AlertService
             ->find($rawMaterialId);
 
         if ($rawMaterial === null || ! $rawMaterial->is_active || ! $rawMaterial->tracks_inventory) {
-            $this->autoResolveActive(AlertType::StockBajo, $rawMaterialId, null);
+            $this->autoResolveActive(AlertType::LowStock, $rawMaterialId, null);
 
             return;
         }
@@ -109,14 +109,14 @@ class AlertService
             ! $this->calculator->isPositive($minimumStock)
             || $this->calculator->cmp($availableStock, $minimumStock) > 0
         ) {
-            $this->autoResolveActive(AlertType::StockBajo, $rawMaterialId, null);
+            $this->autoResolveActive(AlertType::LowStock, $rawMaterialId, null);
 
             return;
         }
 
         $severity = $this->calculator->cmp($availableStock, '0') <= 0
-            ? AlertSeverity::Alta
-            : AlertSeverity::Media;
+            ? AlertSeverity::High
+            : AlertSeverity::Medium;
 
         $message = sprintf(
             '%s: stock bajo (%s / mínimo %s)',
@@ -126,7 +126,7 @@ class AlertService
         );
 
         $this->createOrRefresh(
-            type: AlertType::StockBajo,
+            type: AlertType::LowStock,
             rawMaterialId: $rawMaterialId,
             batchId: null,
             severity: $severity,
@@ -153,7 +153,7 @@ class AlertService
             || $batch->expiry_date === null
             || ! $this->calculator->isPositive((string) $batch->remaining_quantity)
         ) {
-            $this->autoResolveActive(AlertType::VencimientoProximo, (int) $batch->raw_material_id, (int) $batch->id);
+            $this->autoResolveActive(AlertType::UpcomingExpiration, (int) $batch->raw_material_id, (int) $batch->id);
 
             return;
         }
@@ -166,7 +166,7 @@ class AlertService
         $thresholdDate = $today->copy()->addDays($alertDays);
 
         if ($expiryDate->greaterThan($thresholdDate)) {
-            $this->autoResolveActive(AlertType::VencimientoProximo, (int) $batch->raw_material_id, (int) $batch->id);
+            $this->autoResolveActive(AlertType::UpcomingExpiration, (int) $batch->raw_material_id, (int) $batch->id);
 
             return;
         }
@@ -182,7 +182,7 @@ class AlertService
                 $lotLabel,
                 $expiryDate->format('d/m/Y'),
             );
-            $severity = AlertSeverity::Alta;
+            $severity = AlertSeverity::High;
         } else {
             $message = sprintf(
                 '%s lote %s vence el %s',
@@ -190,11 +190,11 @@ class AlertService
                 $lotLabel,
                 $expiryDate->format('d/m/Y'),
             );
-            $severity = AlertSeverity::Media;
+            $severity = AlertSeverity::Medium;
         }
 
         $this->createOrRefresh(
-            type: AlertType::VencimientoProximo,
+            type: AlertType::UpcomingExpiration,
             rawMaterialId: (int) $batch->raw_material_id,
             batchId: (int) $batch->id,
             severity: $severity,
@@ -259,11 +259,11 @@ class AlertService
         );
 
         $severity = $this->calculator->cmp($variationPercentage, $this->calculator->mul($threshold, '2', 4)) >= 0
-            ? AlertSeverity::Alta
-            : AlertSeverity::Media;
+            ? AlertSeverity::High
+            : AlertSeverity::Medium;
 
         $this->createOrRefresh(
-            type: AlertType::VariacionPrecio,
+            type: AlertType::PriceVariation,
             rawMaterialId: (int) $rawMaterial->id,
             batchId: null,
             severity: $severity,
@@ -320,10 +320,10 @@ class AlertService
         }
 
         $this->announce(Alert::create([
-            'type' => AlertType::FalloRecalculo,
+            'type' => AlertType::RecalculationFailure,
             'raw_material_id' => $rawMaterialId,
             'source_key' => $sourceKey,
-            'severity' => AlertSeverity::Media,
+            'severity' => AlertSeverity::Medium,
             'message' => $message,
             'is_resolved' => false,
         ]));
@@ -466,7 +466,7 @@ class AlertService
             'batch_id' => $movement->production_order_id === null && $movement->shrink_wrap_id === null ? $movement->batch_id : null,
             'production_order_id' => $movement->production_order_id,
             'source_key' => $sourceKey,
-            'severity' => AlertSeverity::Media,
+            'severity' => AlertSeverity::Medium,
             'message' => $message,
             'is_resolved' => false,
         ]));
@@ -571,7 +571,7 @@ class AlertService
     private function activeRecalculationFailures(): Builder
     {
         return Alert::query()
-            ->where('type', AlertType::FalloRecalculo)
+            ->where('type', AlertType::RecalculationFailure)
             ->where('is_resolved', false);
     }
 

@@ -966,7 +966,7 @@ Alertas (visibles según el permiso de su tipo).
 | `batch_id` | BIGINT | sí | FK → `inventory_batches` (CASCADE) |
 | `production_order_id` | BIGINT | sí | FK → `production_orders` (RESTRICT), con índice. La alerta de sobreconsumo (una por OP) |
 | `source_key` | VARCHAR(100) | sí | Origen de la alerta cuando no basta con la MP, el lote o la OP: `recalc:<tipo>:<id>` en los fallos de recálculo. Índice con `is_resolved` |
-| `severity` | VARCHAR(255) |  | default `media` |
+| `severity` | VARCHAR(255) |  | default `medium` |
 | `message` | TEXT |  |  |
 | `is_resolved` | BOOLEAN |  | default `false` |
 | `resolved_by` | BIGINT | sí | FK → `users` (RESTRICT) |
@@ -1146,14 +1146,13 @@ antiguos cuando haga falta.
 
 Las columnas de estado y tipo se guardan como `VARCHAR` y el modelo las castea a su enum (con `label()` en español).
 En PostgreSQL cada una tiene un `CHECK` llamado `{tabla}_{columna}_check` con los valores del enum (SQLite no los
-garantiza). `EnumCheckConstraintsTest` comprueba que coincidan y que toda columna con cast a un enum tenga el suyo; la
-única pendiente es `alerts.type`. Agregar o quitar un caso exige una migración nueva que quite y vuelva a crear el
+garantiza). `EnumCheckConstraintsTest` comprueba que coincidan y que toda columna con cast a un enum tenga el suyo. Agregar o quitar un caso exige una migración nueva que quite y vuelva a crear el
 `CHECK` (quitar un caso, además, reasignar antes las filas que lo usan).
 
 | Enum | Columna(s) | Valores |
 | --- | --- | --- |
-| `AlertType` | `alerts.type` | stock_bajo, vencimiento_proximo, variacion_precio, paint_development_request, sobreconsumo, fallo_recalculo, sicoq (sin CHECK todavía) |
-| `AlertSeverity` | `alerts.severity` | baja, media, alta |
+| `AlertType` | `alerts.type` | low_stock, upcoming_expiration, price_variation, paint_development_request, overconsumption, recalculation_failure, sicoq |
+| `AlertSeverity` | `alerts.severity` | low, medium, high |
 | `WarehouseType` | `warehouses.type` | factory, storage |
 | `RawMaterialType` | `raw_material_categories.type` | chemical, container, label, secondary_packaging |
 | `InventoryMovementType` | `inventory_movements.type`, `finished_inventory_movements.type` | entry, exit |

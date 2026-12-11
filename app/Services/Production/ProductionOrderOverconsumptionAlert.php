@@ -48,8 +48,8 @@ class ProductionOrderOverconsumptionAlert
             $row['excess_percentage'],
             $this->calculator->mul($row['tolerance_percentage'], '2', 4),
         ) >= 0)
-            ? AlertSeverity::Alta
-            : AlertSeverity::Media;
+            ? AlertSeverity::High
+            : AlertSeverity::Medium;
 
         $materials = collect($rows)->map(function (array $row): string {
             $unit = $row['unit'] !== null ? " {$row['unit']}" : '';
@@ -78,7 +78,7 @@ class ProductionOrderOverconsumptionAlert
             $message .= ' '.$margin.'.';
         }
 
-        $this->alertService->raiseForProductionOrder(AlertType::Sobreconsumo, (int) $order->id, $severity, $message);
+        $this->alertService->raiseForProductionOrder(AlertType::Overconsumption, (int) $order->id, $severity, $message);
     }
 
     /**

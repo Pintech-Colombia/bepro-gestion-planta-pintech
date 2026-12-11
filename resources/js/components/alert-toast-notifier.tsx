@@ -4,17 +4,18 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { index as alertsIndex } from '@/routes/alerts';
 import type { NewAlert } from '@/types';
+import type { AlertSeverity } from '@/types/enums';
 
 /** Las alertas recientes (campana) traen más campos; la notificación usa solo estos. */
 type AlertToast = NewAlert;
 
 const STORAGE_KEY = 'pintech_seen_alert_ids';
 
-function severityAccent(severity: string): string {
+function severityAccent(severity: AlertSeverity): string {
     switch (severity) {
-        case 'alta':
+        case 'high':
             return 'border-l-red-500 dark:border-l-red-500';
-        case 'media':
+        case 'medium':
             return 'border-l-amber-500 dark:border-l-amber-500';
         default:
             return 'border-l-slate-500 dark:border-l-slate-400';

@@ -7,15 +7,15 @@
 /** Tono de una pastilla de estado (DESIGN.md §4). */
 export type Tone = 'neutral' | 'info' | 'warning' | 'success' | 'danger';
 
-export type AlertSeverity = 'baja' | 'media' | 'alta';
+export type AlertSeverity = 'low' | 'medium' | 'high';
 
 export type AlertType =
-    | 'stock_bajo'
-    | 'vencimiento_proximo'
-    | 'variacion_precio'
+    | 'low_stock'
+    | 'upcoming_expiration'
+    | 'price_variation'
     | 'paint_development_request'
-    | 'sobreconsumo'
-    | 'fallo_recalculo'
+    | 'overconsumption'
+    | 'recalculation_failure'
     | 'sicoq';
 
 export type FinishedInventoryMovementReason =

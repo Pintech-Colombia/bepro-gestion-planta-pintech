@@ -14,9 +14,9 @@ use Inertia\Testing\AssertableInertia as Assert;
  */
 beforeEach(function (): void {
     $this->alert = Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => RawMaterial::factory()->create(['code' => 'MP-BELL-01'])->id,
-        'severity' => AlertSeverity::Alta,
+        'severity' => AlertSeverity::High,
         'message' => 'MP-BELL-01: stock bajo (1 / mínimo 5)',
     ]);
 });
@@ -30,7 +30,7 @@ it('entrega las alertas pendientes a quien tiene alerts.view', function () {
             ->where('unresolvedAlertsCount', 1)
             ->has('recentAlerts', 1, fn (Assert $alert) => $alert
                 ->where('id', $this->alert->id)
-                ->where('severity', AlertSeverity::Alta->value)
+                ->where('severity', AlertSeverity::High->value)
                 ->where('message', 'MP-BELL-01: stock bajo (1 / mínimo 5)')
                 ->etc()));
 });

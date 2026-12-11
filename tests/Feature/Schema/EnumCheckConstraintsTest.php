@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AlertSeverity;
+use App\Enums\AlertType;
 use App\Enums\FinishedInventoryMovementReason;
 use App\Enums\FormulaLineCostingBasis;
 use App\Enums\InventoryMovementType;
@@ -34,6 +35,7 @@ function enumCheckColumns(): array
 {
     return [
         'alerts.severity' => AlertSeverity::cases(),
+        'alerts.type' => AlertType::cases(),
         'finished_inventory_movements.reason' => FinishedInventoryMovementReason::cases(),
         'finished_inventory_movements.type' => InventoryMovementType::cases(),
         'formula_details.costing_basis' => FormulaLineCostingBasis::cases(),
@@ -64,9 +66,7 @@ function enumCheckColumns(): array
  */
 function enumColumnsWithoutCheck(): array
 {
-    return [
-        'alerts.type' => 'El CHECK llega con el paso de los valores al inglés (auditoría de enums, PR 4)',
-    ];
+    return [];
 }
 
 /**

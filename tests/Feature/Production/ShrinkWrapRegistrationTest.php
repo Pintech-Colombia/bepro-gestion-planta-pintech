@@ -222,7 +222,7 @@ it('avisa con una alerta cuando el termoencogido deja una materia prima bajo su 
 
     $this->post(route('production.shrink-wraps.store'), shrinkWrapPayload())->assertSessionHasNoErrors();
 
-    expect(Alert::query()->where('type', AlertType::StockBajo)->where('raw_material_id', $this->bag->id)->where('is_resolved', false)->exists())
+    expect(Alert::query()->where('type', AlertType::LowStock)->where('raw_material_id', $this->bag->id)->where('is_resolved', false)->exists())
         ->toBeTrue();
 });
 

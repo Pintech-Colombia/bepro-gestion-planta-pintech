@@ -88,8 +88,8 @@ test('it creates a low stock alert when available stock is at or below minimum',
     $alert = Alert::query()->first();
 
     expect($alert)->not->toBeNull()
-        ->and($alert->type)->toBe(AlertType::StockBajo)
-        ->and($alert->severity)->toBe(AlertSeverity::Media)
+        ->and($alert->type)->toBe(AlertType::LowStock)
+        ->and($alert->severity)->toBe(AlertSeverity::Medium)
         ->and($alert->message)->toBe("{$rawMaterial->code}: stock bajo (1.200,5 / mínimo 2.000)");
 });
 
@@ -136,7 +136,7 @@ test('it creates expiry alerts for batches within alert window', function (): vo
     $alert = Alert::query()->first();
 
     expect($alert)->not->toBeNull()
-        ->and($alert->type)->toBe(AlertType::VencimientoProximo)
+        ->and($alert->type)->toBe(AlertType::UpcomingExpiration)
         ->and($alert->batch_id)->toBe($batch->id)
         ->and($alert->message)->toContain('vence el');
 
@@ -163,7 +163,7 @@ test('it measures the expiry window from the plant day', function (string $expir
 
     $this->alertService->evaluateBatchExpiry((int) $batch->id);
 
-    $alert = Alert::query()->where('type', AlertType::VencimientoProximo)->where('is_resolved', false)->first();
+    $alert = Alert::query()->where('type', AlertType::UpcomingExpiration)->where('is_resolved', false)->first();
 
     if ($severity === null) {
         expect($alert)->toBeNull();
@@ -175,9 +175,9 @@ test('it measures the expiry window from the plant day', function (string $expir
 
     Carbon::setTestNow();
 })->with([
-    'venció ayer' => ['2026-10-12', AlertSeverity::Alta, 'vencido desde 12/10/2026'],
-    'vence hoy' => ['2026-10-13', AlertSeverity::Media, 'vence el 13/10/2026'],
-    'vence justo en el umbral' => ['2026-10-28', AlertSeverity::Media, 'vence el 28/10/2026'],
+    'venció ayer' => ['2026-10-12', AlertSeverity::High, 'vencido desde 12/10/2026'],
+    'vence hoy' => ['2026-10-13', AlertSeverity::Medium, 'vence el 13/10/2026'],
+    'vence justo en el umbral' => ['2026-10-28', AlertSeverity::Medium, 'vence el 28/10/2026'],
     'un día después del umbral' => ['2026-10-29', null, null],
 ]);
 
@@ -201,7 +201,7 @@ test('it creates price variation alert only for materials with configured thresh
     $alert = Alert::query()->first();
 
     expect($alert)->not->toBeNull()
-        ->and($alert->type)->toBe(AlertType::VariacionPrecio)
+        ->and($alert->type)->toBe(AlertType::PriceVariation)
         ->and($alert->message)->toBe("{$rawMaterial->code}: {$variation}");
 })->with([
     'sube' => ['1500.6000', '+20% ($1.250,5 → $1.500,6)'],
@@ -241,7 +241,7 @@ test('it creates price variation alert via async job when reference price change
     );
 
     expect(Alert::query()
-        ->where('type', AlertType::VariacionPrecio)
+        ->where('type', AlertType::PriceVariation)
         ->where('is_resolved', false)
         ->exists())->toBeTrue();
 });
@@ -268,7 +268,7 @@ test('it generates low stock alert after inventory exit movement', function (): 
     ], (int) $this->admin->id);
 
     expect(Alert::query()
-        ->where('type', AlertType::StockBajo)
+        ->where('type', AlertType::LowStock)
         ->where('is_resolved', false)
         ->exists())->toBeTrue();
 });
@@ -277,9 +277,9 @@ test('admin can view alerts index and resolve an alert', function (): void {
     $rawMaterial = createRawMaterialForAlerts();
 
     $alert = Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $rawMaterial->id,
-        'severity' => AlertSeverity::Media,
+        'severity' => AlertSeverity::Medium,
         'message' => 'Alerta de prueba',
     ]);
 
@@ -306,9 +306,9 @@ test('produccion can view and resolve the alerts it sees', function (): void {
     $rawMaterial = createRawMaterialForAlerts();
 
     $alert = Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $rawMaterial->id,
-        'severity' => AlertSeverity::Media,
+        'severity' => AlertSeverity::Medium,
         'message' => 'Alerta de prueba',
     ]);
 
@@ -349,7 +349,7 @@ test('expiry scan command processes batches', function (): void {
 
     $this->artisan('alerts:check-expiry')->assertSuccessful();
 
-    expect(Alert::query()->where('type', AlertType::VencimientoProximo)->count())->toBe(1);
+    expect(Alert::query()->where('type', AlertType::UpcomingExpiration)->count())->toBe(1);
 
     Carbon::setTestNow();
 });

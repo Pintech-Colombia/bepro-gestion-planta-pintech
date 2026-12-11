@@ -8,23 +8,23 @@ use App\Enums\Contracts\HasTone;
 
 enum AlertType: string implements HasTone
 {
-    case StockBajo = 'stock_bajo';
-    case VencimientoProximo = 'vencimiento_proximo';
-    case VariacionPrecio = 'variacion_precio';
+    case LowStock = 'low_stock';
+    case UpcomingExpiration = 'upcoming_expiration';
+    case PriceVariation = 'price_variation';
     case PaintDevelopmentRequest = 'paint_development_request';
-    case Sobreconsumo = 'sobreconsumo';
-    case FalloRecalculo = 'fallo_recalculo';
+    case Overconsumption = 'overconsumption';
+    case RecalculationFailure = 'recalculation_failure';
     case Sicoq = 'sicoq';
 
     public function label(): string
     {
         return match ($this) {
-            self::StockBajo => __('Stock bajo'),
-            self::VencimientoProximo => __('Vencimiento próximo'),
-            self::VariacionPrecio => __('Variación de precio'),
+            self::LowStock => __('Stock bajo'),
+            self::UpcomingExpiration => __('Vencimiento próximo'),
+            self::PriceVariation => __('Variación de precio'),
             self::PaintDevelopmentRequest => __('Solicitud de desarrollo de pintura'),
-            self::Sobreconsumo => __('Sobreconsumo'),
-            self::FalloRecalculo => __('Fallo de recálculo'),
+            self::Overconsumption => __('Sobreconsumo'),
+            self::RecalculationFailure => __('Fallo de recálculo'),
             self::Sicoq => __('Registrar en SICOQ'),
         };
     }
@@ -35,12 +35,12 @@ enum AlertType: string implements HasTone
     public function tone(): Tone
     {
         return match ($this) {
-            self::StockBajo,
-            self::VencimientoProximo,
-            self::VariacionPrecio,
+            self::LowStock,
+            self::UpcomingExpiration,
+            self::PriceVariation,
             self::PaintDevelopmentRequest,
-            self::Sobreconsumo,
-            self::FalloRecalculo,
+            self::Overconsumption,
+            self::RecalculationFailure,
             self::Sicoq => Tone::Neutral,
         };
     }
@@ -52,16 +52,16 @@ enum AlertType: string implements HasTone
     public function requiredPermission(): Permission
     {
         return match ($this) {
-            self::StockBajo,
-            self::VencimientoProximo => Permission::RawMaterialsView,
+            self::LowStock,
+            self::UpcomingExpiration => Permission::RawMaterialsView,
             // El mensaje lleva el precio anterior y el nuevo de la materia prima: es costo.
-            self::VariacionPrecio => Permission::CostsView,
+            self::PriceVariation => Permission::CostsView,
             // El mensaje lleva el cliente de una solicitud que puede no ser propia.
             self::PaintDevelopmentRequest => Permission::PaintDevelopmentRequestsViewAll,
             // El mensaje lleva el costo del exceso y el margen real de la OP.
-            self::Sobreconsumo => Permission::CostsView,
+            self::Overconsumption => Permission::CostsView,
             // Lo que quedó sin recalcular es un precio o un costo.
-            self::FalloRecalculo => Permission::CostsView,
+            self::RecalculationFailure => Permission::CostsView,
             // Solo a quien registra los movimientos de las sustancias controladas en SICOQ.
             self::Sicoq => Permission::RawMaterialsReceiveSicoqAlerts,
         };
