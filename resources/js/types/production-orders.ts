@@ -184,7 +184,6 @@ export type ProductionOrderRemnant = {
     kg_per_product_unit: FormNumberValue;
     unit_cost?: FormNumberValue | null;
     status: RemnantStatus;
-    status_label: string;
 };
 
 /**

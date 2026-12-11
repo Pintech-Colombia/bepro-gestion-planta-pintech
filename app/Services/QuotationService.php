@@ -224,7 +224,7 @@ class QuotationService
                 ]);
             }
 
-            if (! in_array($status, $lockedQuotation->status->nextTransitions(), true)) {
+            if (! $lockedQuotation->status->canTransitionTo($status)) {
                 throw ValidationException::withMessages([
                     'status' => __('La transición de estado no es válida.'),
                 ]);

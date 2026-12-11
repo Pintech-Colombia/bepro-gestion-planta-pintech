@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
+
 /**
  * Mediciones de calidad de una pintura. El rango de referencia del producto y lo que se mide en la OP son el mismo
  * dato, así que comparten tipo (`NumberType::Quality`, un decimal) y tope (auditoría 3.6: PRD-01, D-PRD3).
  */
-enum QualityMeasurement
+enum QualityMeasurement implements HasLabel
 {
     /** Viscosidad en unidades Krebs (KU). */
     case Viscosity;

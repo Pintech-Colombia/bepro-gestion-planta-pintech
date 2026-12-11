@@ -54,11 +54,9 @@ type SalesOrderDetail = {
         phone: string | null;
     };
     status: SalesOrderStatus;
-    status_label: string;
     /** La huella de las líneas que se muestran (`SalesOrder::linesVersion`); aprobar la devuelve. */
     lines_version: string;
     priority: SalesOrderPriority;
-    priority_label: string;
     required_date: string | null;
     estimated_delivery_date: string | null;
     notes: string | null;

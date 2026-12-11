@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
+
 /**
  * Tipo de insumo de una categoría de materia prima: le dice al sistema dónde se usa cada materia prima. Las categorías
  * (Resinas, Solventes, Envases metálicos, Bandejas…) las crea el usuario; el tipo es fijo porque de él depende qué ofrece
  * cada selector. Sustituye a reconocer los envases por el nombre de su categoría.
  */
-enum RawMaterialType: string
+enum RawMaterialType: string implements HasLabel
 {
     /** Entra en las fórmulas. */
     case Chemical = 'chemical';

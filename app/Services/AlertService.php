@@ -58,9 +58,7 @@ class AlertService
      * @return list<array{
      *     id: int,
      *     type: string,
-     *     type_label: string,
      *     severity: string,
-     *     severity_label: string,
      *     message: string,
      *     created_at: string|null,
      *     raw_material_code: string|null
@@ -78,9 +76,7 @@ class AlertService
             ->map(fn (Alert $alert): array => [
                 'id' => $alert->id,
                 'type' => $alert->type->value,
-                'type_label' => $alert->type->label(),
                 'severity' => $alert->severity->value,
-                'severity_label' => $alert->severity->label(),
                 'message' => $alert->message,
                 'created_at' => $alert->created_at?->toIso8601String(),
                 'raw_material_code' => $alert->rawMaterial?->code,
@@ -555,7 +551,6 @@ class AlertService
             'message' => $alert->message,
             'severity' => $alert->severity->value,
             'type' => $alert->type->value,
-            'type_label' => $alert->type->label(),
         ];
 
         // Solo si hay a quién mostrarlo: en el worker de la cola no hay petición ni sesión, y lo guardado se acumularía en

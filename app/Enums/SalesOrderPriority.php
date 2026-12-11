@@ -33,13 +33,4 @@ enum SalesOrderPriority: string implements HasTone
             self::High => Tone::Danger,
         };
     }
-
-    public function order(): int
-    {
-        return match ($this) {
-            self::Low => 0,
-            self::Medium => 1,
-            self::High => 2,
-        };
-    }
 }

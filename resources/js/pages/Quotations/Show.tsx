@@ -111,7 +111,6 @@ type QuotationDetail = {
     iva_amount: number;
     total: number;
     status: QuotationStatus;
-    status_label: string;
     items: QuotationItem[];
     created_at: string;
     creator: { name: string; email: string } | null;

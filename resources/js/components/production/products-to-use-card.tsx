@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 
+import { EnumLabel } from '@/components/enum-label';
 import { FormError } from '@/components/form-field';
 import { FormattedNumber } from '@/components/formatted-number';
 import { ProductSourcePicker } from '@/components/production/product-source-picker';
@@ -197,7 +198,11 @@ export function ProductsToUseCard({
                             )}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {order.remnant.status_label} · Disponible:{' '}
+                            <EnumLabel
+                                enum="RemnantStatus"
+                                value={order.remnant.status}
+                            />{' '}
+                            · Disponible:{' '}
                             <FormattedNumber
                                 value={order.remnant.available_quantity_kg}
                                 kind="quantity"

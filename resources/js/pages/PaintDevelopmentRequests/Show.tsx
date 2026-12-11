@@ -63,7 +63,6 @@ type Props = {
         specifications_payload: Payload;
         schema_version: number;
         status: PaintDevelopmentRequestStatus;
-        status_label: string;
         review_notes: string | null;
         reviewed_at: string | null;
         reviewer: { name: string } | null;

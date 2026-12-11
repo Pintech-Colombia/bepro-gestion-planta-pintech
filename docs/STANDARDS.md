@@ -116,7 +116,7 @@ Todo modelo debe seguir este patrón estandarizado:
 2. **`#[Fillable]`**: Usar el atributo PHP 8 en lugar de `protected $fillable`.
 3. **`HasFactory` con genéricos**: `/** @use HasFactory<\Database\Factories\ModelFactory> */`.
 4. **`casts()` como método**: No como propiedad.
-5. **Enum casting**: Todo campo `ENUM` de la DB debe tener un PHP Enum en `app/Enums/` y cast correspondiente.
+5. **Enum casting**: toda columna de valores cerrados tiene un enum en `app/Enums/` y su cast (ver §6c).
 6. **`scopeActive()`**: Todos los modelos con columna `is_active` deben implementar este scope.
 7. **`LogsActivity` estandarizado**: Siempre con `useLogName()` y `setDescriptionForEvent()`.
 
@@ -133,6 +133,51 @@ Todo modelo debe seguir este patrón estandarizado:
 
 ### Validación product/variant
 Modelos que trabajan con `product_id` + `product_variant_id` deben usar el trait `ValidatesProductVariant` (`app/Models/Concerns/`).
+
+---
+
+## 6c. Enums y valores cerrados
+
+El mecanismo en la base (CHECK por columna y la lista de enums) está en `MER.md` §4. Aquí, el porqué y la receta.
+
+### Enum, catálogo o lista de opciones
+- **Enum PHP** (`app/Enums/`): cuando un valor nuevo exige código (estados, tipos, motivos). El enum es la única
+  fuente: la base, la validación y el front se comprueban contra él.
+- **Tabla catálogo con FK**: cuando el negocio agrega valores desde pantalla sin programar (unidades, categorías).
+- **Lista de opciones dentro de un JSON**: respuestas cerradas de un cuestionario (`PaintDevelopmentOptions`). Se
+  guarda el código, nunca la etiqueta, y se valida contra la lista.
+
+### Por qué hay dos formas en las migraciones
+Las migraciones anteriores al 2026-12-11 usan `->enum()` y **no se editan**, porque ya corrieron en staging. En
+PostgreSQL, `->enum()` crea un `varchar` con un CHECK llamado `{tabla}_{columna}_check`, el mismo nombre que usa el
+estándar: el resultado es idéntico. Desde esa fecha, una migración nueva usa `->string()` y agrega el CHECK aparte, con
+los valores escritos a mano (una migración no lee el enum: el enum cambia y la migración no). No se usan los tipos
+`CREATE TYPE ... AS ENUM` de PostgreSQL. SQLite no garantiza los CHECK, así que el test que los vigila
+(`EnumCheckConstraintsTest`) solo corre en el job de PostgreSQL del CI.
+
+### Cómo se construye un enum
+- Respaldado por `string` (o `int` si el valor es un número, como `QuotationValidity`), valores en inglés y
+  `snake_case`, casos en PascalCase.
+- Si se muestra en pantalla implementa `HasLabel`: `label()` con un `match` **sin `default`** y textos con `__()`, para
+  que un caso nuevo sin etiqueta falle. Todo enum que castea un modelo debe tenerla (`EnumContractsTest`).
+- Si se pinta con color implementa `HasTone` y se registra en `App\Support\ToneEnums::ALL`: llega al front en la prop
+  compartida `enums` con etiqueta y tono, y se muestra con `<StatusBadge>` o `<EnumLabel>`. Los controladores no
+  mandan `*_label` de esos enums (sí de los demás, que no viajan en la prop). El color se decide solo en `tone()`.
+- Los conjuntos de casos viven en el enum (`ProductionOrderStatus::inPlant()`, `RemnantStatus::withStock()`), no
+  repetidos en servicios o consultas.
+- Un estado que cambia con un selector genérico usa `HasTransitions`: `nextTransitions()` en el enum,
+  `transitionRule()` en el Form Request y `canTransitionTo()` en el servicio, sobre la fila bloqueada. No armar la
+  regla con `Rule::enum(...)->only($siguientes)`: con una lista vacía (un estado final) Laravel acepta cualquier caso.
+- Se valida con `Rule::enum(...)`, nunca con `in:` y los valores escritos a mano.
+
+### Agregar o quitar un caso
+1. El caso en el enum, con su etiqueta (y su tono si tiene).
+2. Una migración nueva que quite y vuelva a crear el CHECK de cada columna que lo usa. Para quitar un caso, antes
+   reasignar las filas que lo tienen.
+3. El tipo en `resources/js/types/enums.ts`.
+
+Si falta una pieza, fallan `EnumCheckConstraintsTest` (CHECK contra el enum), `EnumTypeScriptContractTest` (tipo TS
+contra el enum), `ToneEnumsTest` o `EnumContractsTest`.
 
 ---
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Models\Client;
+use App\Models\PaintDevelopmentRequest;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionOrder;
@@ -74,6 +75,7 @@ final class FormRequestFixtures
         return [
             'user' => User::factory()->create(),
             'client' => Client::factory()->create(),
+            'paintDevelopmentRequest' => PaintDevelopmentRequest::factory()->create(),
             'product' => Product::factory()->create(),
             'product_category' => ProductCategory::factory()->create(),
             'production_order' => ProductionOrder::factory()->create(),

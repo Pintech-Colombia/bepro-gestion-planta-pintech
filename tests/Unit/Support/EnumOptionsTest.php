@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Contracts\HasLabel;
 use App\Enums\SalesOrderStatus;
 use App\Support\EnumOptions;
 use Tests\TestCase;
@@ -9,7 +10,7 @@ use Tests\TestCase;
 // `label()` traduce con `__()`: hace falta la aplicación.
 uses(TestCase::class);
 
-enum TestEnumStatus: string
+enum TestEnumStatus: string implements HasLabel
 {
     case Draft = 'draft';
     case Sent = 'sent';
@@ -23,27 +24,12 @@ enum TestEnumStatus: string
     }
 }
 
-enum TestEnumNoLabel: string
-{
-    case Active = 'active';
-    case Inactive = 'inactive';
-}
-
 it('maps enum cases to value label arrays', function () {
     $result = EnumOptions::for(TestEnumStatus::cases());
 
     expect($result)->toBe([
         ['value' => 'draft', 'label' => 'Borrador'],
         ['value' => 'sent', 'label' => 'Enviado'],
-    ]);
-});
-
-it('falls back to value string when label method is missing', function () {
-    $result = EnumOptions::for(TestEnumNoLabel::cases());
-
-    expect($result)->toBe([
-        ['value' => 'active', 'label' => 'active'],
-        ['value' => 'inactive', 'label' => 'inactive'],
     ]);
 });
 

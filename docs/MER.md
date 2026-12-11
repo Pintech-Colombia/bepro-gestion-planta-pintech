@@ -1147,7 +1147,8 @@ antiguos cuando haga falta.
 Las columnas de estado y tipo se guardan como `VARCHAR` y el modelo las castea a su enum (con `label()` en español).
 En PostgreSQL cada una tiene un `CHECK` llamado `{tabla}_{columna}_check` con los valores del enum (SQLite no los
 garantiza). `EnumCheckConstraintsTest` comprueba que coincidan y que toda columna con cast a un enum tenga el suyo. Agregar o quitar un caso exige una migración nueva que quite y vuelva a crear el
-`CHECK` (quitar un caso, además, reasignar antes las filas que lo usan).
+`CHECK` (quitar un caso, además, reasignar antes las filas que lo usan). Por qué unas migraciones usan `->enum()` y
+otras `->string()` con el CHECK aparte, cuándo usar enum o catálogo y cómo se construye un enum: `STANDARDS.md` §6c.
 
 | Enum | Columna(s) | Valores |
 | --- | --- | --- |
