@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
+
 /**
  * Agrupación de permisos por módulo (encabezados de la pantalla de roles).
  */
-enum PermissionModule: string
+enum PermissionModule: string implements HasLabel
 {
     case Dashboard = 'dashboard';
     case Users = 'users';

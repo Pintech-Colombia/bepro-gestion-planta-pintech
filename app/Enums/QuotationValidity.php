@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum QuotationValidity: int
+use App\Enums\Contracts\HasLabel;
+
+enum QuotationValidity: int implements HasLabel
 {
     case ThirtyDays = 30;
     case FortyFiveDays = 45;

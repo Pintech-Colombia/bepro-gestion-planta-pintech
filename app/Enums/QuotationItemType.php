@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum QuotationItemType: string
+use App\Enums\Contracts\HasLabel;
+
+enum QuotationItemType: string implements HasLabel
 {
     case Primer = 'primer';
     case SelfPriming = 'self_priming';

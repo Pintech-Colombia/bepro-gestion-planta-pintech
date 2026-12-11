@@ -87,7 +87,6 @@ class RemnantController extends Controller
                 'kg_per_product_unit' => (float) $remnant->kg_per_product_unit,
                 'unit_cost' => $canViewCosts && $remnant->unit_cost !== null ? (float) $remnant->unit_cost : null,
                 'status' => $remnant->status->value,
-                'status_label' => $remnant->status->label(),
                 'created_at' => $remnant->created_at?->toIso8601String(),
             ];
         });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Audit;
 
 use App\Casts\WholeUnits;
+use App\Enums\Contracts\HasLabel;
 use App\Enums\LabelFormat;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
@@ -361,7 +362,7 @@ final class AuditLogPresenter
 
         $case = $enum::tryFrom($value);
 
-        return $case !== null && method_exists($case, 'label') ? $case->label() : (string) $value;
+        return $case instanceof HasLabel ? $case->label() : (string) $value;
     }
 
     /**

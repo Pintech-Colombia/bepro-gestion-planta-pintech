@@ -1,26 +1,15 @@
 import { Link, usePage } from '@inertiajs/react';
 import { BellRing, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { toneAccentClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 import { index as alertsIndex } from '@/routes/alerts';
 import type { NewAlert } from '@/types';
-import type { AlertSeverity } from '@/types/enums';
 
 /** Las alertas recientes (campana) traen más campos; la notificación usa solo estos. */
 type AlertToast = NewAlert;
 
 const STORAGE_KEY = 'pintech_seen_alert_ids';
-
-function severityAccent(severity: AlertSeverity): string {
-    switch (severity) {
-        case 'high':
-            return 'border-l-red-500 dark:border-l-red-500';
-        case 'medium':
-            return 'border-l-amber-500 dark:border-l-amber-500';
-        default:
-            return 'border-l-slate-500 dark:border-l-slate-400';
-    }
-}
 
 function readSeenAlertIds(): Set<number> {
     try {
@@ -43,7 +32,7 @@ function writeSeenAlertIds(ids: Set<number>): void {
 }
 
 export function AlertToastNotifier() {
-    const { auth, recentAlerts, newAlerts } = usePage().props;
+    const { auth, recentAlerts, newAlerts, enums } = usePage().props;
 
     const [toasts, setToasts] = useState<AlertToast[]>([]);
 
@@ -129,14 +118,20 @@ export function AlertToastNotifier() {
                     key={toast.id}
                     className={cn(
                         'pointer-events-auto overflow-hidden rounded-lg border border-l-4 border-border bg-card text-foreground shadow-lg',
-                        severityAccent(toast.severity),
+                        // El tono de la gravedad, el mismo de su pastilla (`AlertSeverity::tone()`).
+                        toneAccentClasses[
+                            enums?.AlertSeverity?.[toast.severity]?.tone ??
+                                'neutral'
+                        ],
                     )}
                 >
                     <div className="flex items-start gap-3 p-4">
                         <BellRing className="mt-0.5 h-5 w-5 shrink-0" />
                         <div className="min-w-0 flex-1 space-y-1">
                             <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
-                                Nueva alerta · {toast.type_label}
+                                Nueva alerta ·{' '}
+                                {enums?.AlertType?.[toast.type]?.label ??
+                                    toast.type}
                             </p>
                             <p className="text-sm leading-snug">
                                 {toast.message}

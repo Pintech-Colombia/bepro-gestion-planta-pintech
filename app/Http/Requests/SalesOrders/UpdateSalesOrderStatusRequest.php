@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\SalesOrders;
 
-use App\Enums\SalesOrderStatus;
 use App\Models\SalesOrder;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateSalesOrderStatusRequest extends FormRequest
 {
@@ -27,25 +25,17 @@ class UpdateSalesOrderStatusRequest extends FormRequest
         /** @var SalesOrder $salesOrder */
         $salesOrder = $this->route('sales_order');
 
-        $validTransitions = array_map(
-            fn (SalesOrderStatus $status) => $status->value,
-            $salesOrder->status->nextTransitions()
-        );
-
+        // El estado actual también vale: guardar sin cambiarlo no es un error (la Action no hace nada).
         return [
-            'status' => [
-                'required',
-                Rule::enum(SalesOrderStatus::class),
-                function (string $attribute, mixed $value, \Closure $fail) use ($salesOrder, $validTransitions): void {
-                    if ($value === $salesOrder->status->value) {
-                        return;
-                    }
-
-                    if (! in_array($value, $validTransitions, true)) {
-                        $fail('La transición de estado no es válida.');
-                    }
-                },
-            ],
+            'status' => ['required', $salesOrder->status->transitionRule(allowCurrent: true)],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['status.enum' => __('La transición de estado no es válida.')];
     }
 }

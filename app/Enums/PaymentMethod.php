@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum PaymentMethod: string
+use App\Enums\Contracts\HasLabel;
+
+enum PaymentMethod: string implements HasLabel
 {
     case Cash = 'cash';
     case Credit = 'credit';

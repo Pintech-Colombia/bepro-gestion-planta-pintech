@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Quotations;
 
-use App\Enums\QuotationStatus;
 use App\Models\Quotation;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateQuotationStatusRequest extends FormRequest
 {
@@ -27,21 +25,16 @@ class UpdateQuotationStatusRequest extends FormRequest
         /** @var Quotation $quotation */
         $quotation = $this->route('quotation');
 
-        $validTransitions = array_map(
-            fn (QuotationStatus $status): string => $status->value,
-            $quotation->status->nextTransitions()
-        );
-
         return [
-            'status' => [
-                'required',
-                Rule::enum(QuotationStatus::class),
-                function (string $attribute, mixed $value, \Closure $fail) use ($validTransitions): void {
-                    if (! in_array($value, $validTransitions, true)) {
-                        $fail(__('La transición de estado no es válida.'));
-                    }
-                },
-            ],
+            'status' => ['required', $quotation->status->transitionRule()],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['status.enum' => __('La transición de estado no es válida.')];
     }
 }

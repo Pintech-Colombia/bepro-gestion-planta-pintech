@@ -53,7 +53,6 @@ class PaintDevelopmentRequestController extends Controller
                     'name' => $paintRequest->creator->name,
                 ] : null,
                 'status' => $paintRequest->status->value,
-                'status_label' => $paintRequest->status->label(),
                 'project_name' => $paintRequest->project_name,
                 'sample_due_date' => $paintRequest->sample_due_date?->toDateString(),
                 'city' => $paintRequest->city,
@@ -185,6 +184,8 @@ class PaintDevelopmentRequestController extends Controller
         $requestData = $this->buildRequestData($paintDevelopmentRequest);
         $pdfRequestData = [
             ...$requestData,
+            // La pantalla lee la etiqueta de la prop compartida `enums`; el PDF no la tiene.
+            'status_label' => $paintDevelopmentRequest->status->label(),
             'created_at' => $this->timezoneService->formatPlantDateTime($paintDevelopmentRequest->created_at),
             'sample_due_date' => $paintDevelopmentRequest->sample_due_date?->format('d/m/Y'),
             'reviewed_at' => $paintDevelopmentRequest->reviewed_at
@@ -223,7 +224,6 @@ class PaintDevelopmentRequestController extends Controller
             'specifications_payload' => $request->specifications_payload ?? [],
             'schema_version' => $request->schema_version,
             'status' => $request->status->value,
-            'status_label' => $request->status->label(),
             'review_notes' => $request->review_notes,
             'reviewed_at' => $request->reviewed_at?->toIso8601String(),
             'reviewer' => $request->reviewer ? [

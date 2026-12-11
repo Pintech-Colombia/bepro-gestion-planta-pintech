@@ -114,7 +114,6 @@ it('entrega las alertas nuevas de la sesión solo si se ve su tipo', function (S
         'message' => $alert->message,
         'severity' => $alert->severity->value,
         'type' => $alert->type->value,
-        'type_label' => $alert->type->label(),
     ];
 
     $this->withSession(['new_alerts' => [$payload($this->stockAlert), $payload($this->priceAlert), $payload($this->paintAlert)]])

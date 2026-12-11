@@ -14,6 +14,7 @@ import type { ComponentProps } from 'react';
 import { DataListing } from '@/components/data-listing';
 import type { DataListingColumn } from '@/components/data-listing';
 import { DataTableFilters } from '@/components/data-table-filters';
+import { EnumLabel } from '@/components/enum-label';
 import { formatSafeDate } from '@/components/formatted-date';
 import { PageHeader } from '@/components/page-header';
 import Pagination from '@/components/pagination';
@@ -29,9 +30,7 @@ import type { Paginated } from '@/types/ui';
 type AlertRow = {
     id: number;
     type: AlertType;
-    type_label: string;
     severity: AlertSeverity;
-    severity_label: string;
     message: string;
     is_resolved: boolean;
     created_at: string | null;
@@ -157,7 +156,7 @@ export default function AlertsIndex({
             cell: (alert) => (
                 <span className={`${pillClasses} ${toneClasses.neutral}`}>
                     {renderTypeIcon(alert.type)}
-                    {alert.type_label}
+                    <EnumLabel enum="AlertType" value={alert.type} />
                 </span>
             ),
             mobile: 'subtitle',

@@ -41,9 +41,7 @@ class AlertController extends Controller
                 return [
                     'id' => $alert->id,
                     'type' => $alert->type->value,
-                    'type_label' => $alert->type->label(),
                     'severity' => $alert->severity->value,
-                    'severity_label' => $alert->severity->label(),
                     'message' => $alert->message,
                     'is_resolved' => $alert->is_resolved,
                     'created_at' => $alert->created_at?->toIso8601String(),

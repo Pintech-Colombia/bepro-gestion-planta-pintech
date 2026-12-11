@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Concerns\HasTransitions;
 use App\Enums\Contracts\HasTone;
 
 enum QuotationStatus: string implements HasTone
 {
+    use HasTransitions;
+
     case Draft = 'draft';
     case Sent = 'sent';
     case Accepted = 'accepted';

@@ -45,7 +45,6 @@ type RemnantItem = {
     kg_per_product_unit: number;
     unit_cost: number | null;
     status: RemnantStatus;
-    status_label: string;
     created_at: string;
 };
 

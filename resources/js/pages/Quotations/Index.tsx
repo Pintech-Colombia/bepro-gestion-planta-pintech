@@ -29,7 +29,6 @@ type QuotationRow = {
     client: { id: number; business_name: string };
     creator?: { name: string } | null;
     status: QuotationStatus;
-    status_label: string;
     quotation_date: string | null;
     total: number;
     items_count: number;

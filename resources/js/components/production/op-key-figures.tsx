@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { EnumLabel } from '@/components/enum-label';
 import { FormattedNumber } from '@/components/formatted-number';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatPercent } from '@/lib/formatters';
@@ -114,7 +115,11 @@ export function OpKeyFigures({
                                     {unitSuffix(unit)} ·{' '}
                                 </>
                             )}
-                            {remnant.status_label} · Disponible:{' '}
+                            <EnumLabel
+                                enum="RemnantStatus"
+                                value={remnant.status}
+                            />{' '}
+                            · Disponible:{' '}
                             <FormattedNumber
                                 value={remnant.available_quantity_kg}
                                 kind="quantity"

@@ -26,7 +26,6 @@ type RequestRow = {
     client_name: string | null;
     creator?: { name: string } | null;
     status: PaintDevelopmentRequestStatus;
-    status_label: string;
     project_name: string;
     sample_due_date: string | null;
     city: string;

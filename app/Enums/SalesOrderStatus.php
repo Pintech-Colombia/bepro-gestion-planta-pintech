@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Concerns\HasTransitions;
 use App\Enums\Contracts\HasTone;
 
 enum SalesOrderStatus: string implements HasTone
 {
+    use HasTransitions;
+
     // Primero los de la aprobación: es el orden del filtro de estado.
     case PendingApproval = 'pending_approval';
     case OnHold = 'on_hold';

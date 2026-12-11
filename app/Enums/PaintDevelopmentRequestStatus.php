@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Concerns\HasTransitions;
 use App\Enums\Contracts\HasTone;
 
 enum PaintDevelopmentRequestStatus: string implements HasTone
 {
+    use HasTransitions;
+
     case Draft = 'draft';
     case Submitted = 'submitted';
     case InReview = 'in_review';

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
+
 /**
  * Catálogo de permisos del sistema (fuente: docs/MATRIZ_RBAC.md).
  *
@@ -11,7 +13,7 @@ namespace App\Enums;
  * desarrollo de pinturas) no existe `view` a secas: `view_own` ve los registros propios
  * y `view_all` los de todos.
  */
-enum Permission: string
+enum Permission: string implements HasLabel
 {
     // Dashboard
     case DashboardView = 'dashboard.view';

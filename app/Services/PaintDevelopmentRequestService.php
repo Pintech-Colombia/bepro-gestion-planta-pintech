@@ -118,18 +118,12 @@ class PaintDevelopmentRequestService
                 ->lockForUpdate()
                 ->first();
 
-            $newStatus = PaintDevelopmentRequestStatus::tryFrom($data['status']);
-
-            if ($newStatus === null) {
-                throw ValidationException::withMessages([
-                    'status' => __('Estado no válido.'),
-                ]);
-            }
+            // Ya validado por el Form Request contra las transiciones del estado que vio el usuario.
+            $newStatus = PaintDevelopmentRequestStatus::from($data['status']);
 
             $currentStatus = $locked?->status ?? $paintRequest->status;
-            $allowed = $currentStatus->nextTransitions();
 
-            if (! in_array($newStatus, $allowed, true)) {
+            if (! $currentStatus->canTransitionTo($newStatus)) {
                 throw ValidationException::withMessages([
                     'status' => __(
                         'No se puede transicionar de :from a :to.',

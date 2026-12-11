@@ -31,7 +31,7 @@ class UpdateSalesOrderStatusAction
                 return $lockedOrder;
             }
 
-            if (! in_array($target, $lockedOrder->status->nextTransitions(), true)) {
+            if (! $lockedOrder->status->canTransitionTo($target)) {
                 throw ValidationException::withMessages([
                     'status' => __('El pedido ya cambió de estado.'),
                 ]);

@@ -354,7 +354,6 @@ class BuildProductionOrderShowDataAction
                     'unit_cost' => $productionOrder->remnant->unit_cost !== null ? (float) $productionOrder->remnant->unit_cost : null,
                 ] : []),
                 'status' => $productionOrder->remnant->status->value,
-                'status_label' => $productionOrder->remnant->status->label(),
             ] : null,
             // Saldos de PT a usar: líneas planeadas hasta que la orden se completa. Los galones y el costo de una línea
             // planeada son un estimado con la regla con que se aplicará; los reales se guardan al completar.

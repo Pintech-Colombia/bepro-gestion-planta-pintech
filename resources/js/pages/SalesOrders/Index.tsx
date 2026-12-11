@@ -27,9 +27,7 @@ interface SalesOrderRow {
     client: { id: number; business_name: string };
     creator?: { name: string } | null;
     status: SalesOrderStatus;
-    status_label: string;
     priority: SalesOrderPriority;
-    priority_label: string;
     required_date: string | null;
     estimated_delivery_date: string | null;
     items_count: number;

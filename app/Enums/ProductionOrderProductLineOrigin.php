@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
+
 /**
  * De dónde salió una línea de «Productos a usar» de una OP.
  */
-enum ProductionOrderProductLineOrigin: string
+enum ProductionOrderProductLineOrigin: string implements HasLabel
 {
     /** Copiada de la fórmula al crear la OP, con sus kilos planeados. */
     case Formula = 'formula';

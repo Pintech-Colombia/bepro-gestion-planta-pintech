@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
+
 /**
  * Formatos de estampita de lote. Cada rollo es un caso con su plantilla: un tamaño nuevo es un caso más, sin editor ni
  * configuración. Mientras haya un solo formato no se elige al imprimir.
  */
-enum LabelFormat: string
+enum LabelFormat: string implements HasLabel
 {
     /** Rollo DYMO 30334 (57×32 mm, térmico directo). */
     case Dymo57x32 = 'dymo_57x32';

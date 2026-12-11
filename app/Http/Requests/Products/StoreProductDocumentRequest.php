@@ -35,10 +35,8 @@ class StoreProductDocumentRequest extends FormRequest
         return [
             'document_type' => [
                 'required',
-                Rule::in([
-                    QrDocumentType::TechnicalDataSheet->value,
-                    QrDocumentType::SafetyDataSheet->value,
-                ]),
+                // El certificado de calidad es de un lote (`qr_documents`), no del producto.
+                Rule::enum(QrDocumentType::class)->only([QrDocumentType::TechnicalDataSheet, QrDocumentType::SafetyDataSheet]),
             ],
             'document' => [
                 ...QrDocumentType::fileRules(),

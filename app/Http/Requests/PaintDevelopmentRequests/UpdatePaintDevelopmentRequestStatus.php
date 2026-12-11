@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\PaintDevelopmentRequests;
 
-use App\Enums\PaintDevelopmentRequestStatus;
 use App\Models\PaintDevelopmentRequest;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdatePaintDevelopmentRequestStatus extends FormRequest
 {
@@ -24,9 +22,20 @@ class UpdatePaintDevelopmentRequestStatus extends FormRequest
      */
     public function rules(): array
     {
+        /** @var PaintDevelopmentRequest $request */
+        $request = $this->route('paintDevelopmentRequest');
+
         return [
-            'status' => ['required', Rule::enum(PaintDevelopmentRequestStatus::class)],
+            'status' => ['required', $request->status->transitionRule()],
             'review_notes' => ['nullable', 'string', 'max:5000'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['status.enum' => __('La transición de estado no es válida.')];
     }
 }

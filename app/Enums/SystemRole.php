@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Enums\Contracts\HasLabel;
 use Illuminate\Support\Str;
 
 /**
@@ -11,7 +12,7 @@ use Illuminate\Support\Str;
  *
  * Los valores coinciden con la columna `name` de la tabla `roles` (Spatie).
  */
-enum SystemRole: string
+enum SystemRole: string implements HasLabel
 {
     /**
      * Guard de Spatie de todos los roles y permisos de la aplicación.

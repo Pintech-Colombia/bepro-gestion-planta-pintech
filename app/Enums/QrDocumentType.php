@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum QrDocumentType: string
+use App\Enums\Contracts\HasLabel;
+
+enum QrDocumentType: string implements HasLabel
 {
     case TechnicalDataSheet = 'technical_data_sheet';
     case SafetyDataSheet = 'safety_data_sheet';

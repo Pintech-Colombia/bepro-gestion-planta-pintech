@@ -18,7 +18,6 @@ export type NewAlert = {
     message: string;
     severity: AlertSeverity;
     type: AlertType;
-    type_label: string;
 };
 
 /** Aviso personal sin leer de la campana (notificación de Laravel, canal `database`). */
@@ -39,9 +38,7 @@ export type UserNotifications = {
 export type RecentAlert = {
     id: number;
     type: AlertType;
-    type_label: string;
     severity: AlertSeverity;
-    severity_label: string;
     message: string;
     created_at: string | null;
     raw_material_code: string | null;

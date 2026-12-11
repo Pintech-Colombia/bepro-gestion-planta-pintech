@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Contracts\HasLabel;
 use App\Enums\Contracts\HasTone;
 
 final class EnumOptions
@@ -12,15 +13,15 @@ final class EnumOptions
      * Opciones para selects y filtros. Los enums con tono (`HasTone`) traen también `tone`, para pintar la opción igual
      * que su pastilla.
      *
-     * @param  array<int, \BackedEnum>  $cases
+     * @param  array<int, \BackedEnum&HasLabel>  $cases
      * @return array<int, array{value: string, label: string, tone?: string}>
      */
     public static function for(array $cases): array
     {
         return array_map(
-            fn (\BackedEnum $case) => [
+            fn (\BackedEnum&HasLabel $case) => [
                 'value' => (string) $case->value,
-                'label' => method_exists($case, 'label') ? $case->label() : (string) $case->value,
+                'label' => $case->label(),
                 ...($case instanceof HasTone ? ['tone' => $case->tone()->value] : []),
             ],
             $cases

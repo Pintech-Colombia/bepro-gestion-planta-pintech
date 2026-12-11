@@ -63,7 +63,6 @@ class QuotationController extends Controller
                     'name' => $quotation->creator->name,
                 ] : null,
                 'status' => $quotation->status->value,
-                'status_label' => $quotation->status->label(),
                 'quotation_date' => $quotation->quotation_date?->toDateString(),
                 'total' => (float) $quotation->total,
                 'items_count' => $quotation->items_count,
@@ -273,7 +272,6 @@ class QuotationController extends Controller
             'iva_amount' => (float) $quotation->iva_amount,
             'total' => (float) $quotation->total,
             'status' => $quotation->status->value,
-            'status_label' => $quotation->status->label(),
             'items' => $quotation->items->map(fn ($item) => [
                 'id' => $item->id,
                 'product_id' => $item->product_id,
