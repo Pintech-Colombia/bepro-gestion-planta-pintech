@@ -561,7 +561,7 @@ anteriores a la tabla se rellenaron con su nacimiento y sus consumos aplicados (
 | --- | --- | :-: | --- |
 | `id` | BIGINT |  | PK |
 | `production_remnant_id` | BIGINT |  | FK → `production_remnants` (RESTRICT). Índice (`production_remnant_id`, `created_at`) |
-| `type` | VARCHAR(20) |  | `RemnantMovementType`: birth, consumption, write_off, correction, opened_unit. Texto, sin CHECK: un tipo nuevo no rehace la restricción |
+| `type` | VARCHAR(20) |  | `RemnantMovementType`: birth, consumption, write_off, correction, opened_unit. CHECK `production_remnant_movements_type_check` |
 | `quantity_kg` | DECIMAL(12,4) |  | Sin signo (el tipo dice si entran o salen), salvo en la corrección: la diferencia con signo entre los kilos pesados y los que tenía |
 | `balance_after_kg` | DECIMAL(12,4) |  | Los kilos disponibles del saldo después del movimiento |
 | `production_order_id` | BIGINT | sí | FK → `production_orders` (RESTRICT). La OP donde nació o donde se usó (en el cuñete abierto, la que abrió el envase); nula en la baja y la corrección |
@@ -1145,11 +1145,14 @@ antiguos cuando haga falta.
 ## 4. Enums PHP (`app/Enums/`)
 
 Las columnas de estado y tipo se guardan como `VARCHAR` y el modelo las castea a su enum (con `label()` en español).
-Algunas tienen además una restricción `CHECK` en PostgreSQL.
+En PostgreSQL cada una tiene un `CHECK` llamado `{tabla}_{columna}_check` con los valores del enum (SQLite no los
+garantiza). `EnumCheckConstraintsTest` comprueba que coincidan y que toda columna con cast a un enum tenga el suyo; la
+única pendiente es `alerts.type`. Agregar o quitar un caso exige una migración nueva que quite y vuelva a crear el
+`CHECK` (quitar un caso, además, reasignar antes las filas que lo usan).
 
 | Enum | Columna(s) | Valores |
 | --- | --- | --- |
-| `AlertType` | `alerts.type` | stock_bajo, vencimiento_proximo, variacion_precio, paint_development_request, sobreconsumo, fallo_recalculo |
+| `AlertType` | `alerts.type` | stock_bajo, vencimiento_proximo, variacion_precio, paint_development_request, sobreconsumo, fallo_recalculo, sicoq (sin CHECK todavía) |
 | `AlertSeverity` | `alerts.severity` | baja, media, alta |
 | `WarehouseType` | `warehouses.type` | factory, storage |
 | `RawMaterialType` | `raw_material_categories.type` | chemical, container, label, secondary_packaging |
@@ -1157,9 +1160,10 @@ Algunas tienen además una restricción `CHECK` en PostgreSQL.
 | `FinishedInventoryMovementReason` | `finished_inventory_movements.reason` | production, return, adjustment, sale, sample, transfer, transformation, deterioration |
 | `ProductionOrderStatus` | `production_orders.status` | pending, in_progress, pending_review, completed, cancelled |
 | `RemnantStatus` | `production_remnants.status` | available, partially_consumed, consumed |
-| `RemnantMovementType` | `production_remnant_movements.type` (texto, sin CHECK) | birth, consumption, write_off, correction, opened_unit |
-| `ProductionOrderProductLineOrigin` | `production_order_product_lines.origin` (texto, sin CHECK) | formula, added |
-| `QrDocumentType` | `qr_documents.document_type`, `product_documents.document_type` | technical_data_sheet, safety_data_sheet, quality_certificate |
+| `RemnantMovementType` | `production_remnant_movements.type` | birth, consumption, write_off, correction, opened_unit |
+| `ProductionOrderProductLineOrigin` | `production_order_product_lines.origin` | formula, added |
+| `QrDocumentType` | `qr_documents.document_type`, `product_documents.document_type` | technical_data_sheet, safety_data_sheet, quality_certificate (este último solo en `qr_documents`) |
+| `FormulaLineCostingBasis` | `formula_details.costing_basis` | bulk, presentation |
 | `QuotationStatus` | `quotations.status` | draft, sent, accepted, rejected |
 | `QuotationValidity` | `quotations.validity_days` | 30, 45, 60 |
 | `QuotationItemType` | `quotation_items.type` | primer, self_priming, topcoat, intermediate_coat, reducer |
