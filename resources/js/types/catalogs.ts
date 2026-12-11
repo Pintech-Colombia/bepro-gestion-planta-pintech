@@ -1,3 +1,5 @@
+import type { RawMaterialType } from '@/types/enums';
+
 /** Cuántos registros usan una unidad de medida (UnitOfMeasure::USAGE_RELATIONS). */
 export type UnitOfMeasureUsage = {
     raw_materials: number;
@@ -30,10 +32,6 @@ export type UnitOfMeasureFormData = {
     is_active: boolean;
     confirm_factor_change: boolean;
 };
-
-/** Tipo de insumo de una categoría de materia prima (App\Enums\RawMaterialType). */
-export type RawMaterialType =
-    'chemical' | 'container' | 'label' | 'secondary_packaging';
 
 export type RawMaterialFamilyRow = {
     id: number;

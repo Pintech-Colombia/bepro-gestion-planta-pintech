@@ -19,6 +19,7 @@ import { variantPresentationLabel } from '@/lib/variant-label';
 import { index as finishedInventoryIndex } from '@/routes/finished-inventory';
 import { show as productionOrderShow } from '@/routes/production-orders';
 import { show as productsShow } from '@/routes/products';
+import type { WarehouseType } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 /** Un lote con stock de la fila, del más antiguo al más nuevo. El costo solo llega con `costs.view`. */
@@ -57,7 +58,7 @@ type InventoryRow = {
         id: number;
         name: string;
         city: string;
-        type: 'factory' | 'storage';
+        type: WarehouseType;
     } | null;
 };
 

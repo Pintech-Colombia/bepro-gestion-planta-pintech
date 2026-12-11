@@ -21,6 +21,7 @@ import {
     index as remnantsIndex,
     show as remnantShow,
 } from '@/routes/production/remnants';
+import type { RemnantStatus } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 type RemnantItem = {
@@ -43,7 +44,7 @@ type RemnantItem = {
     planned_orders: RemnantPlannedOrder[];
     kg_per_product_unit: number;
     unit_cost: number | null;
-    status: string;
+    status: RemnantStatus;
     status_label: string;
     created_at: string;
 };

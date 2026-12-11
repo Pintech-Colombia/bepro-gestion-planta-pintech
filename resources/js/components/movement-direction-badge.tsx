@@ -4,15 +4,16 @@ import type { LucideIcon } from 'lucide-react';
 import { useEnumCase } from '@/hooks/use-enum-case';
 import { pillClasses, toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
+import type { InventoryMovementType } from '@/types/enums';
 
 type MovementDirectionBadgeProps = {
     /** `entry` o `exit` (columna `type` de los movimientos de MP y PT), o `transfer` para un traslado de PT. */
-    type: string;
+    type: InventoryMovementType | 'transfer';
     className?: string;
 };
 
 /** Icono de cada dirección (DESIGN.md §4): lo único que decide el componente. */
-const icons: Record<string, LucideIcon> = {
+const icons: Record<InventoryMovementType | 'transfer', LucideIcon> = {
     entry: ArrowDown,
     exit: ArrowUp,
     transfer: ArrowLeftRight,
@@ -23,8 +24,8 @@ const icons: Record<string, LucideIcon> = {
  * cantidad de la fila, no aquí, para no repetirlo.
  *
  * La etiqueta y el tono salen del enum en PHP, como en `<StatusBadge>`: entrada y salida de `InventoryMovementType`, y
- * el traslado de `FinishedInventoryMovementReason` (es una razón, no un tipo). Un valor desconocido se muestra tal cual,
- * en neutro y sin icono.
+ * el traslado de `FinishedInventoryMovementReason` (es una razón, no un tipo). Sin la prop `enums` (sin sesión) se muestra
+ * el valor tal cual, en neutro.
  */
 export function MovementDirectionBadge({
     type,
@@ -47,7 +48,7 @@ export function MovementDirectionBadge({
                 className,
             )}
         >
-            {Icon && <Icon className="size-3.5" aria-hidden="true" />}
+            <Icon className="size-3.5" aria-hidden="true" />
             {label}
         </span>
     );

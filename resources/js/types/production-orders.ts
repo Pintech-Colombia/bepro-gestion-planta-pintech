@@ -2,9 +2,11 @@ import type { FormDataErrors } from '@inertiajs/core';
 import type { SetDataAction } from '@inertiajs/react';
 
 import type { ProductUnit } from '@/lib/product-unit';
-
-export type ProductionOrderStatus =
-    'pending' | 'in_progress' | 'pending_review' | 'completed' | 'cancelled';
+import type {
+    ProductionOrderProductLineOrigin,
+    ProductionOrderStatus,
+    RemnantStatus,
+} from '@/types/enums';
 
 export type FormNumberValue = string | number;
 
@@ -181,7 +183,7 @@ export type ProductionOrderRemnant = {
     available_quantity_kg: FormNumberValue;
     kg_per_product_unit: FormNumberValue;
     unit_cost?: FormNumberValue | null;
-    status: string;
+    status: RemnantStatus;
     status_label: string;
 };
 
@@ -262,7 +264,7 @@ export type ProductionOrderProductLine = {
     product_id: number;
     product_name: string | null;
     step_order: number | null;
-    origin: 'formula' | 'added';
+    origin: ProductionOrderProductLineOrigin;
     planned_kg: string | null;
     /** Lo real gastado, escrito al enviar a revisión o completar. */
     actual_kg: string | null;

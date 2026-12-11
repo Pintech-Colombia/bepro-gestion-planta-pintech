@@ -18,13 +18,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSelectionDateMin } from '@/hooks/use-selection-date-min';
 import { formatForInput, formatKind } from '@/lib/formatters';
 import type { InventoryOption } from '@/types';
+import type { InventoryMovementType } from '@/types/enums';
 
 type Props = {
     form: ReturnType<typeof useForm<any>>;
     rawMaterials: InventoryOption[];
     batches: InventoryOption[];
     warehouses: InventoryOption[];
-    type: 'entry' | 'exit';
+    type: InventoryMovementType;
     /**
      * Límite propio del formulario para la fecha (la entrada: no más de un mes atrás, D1b). En una salida, el lote elegido
      * lo sube a su entrada.

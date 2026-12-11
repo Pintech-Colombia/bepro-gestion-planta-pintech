@@ -8,12 +8,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import type { WarehouseType } from '@/types/enums';
 
 export type WarehouseFormData = {
     name: string;
     city: string;
     address: string;
-    type: 'factory' | 'storage';
+    type: WarehouseType;
     is_active: boolean;
 };
 
@@ -61,7 +62,7 @@ export function WarehouseFields({ form, lockType = false }: Props) {
                         <Select
                             disabled={lockType}
                             value={form.data.type}
-                            onValueChange={(value: 'factory' | 'storage') =>
+                            onValueChange={(value: WarehouseType) =>
                                 form.setData('type', value)
                             }
                         >

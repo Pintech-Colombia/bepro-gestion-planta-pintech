@@ -26,11 +26,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { returnToQuery } from '@/lib/navigation';
 import { SHIPPING_ADDRESS_MAX_LENGTH } from '@/lib/shipping-address';
 import { update as salesOrderUpdate } from '@/routes/sales-orders';
+import type { SalesOrderPriority } from '@/types/enums';
 
 type EditOrderDialogProps = {
     order: {
         id: number;
-        priority: string;
+        priority: SalesOrderPriority;
         estimated_delivery_date: string | null;
         shipping_address: string | null;
         notes: string | null;
@@ -171,7 +172,10 @@ export function EditOrderDialog({
                                         <Select
                                             value={data.priority}
                                             onValueChange={(value) =>
-                                                setData('priority', value)
+                                                setData(
+                                                    'priority',
+                                                    value as SalesOrderPriority,
+                                                )
                                             }
                                         >
                                             <SelectTrigger {...control}>

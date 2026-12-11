@@ -23,13 +23,14 @@ import { pillClasses, toneClasses } from '@/lib/tones';
 import { index as alertsIndex, resolve as alertResolve } from '@/routes/alerts';
 import { show as productionOrderShow } from '@/routes/production-orders';
 import { show as rawMaterialShow } from '@/routes/raw-materials';
+import type { AlertSeverity, AlertType } from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
 type AlertRow = {
     id: number;
-    type: string;
+    type: AlertType;
     type_label: string;
-    severity: string;
+    severity: AlertSeverity;
     severity_label: string;
     message: string;
     is_resolved: boolean;

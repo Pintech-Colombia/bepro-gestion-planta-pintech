@@ -31,6 +31,7 @@ import {
     show as inventoryMovementsShow,
 } from '@/routes/inventory-movements';
 import type { InventoryOption, Paginated, SupplierOption } from '@/types';
+import type { InventoryMovementType } from '@/types/enums';
 
 const DRAWER_FORM_PROPS = [
     'rawMaterials',
@@ -42,7 +43,7 @@ const DRAWER_FORM_PROPS = [
 
 type MovementRow = {
     id: number;
-    type: 'entry' | 'exit';
+    type: InventoryMovementType;
     quantity: string;
     movement_date: string;
     raw_material?: { code: string } | null;
@@ -130,7 +131,7 @@ export default function InventoryMovementsIndex({
 
     const [drawerState, setDrawerState] = useState<{
         isOpen: boolean;
-        mode: 'entry' | 'exit';
+        mode: InventoryMovementType;
     }>({ isOpen: false, mode: 'entry' });
     const {
         load: loadFormData,
@@ -139,7 +140,7 @@ export default function InventoryMovementsIndex({
     } = useDrawerFormProps(DRAWER_FORM_PROPS);
 
     const openDrawer = useCallback(
-        (mode: 'entry' | 'exit') => {
+        (mode: InventoryMovementType) => {
             setDrawerState({ isOpen: true, mode });
             loadFormData();
         },

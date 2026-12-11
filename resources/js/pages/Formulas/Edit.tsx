@@ -21,6 +21,7 @@ import {
     show as formulasShow,
     update as formulasUpdate,
 } from '@/routes/formulas';
+import type { FormulaLineCostingBasis } from '@/types/enums';
 
 type RawMaterial = { id: number; code: string };
 type ProductOption = { id: number; name: string };
@@ -38,7 +39,7 @@ type Props = {
         details: Array<{
             raw_material_id: number | null;
             product_id: number | null;
-            costing_basis: string | null;
+            costing_basis: FormulaLineCostingBasis | null;
             costing_variant_id: number | null;
             quantity: string;
             unit_of_measure_id: number;

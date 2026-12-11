@@ -11,6 +11,7 @@ import {
     show as warehousesShow,
     update as warehousesUpdate,
 } from '@/routes/warehouses';
+import type { WarehouseType } from '@/types/enums';
 
 type Props = {
     warehouse: {
@@ -18,7 +19,7 @@ type Props = {
         name: string;
         city: string;
         address: string | null;
-        type: 'factory' | 'storage';
+        type: WarehouseType;
         is_active: boolean;
     };
 };

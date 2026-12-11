@@ -10,11 +10,12 @@ import {
     index as inventoryMovementsIndex,
     show as inventoryMovementsShow,
 } from '@/routes/inventory-movements';
+import type { InventoryMovementType } from '@/types/enums';
 
 type Props = {
     movement: {
         id: number;
-        type: string;
+        type: InventoryMovementType;
         quantity: string;
         cost_price?: string | null;
         movement_date: string;

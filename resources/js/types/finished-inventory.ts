@@ -1,19 +1,11 @@
+import type {
+    FinishedInventoryMovementReason,
+    InventoryMovementType,
+} from '@/types/enums';
 import type { Paginated } from '@/types/ui';
 
-export type FinishedMovementType = 'entry' | 'exit';
-
-export type FinishedMovementReason =
-    | 'production'
-    | 'return'
-    | 'adjustment'
-    | 'sale'
-    | 'sample'
-    | 'transfer'
-    | 'transformation'
-    | 'deterioration';
-
 export type FinishedReasonOption = {
-    value: FinishedMovementReason;
+    value: FinishedInventoryMovementReason;
     label: string;
 };
 
@@ -70,8 +62,8 @@ export type FinishedInventoryMovement = {
     warehouse_id: number;
     production_order_id: number | null;
     finished_product_batch_id: number;
-    type: FinishedMovementType;
-    reason: FinishedMovementReason;
+    type: InventoryMovementType;
+    reason: FinishedInventoryMovementReason;
     quantity: number;
     cost_price?: string | number | null;
     movement_date: string;

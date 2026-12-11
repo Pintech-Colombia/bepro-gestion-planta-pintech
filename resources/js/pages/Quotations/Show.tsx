@@ -59,6 +59,12 @@ import {
     updateStatus as quotationsUpdateStatus,
 } from '@/routes/quotations';
 import { show as salesOrdersShow } from '@/routes/sales-orders';
+import type {
+    PaymentMethod,
+    QuotationItemType,
+    QuotationStatus,
+    QuotationValidity,
+} from '@/types/enums';
 
 type QuotationItem = {
     id: number;
@@ -69,7 +75,7 @@ type QuotationItem = {
     };
     description: string | null;
     color: string | null;
-    type: string | null;
+    type: QuotationItemType | null;
     type_label: string | null;
     quantity: number;
     list_unit_price: number;
@@ -93,9 +99,9 @@ type QuotationDetail = {
     thickness_mils: string | null;
     application_method: string | null;
     quotation_date: string | null;
-    validity_days: number | null;
+    validity_days: QuotationValidity | null;
     validity_days_label: string | null;
-    payment_method: string | null;
+    payment_method: PaymentMethod | null;
     payment_method_label: string | null;
     delivery_time: string | null;
     area: string | null;
@@ -104,7 +110,7 @@ type QuotationDetail = {
     iva_percentage: number;
     iva_amount: number;
     total: number;
-    status: string;
+    status: QuotationStatus;
     status_label: string;
     items: QuotationItem[];
     created_at: string;
