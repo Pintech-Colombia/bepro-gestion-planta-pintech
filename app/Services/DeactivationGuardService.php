@@ -90,7 +90,7 @@ class DeactivationGuardService
         // Los saldos solo se consumen en órdenes de su misma bodega, y una bodega inactiva no recibe órdenes nuevas.
         $hasAvailableRemnants = ProductionRemnant::query()
             ->where('warehouse_id', $warehouse->id)
-            ->whereIn('status', [RemnantStatus::Available, RemnantStatus::PartiallyConsumed])
+            ->whereIn('status', RemnantStatus::withStock())
             ->where('available_quantity', '>', 0)
             ->exists();
 

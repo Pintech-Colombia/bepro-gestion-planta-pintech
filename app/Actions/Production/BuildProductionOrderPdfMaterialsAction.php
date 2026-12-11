@@ -126,7 +126,7 @@ class BuildProductionOrderPdfMaterialsAction
      */
     private function productRows(ProductionOrder $order): array
     {
-        $isProducing = in_array($order->status, [ProductionOrderStatus::Pending, ProductionOrderStatus::InProgress], true);
+        $isProducing = in_array($order->status, ProductionOrderStatus::inPlant(), true);
 
         return $order->productLines
             ->map(function (ProductionOrderProductLine $line) use ($order, $isProducing): array {

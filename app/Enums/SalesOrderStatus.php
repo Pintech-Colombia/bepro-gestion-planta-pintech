@@ -17,6 +17,17 @@ enum SalesOrderStatus: string implements HasTone
     case Delivered = 'delivered';
     case Cancelled = 'cancelled';
 
+    /**
+     * La cola de aprobación: «Por aprobar» y «Retenido», que se aprueba cuando el cliente se pone al día. No es lo mismo
+     * que el scope `SalesOrder::awaitingApproval()`, que cuenta solo los «Por aprobar»: los retenidos esperan al cliente.
+     *
+     * @return array<int, self>
+     */
+    public static function approvalQueue(): array
+    {
+        return [self::PendingApproval, self::OnHold];
+    }
+
     public function label(): string
     {
         return match ($this) {

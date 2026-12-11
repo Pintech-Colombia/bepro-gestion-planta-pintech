@@ -147,7 +147,7 @@ class FinishedInventoryMovementController extends Controller
                 notes: $validated['notes'] ?? null,
                 movementDate: $validated['movement_date'],
             );
-        } elseif ($validated['type'] === 'entry') {
+        } elseif ($validated['type'] === InventoryMovementType::Entry->value) {
             $this->movementService->registerEntry(
                 batchId: (int) $validated['finished_product_batch_id'],
                 warehouseId: (int) $validated['warehouse_id'],

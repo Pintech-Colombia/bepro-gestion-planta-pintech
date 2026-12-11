@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Inventory;
 
 use App\Actions\RawMaterials\UpdateRawMaterialAction;
 use App\Actions\Shared\DeleteUnusedRecordAction;
+use App\Enums\AlertSeverity;
 use App\Enums\Permission;
 use App\Filters\RawMaterialFilter;
 use App\Http\Controllers\Controller;
@@ -68,7 +69,7 @@ class RawMaterialController extends Controller
             ->withExists(['alerts as has_critical_alert' => fn ($query) => $query
                 ->where('is_resolved', false)
                 ->whereIn('type', $visibleAlertTypes)
-                ->where('severity', 'alta')])
+                ->where('severity', AlertSeverity::Alta)])
             ->latest('id')
             ->paginate(15)
             ->onEachSide(1)

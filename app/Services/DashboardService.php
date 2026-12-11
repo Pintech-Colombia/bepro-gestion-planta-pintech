@@ -88,7 +88,7 @@ class DashboardService
      */
     private function productionOpen(User $user): array
     {
-        $statuses = [ProductionOrderStatus::Pending, ProductionOrderStatus::InProgress];
+        $statuses = ProductionOrderStatus::inPlant();
 
         if (! $user->can(Permission::ProductionOrdersComplete->value)) {
             $statuses[] = ProductionOrderStatus::PendingReview;
@@ -311,7 +311,7 @@ class DashboardService
     {
         $queue = SalesOrder::query()
             ->visibleTo($user)
-            ->whereIn('status', [SalesOrderStatus::PendingApproval, SalesOrderStatus::OnHold]);
+            ->whereIn('status', SalesOrderStatus::approvalQueue());
 
         return [
             'awaiting' => (clone $queue)->where('status', SalesOrderStatus::PendingApproval)->count(),

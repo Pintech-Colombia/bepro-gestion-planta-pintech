@@ -49,12 +49,12 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
             'type' => [
                 'bail',
                 Rule::requiredIf(fn () => $this->input('reason') !== FinishedInventoryMovementReason::Transfer->value),
-                Rule::in(['entry', 'exit']),
+                Rule::enum(InventoryMovementType::class),
             ],
             'reason' => [
                 'bail',
                 'required',
-                Rule::in(array_column(FinishedInventoryMovementReason::cases(), 'value')),
+                Rule::enum(FinishedInventoryMovementReason::class),
             ],
             // El PT se cuenta en unidades enteras de su presentación (P4-1 de la auditoría 3.6).
             'quantity' => ['bail', 'required', ...NumberType::Units->rules(), 'min:1'],
@@ -160,7 +160,7 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
 
     private function validateBatchBelongsToWarehouse(Validator $validator, FinishedProductBatch $batch): void
     {
-        if ($this->input('type') !== 'exit') {
+        if ($this->input('type') !== InventoryMovementType::Exit->value) {
             return;
         }
 

@@ -87,7 +87,7 @@ class PlanRemnantConsumptionAction
 
     private function validate(ProductionRemnant $remnant, ProductionOrder $targetOrder, string $quantityKg): void
     {
-        if (! in_array($remnant->status, [RemnantStatus::Available, RemnantStatus::PartiallyConsumed], true)) {
+        if (! in_array($remnant->status, RemnantStatus::withStock(), true)) {
             throw ValidationException::withMessages([
                 'remnant_id' => __('Este saldo ya fue consumido completamente.'),
             ]);
