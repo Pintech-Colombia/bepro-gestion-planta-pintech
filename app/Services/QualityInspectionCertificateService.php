@@ -10,6 +10,7 @@ use App\Models\ProductionOrder;
 use App\Models\QrCode;
 use App\Models\QrDocument;
 use App\Models\User;
+use App\Support\DownloadFileName;
 use App\Support\ImageDataUri;
 use App\Support\NumberFormat;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -130,9 +131,8 @@ class QualityInspectionCertificateService
     {
         $order->loadMissing('product');
 
-        // Con el color de la orden (3.4). `/` y `\` rompen la descarga: Symfony los rechaza en el nombre del archivo.
-        // Qué caracteres admite el nombre de un producto se decide en 3.6 (repaso de Form Requests).
-        $productName = str_replace(['/', '\\'], '-', $order->productDisplayName());
+        // Con el color de la orden (3.4).
+        $productName = DownloadFileName::safe($order->productDisplayName());
         $manufacturedOn = $this->timezoneService->formatPlantDate($order->getManufacturingDate(), 'd-m-Y');
         $suffix = " LOTE {$order->lot_number} {$manufacturedOn}.pdf";
 

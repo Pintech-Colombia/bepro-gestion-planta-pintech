@@ -11,6 +11,7 @@ use App\Models\ProductionOrder;
 use App\Models\QrCode;
 use App\Models\QrDocument;
 use App\Services\TimezoneService;
+use App\Support\DownloadFileName;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -32,7 +33,9 @@ class PublicQrLandingController extends Controller
         $qrCode = $this->activeQrCode($token)->load([
             'product.productDocuments' => fn ($query) => $query->current()->latest('id'),
             'productionOrder',
-            'documents' => fn ($query) => $query->current()->latest('id'),
+            // El QR solo publica el certificado: la ficha y la hoja de seguridad son del producto. Es la misma regla de
+            // `currentDocument()`, para que la página no liste algo que su enlace no entrega.
+            'documents' => fn ($query) => $query->currentCertificate()->latest('id'),
         ]);
 
         return Inertia::render('Public/QrLanding/Show', [
@@ -64,68 +67,67 @@ class PublicQrLandingController extends Controller
             ],
             // Las estampitas se imprimen antes de completar la orden, y el certificado llega en cola al completarla:
             // mientras no exista, la página lo dice en vez de mostrar solo la ficha técnica.
-            'certificate_pending' => $qrCode->documents->doesntContain(
-                fn (QrDocument $document): bool => $document->document_type === QrDocumentType::QualityCertificate,
-            ),
-            'documents' => [
-                ...$qrCode->product->productDocuments->map(fn (ProductDocument $document) => [
+            'certificate_pending' => $qrCode->documents->isEmpty(),
+            'documents' => collect([...$qrCode->product->productDocuments, ...$qrCode->documents])
+                ->map(fn (ProductDocument|QrDocument $document): array => [
                     'id' => $document->id,
-                    'name' => $document->file_name,
-                    'type' => $document->document_type->label(),
-                    'size' => $this->formatFileSize($document->file_size),
-                    'date' => $this->timezoneService->plantDateOf($document->created_at),
-                    'download_url' => route('qr.public.product-documents.download', [
-                        'token' => $qrCode->token,
-                        'document' => $document,
-                    ]),
-                ])->all(),
-                ...$qrCode->documents->map(fn (QrDocument $document) => [
-                    'id' => $document->id,
-                    'name' => $document->file_name,
+                    'name' => $this->downloadName($qrCode, $document),
                     'type' => $document->document_type->label(),
                     'size' => $this->formatFileSize($document->file_size),
                     'date' => $this->timezoneService->plantDateOf($document->created_at),
                     'download_url' => route('qr.public.documents.download', [
                         'token' => $qrCode->token,
-                        'document' => $document,
+                        'type' => $document->document_type,
                     ]),
-                ])->all(),
-            ],
+                ])
+                ->all(),
         ]);
     }
 
-    public function downloadDocument(string $token, QrDocument $document): StreamedResponse
+    public function downloadDocument(string $token, QrDocumentType $type): StreamedResponse
     {
         $qrCode = $this->activeQrCode($token);
+        $document = $this->currentDocument($qrCode, $type);
 
-        abort_unless($document->qr_code_id === $qrCode->id && $document->is_current, 404);
-        abort_unless(Storage::disk('local')->exists($document->file_path), 404);
+        abort_unless($document !== null && Storage::disk('local')->exists($document->file_path), 404);
 
         return Storage::disk('local')->response(
             $document->file_path,
-            $document->file_name,
+            $this->downloadName($qrCode, $document),
             [
                 'Content-Type' => 'application/pdf',
                 'X-Content-Type-Options' => 'nosniff',
+                // La URL es la misma para todas las versiones: sin caché, tras subir otra el cliente ve la nueva (con
+                // `no-cache` solo, en Android salía la anterior; igual que en el PDF de la cotización).
+                'Cache-Control' => 'no-store, max-age=0',
             ]
         );
     }
 
-    public function downloadProductDocument(string $token, ProductDocument $document): StreamedResponse
+    /**
+     * La versión vigente de ese tipo. Los tipos no se cruzan: el producto guarda la ficha técnica y la hoja de
+     * seguridad (`StoreProductDocumentRequest`) y el QR solo el certificado del lote.
+     */
+    private function currentDocument(QrCode $qrCode, QrDocumentType $type): ProductDocument|QrDocument|null
     {
-        $qrCode = $this->activeQrCode($token);
+        $documents = $type === QrDocumentType::QualityCertificate
+            ? $qrCode->documents()
+            : $qrCode->product->productDocuments();
 
-        abort_unless($document->product_id === $qrCode->product_id && $document->is_current, 404);
-        abort_unless(Storage::disk('local')->exists($document->file_path), 404);
+        return $documents->current()->where('document_type', $type->value)->latest('id')->first();
+    }
 
-        return Storage::disk('local')->response(
-            $document->file_path,
-            $document->file_name,
-            [
-                'Content-Type' => 'application/pdf',
-                'X-Content-Type-Options' => 'nosniff',
-            ]
-        );
+    /**
+     * Nombre que ve el cliente. El certificado ya nace con el de la planta; los documentos del producto guardan el del
+     * archivo que se subió, que puede ser cualquiera («ficha_v3_borrador.pdf»).
+     */
+    private function downloadName(QrCode $qrCode, ProductDocument|QrDocument $document): string
+    {
+        if ($document instanceof QrDocument) {
+            return $document->file_name;
+        }
+
+        return DownloadFileName::safe("{$document->document_type->label()} {$qrCode->product->name}.pdf");
     }
 
     private function activeQrCode(string $token): QrCode

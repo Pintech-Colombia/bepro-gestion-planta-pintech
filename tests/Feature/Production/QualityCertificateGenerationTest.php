@@ -595,7 +595,7 @@ test('a product name with slashes still downloads its certificate', function () 
 
     expect($document->file_name)->toBe('BP CAOBA - CHOCOLATE 1-4 LOTE 1682 10-09-2026.pdf');
 
-    $this->get(route('qr.public.documents.download', ['token' => $document->qrCode->token, 'document' => $document]))
+    $this->get(route('qr.public.documents.download', ['token' => $document->qrCode->token, 'type' => QrDocumentType::QualityCertificate]))
         ->assertSuccessful()
         ->assertHeader('content-disposition', 'inline; filename="BP CAOBA - CHOCOLATE 1-4 LOTE 1682 10-09-2026.pdf"');
 });
