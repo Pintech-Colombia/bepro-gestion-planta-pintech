@@ -386,10 +386,12 @@ test('the public page offers the uploaded certificate and no longer serves the p
     $this->actingAs($user)->post(route('qr-codes.documents.store', $qrCode), ['document' => pdfUpload()]);
     $uploaded = $qrCode->documents()->currentCertificate()->sole();
 
-    $this->get(route('qr.public.documents.download', ['token' => $qrCode->token, 'document' => $generated]))
-        ->assertNotFound();
-    $this->get(route('qr.public.documents.download', ['token' => $qrCode->token, 'document' => $uploaded]))
+    // La misma URL de antes ahora entrega el subido: la versión anterior ya no tiene cómo pedirse.
+    $response = $this->get(route('qr.public.documents.download', ['token' => $qrCode->token, 'type' => QrDocumentType::QualityCertificate]))
         ->assertSuccessful();
+
+    expect($response->streamedContent())->toBe(Storage::disk('local')->get($uploaded->file_path))
+        ->not->toBe(Storage::disk('local')->get($generated->file_path));
 });
 
 test('roles without the permission cannot upload or delete certificates', function () {

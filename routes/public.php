@@ -23,8 +23,8 @@ Route::domain(QrHost::name())
         Route::redirect('/', QrHost::portfolioUrl())->name('qr.public.portfolio');
 
         Route::get('/{token}', [PublicQrLandingController::class, 'show'])->name('qr.public.show');
-        Route::get('/{token}/documents/{document}', [PublicQrLandingController::class, 'downloadDocument'])
+        // Por tipo y no por id: la URL no expone el consecutivo interno y sigue abriendo al subir otra versión, porque
+        // siempre sirve la vigente. Un tipo desconocido da 404 (enlace de enums de Laravel).
+        Route::get('/{token}/{type}', [PublicQrLandingController::class, 'downloadDocument'])
             ->name('qr.public.documents.download');
-        Route::get('/{token}/product-documents/{document}', [PublicQrLandingController::class, 'downloadProductDocument'])
-            ->name('qr.public.product-documents.download');
     });

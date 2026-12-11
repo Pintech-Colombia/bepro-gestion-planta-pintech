@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Production\PrintProductionLabelsRequest;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderPackagingPlan;
+use App\Support\DownloadFileName;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -51,9 +52,9 @@ class ProductionLabelController extends Controller
             ], 409);
         }
 
-        // El código de la presentación es texto libre: `/` y `\` no caben en un nombre de archivo (Symfony los rechaza), y
-        // las comillas o la «Ñ» van en el nombre UTF-8 con un respaldo ASCII sin `%`, como pide la cabecera.
-        $fileName = str_replace(['/', '\\'], '-', "estampita-lote-{$productionOrder->lot_number}-{$plan->productVariant->code}.pdf");
+        // El código de la presentación es texto libre: las comillas o la «Ñ» van en el nombre UTF-8 con un respaldo ASCII
+        // sin `%`, como pide la cabecera.
+        $fileName = DownloadFileName::safe("estampita-lote-{$productionOrder->lot_number}-{$plan->productVariant->code}.pdf");
         $asciiFileName = str_replace('%', '', Str::ascii($fileName));
 
         // En línea: se abre en el visor del navegador, que la manda a la DYMO.

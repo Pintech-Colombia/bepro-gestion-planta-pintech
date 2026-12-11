@@ -52,7 +52,6 @@ final class RoutePermissionMap
             'qr.public.portfolio' => self::PUBLIC,
             'qr.public.show' => self::PUBLIC,
             'qr.public.documents.download' => self::PUBLIC,
-            'qr.public.product-documents.download' => self::PUBLIC,
             'dashboard' => Permission::DashboardView,
             'profile.edit' => self::AUTHENTICATED,
             'profile.update' => self::AUTHENTICATED,

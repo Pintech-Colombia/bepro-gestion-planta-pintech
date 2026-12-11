@@ -120,6 +120,10 @@ test('public QR landing does not require authentication and shows available docu
             // El cliente ve el número de lote (el del certificado y la estampita), no el de la OP (B55).
             ->where('lot.number', 4321)
             ->has('documents', 2)
+            // Por tipo, no por id: la URL no expone el consecutivo y sigue abriendo la versión vigente.
+            ->where('documents.0.name', 'Hoja de seguridad PINTURA PÚBLICA.pdf')
+            ->where('documents.0.download_url', route('qr.public.documents.download', [$qrCode->token, QrDocumentType::SafetyDataSheet]))
+            ->where('documents.1.download_url', route('qr.public.documents.download', [$qrCode->token, QrDocumentType::QualityCertificate]))
             ->where('lot.verified', true)
             ->where('certificate_pending', false)
             // Marca y datos de la empresa: de config/company.php, no escritos en la página.
@@ -156,21 +160,31 @@ test('public QR landing keeps a completed lot verified while its certificate is 
 });
 
 test('public downloads only allow documents associated with the scanned token', function () {
-    [$qrCode, $productDocument, $certificate] = createPublicQrFixture();
+    [$qrCode] = createPublicQrFixture();
 
-    $certResponse = $this->get(route('qr.public.documents.download', [$qrCode->token, $certificate]))
+    $certResponse = $this->get(route('qr.public.documents.download', [$qrCode->token, QrDocumentType::QualityCertificate]))
         ->assertSuccessful()
         ->assertHeader('Content-Type', 'application/pdf')
         ->assertHeader('X-Content-Type-Options', 'nosniff');
 
-    expect($certResponse->headers->get('Content-Disposition'))->toStartWith('inline;');
+    expect($certResponse->headers->get('Content-Disposition'))->toBe('inline; filename="Certificado de Calidad.pdf"')
+        // La URL no cambia al subir otra versión: nadie puede quedarse con la anterior guardada en caché.
+        ->and($certResponse->headers->get('Cache-Control'))->toContain('no-store');
 
-    $docResponse = $this->get(route('qr.public.product-documents.download', [$qrCode->token, $productDocument]))
+    $docResponse = $this->get(route('qr.public.documents.download', [$qrCode->token, QrDocumentType::SafetyDataSheet]))
         ->assertSuccessful()
         ->assertHeader('Content-Type', 'application/pdf')
         ->assertHeader('X-Content-Type-Options', 'nosniff');
 
-    expect($docResponse->headers->get('Content-Disposition'))->toStartWith('inline;');
+    // El documento del producto se descarga con un nombre estándar, no con el del archivo que se subió.
+    expect($docResponse->headers->get('Content-Disposition'))->toStartWith('inline; filename=')
+        ->toContain('Hoja de seguridad PINTURA')
+        ->not->toContain('Hoja de Seguridad.pdf');
+
+    // Un tipo sin documento vigente, o que no existe, no abre nada.
+    $this->get(route('qr.public.documents.download', [$qrCode->token, QrDocumentType::TechnicalDataSheet]))
+        ->assertNotFound();
+    $this->get('http://'.config('qr.host').'/'.$qrCode->token.'/certificado')->assertNotFound();
 
     $order = $qrCode->productionOrder;
     $otherOrder = ProductionOrder::create([
@@ -195,8 +209,11 @@ test('public downloads only allow documents associated with the scanned token', 
         'created_by' => $order->created_by,
     ]);
 
-    $this->get(route('qr.public.documents.download', [$otherQrCode->token, $certificate]))
+    // El certificado es de un lote: otro QR del mismo producto no lo sirve. La hoja de seguridad, del producto, sí.
+    $this->get(route('qr.public.documents.download', [$otherQrCode->token, QrDocumentType::QualityCertificate]))
         ->assertNotFound();
+    $this->get(route('qr.public.documents.download', [$otherQrCode->token, QrDocumentType::SafetyDataSheet]))
+        ->assertSuccessful();
 });
 
 test('inactive or unknown QR token returns not found', function () {
@@ -209,14 +226,14 @@ test('inactive or unknown QR token returns not found', function () {
 
 // El QR impreso puede pasar a mayúsculas sin romper lo ya pegado: la búsqueda no distingue.
 test('public QR landing and downloads open with the token in uppercase', function () {
-    [$qrCode, $productDocument, $certificate] = createPublicQrFixture();
+    [$qrCode] = createPublicQrFixture();
     $upper = strtoupper($qrCode->token);
 
     $this->get(route('qr.public.show', $upper))
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page->component('Public/QrLanding/Show'));
-    $this->get(route('qr.public.documents.download', [$upper, $certificate]))->assertSuccessful();
-    $this->get(route('qr.public.product-documents.download', [$upper, $productDocument]))->assertSuccessful();
+    $this->get(route('qr.public.documents.download', [$upper, QrDocumentType::QualityCertificate]))->assertSuccessful();
+    $this->get(route('qr.public.documents.download', [$upper, QrDocumentType::SafetyDataSheet]))->assertSuccessful();
 });
 
 test('the qr image is no longer public', function () {
@@ -247,7 +264,7 @@ test('public QR landing dates documents by plant day', function () {
         ->assertSuccessful()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('documents', 2)
-            ->where('documents.0.name', 'Hoja de Seguridad.pdf')
+            ->where('documents.0.name', 'Hoja de seguridad PINTURA PÚBLICA.pdf')
             ->where('documents.0.date', '2026-11-14')
             ->where('documents.1.name', 'Certificado de Calidad.pdf')
             ->where('documents.1.date', '2026-11-14'));
