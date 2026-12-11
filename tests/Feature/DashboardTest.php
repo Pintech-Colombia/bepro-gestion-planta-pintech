@@ -121,9 +121,9 @@ beforeEach(function (): void {
     ]);
 
     Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $rawMaterial->id,
-        'severity' => AlertSeverity::Alta,
+        'severity' => AlertSeverity::High,
         'message' => 'Stock bajo de prueba',
     ]);
 });
@@ -146,7 +146,7 @@ test('admin sees the blocks of every area it has permission for, without catalog
             ->where('production_open.pending', 1)
             ->where('production_open.in_progress', 1)
             ->has('production_open.orders', 2)
-            ->where('alerts.stock_bajo', 1)
+            ->where('alerts.low_stock', 1)
             ->has('recentAlerts', 1)
             ->has('sales_approval')
             ->has('production_month')
@@ -162,7 +162,7 @@ test('production sees review, open orders and alerts, but not the approval queue
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('production_review.count', 1)
             ->where('production_open.pending', 1)
-            ->where('alerts.stock_bajo', 1)
+            ->where('alerts.low_stock', 1)
             ->missing('sales_approval')
             ->missing('quotes'));
 });

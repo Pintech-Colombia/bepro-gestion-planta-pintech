@@ -108,9 +108,9 @@ beforeEach(function (): void {
     ]);
 
     Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $rawMaterial->id,
-        'severity' => AlertSeverity::Alta,
+        'severity' => AlertSeverity::High,
         'message' => 'Stock bajo de prueba',
     ]);
 });
@@ -127,7 +127,7 @@ test('production dashboard exposes real operational stats', function (): void {
             ->where('unresolvedAlertsCount', 1)
             ->has('production_open.orders', 2)
             ->has('recentAlerts', 1)
-            ->where('alerts.stock_bajo', 1));
+            ->where('alerts.low_stock', 1));
 });
 
 test('raw materials index includes active alert indicators', function (): void {

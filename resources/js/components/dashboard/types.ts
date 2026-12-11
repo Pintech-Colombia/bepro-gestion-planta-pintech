@@ -1,14 +1,11 @@
-import type { ProductionOrderStatus, SalesOrderStatus } from '@/types/enums';
+import type {
+    AlertType,
+    ProductionOrderStatus,
+    SalesOrderStatus,
+} from '@/types/enums';
 
-export type AlertBreakdown = {
-    stock_bajo: number;
-    vencimiento_proximo: number;
-    variacion_precio: number;
-    paint_development_request?: number;
-    sobreconsumo?: number;
-    fallo_recalculo?: number;
-    sicoq?: number;
-};
+/** Alertas sin resolver por tipo (`AlertService::unresolvedBreakdown`): llegan todos los tipos, en cero si no hay. */
+export type AlertBreakdown = Record<AlertType, number>;
 
 export type DashboardProductionOrder = {
     id: number;

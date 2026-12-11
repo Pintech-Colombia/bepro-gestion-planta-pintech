@@ -23,21 +23,21 @@ beforeEach(function (): void {
     ]);
 
     $this->stockAlert = Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $rawMaterial->id,
-        'severity' => AlertSeverity::Media,
+        'severity' => AlertSeverity::Medium,
         'message' => 'MP-VIS-01: stock bajo (1 / mínimo 5)',
     ]);
     $this->priceAlert = Alert::factory()->create([
-        'type' => AlertType::VariacionPrecio,
+        'type' => AlertType::PriceVariation,
         'raw_material_id' => $rawMaterial->id,
-        'severity' => AlertSeverity::Alta,
+        'severity' => AlertSeverity::High,
         'message' => 'MP-VIS-01: +20% ($10 → $12)',
     ]);
     $this->paintAlert = Alert::factory()->create([
         'type' => AlertType::PaintDevelopmentRequest,
         'raw_material_id' => null,
-        'severity' => AlertSeverity::Media,
+        'severity' => AlertSeverity::Medium,
         'message' => 'Nueva solicitud de desarrollo DP-2026-0001 — Cliente Reservado',
     ]);
 });
@@ -45,12 +45,12 @@ beforeEach(function (): void {
 it('asigna a cada tipo de alerta el permiso de su módulo', function (AlertType $type, Permission $permission) {
     expect($type->requiredPermission())->toBe($permission);
 })->with([
-    'stock bajo' => [AlertType::StockBajo, Permission::RawMaterialsView],
-    'vencimiento' => [AlertType::VencimientoProximo, Permission::RawMaterialsView],
-    'variación de precio' => [AlertType::VariacionPrecio, Permission::CostsView],
+    'stock bajo' => [AlertType::LowStock, Permission::RawMaterialsView],
+    'vencimiento' => [AlertType::UpcomingExpiration, Permission::RawMaterialsView],
+    'variación de precio' => [AlertType::PriceVariation, Permission::CostsView],
     'desarrollo de pinturas' => [AlertType::PaintDevelopmentRequest, Permission::PaintDevelopmentRequestsViewAll],
-    'sobreconsumo' => [AlertType::Sobreconsumo, Permission::CostsView],
-    'fallo de recálculo' => [AlertType::FalloRecalculo, Permission::CostsView],
+    'overconsumption' => [AlertType::Overconsumption, Permission::CostsView],
+    'fallo de recálculo' => [AlertType::RecalculationFailure, Permission::CostsView],
     'SICOQ' => [AlertType::Sicoq, Permission::RawMaterialsReceiveSicoqAlerts],
 ]);
 
@@ -64,7 +64,7 @@ it('no muestra a Producción las alertas de precios ni las de desarrollo de pint
             ->where('alerts.data.0.id', $this->stockAlert->id)
             ->where('stats.unresolved_count', 1)
             ->where('typeOptions', fn ($options) => collect($options)->pluck('value')->sort()->values()->all()
-                === [AlertType::Sicoq->value, AlertType::StockBajo->value, AlertType::VencimientoProximo->value])
+                === [AlertType::LowStock->value, AlertType::Sicoq->value, AlertType::UpcomingExpiration->value])
             ->where('unresolvedAlertsCount', 1)
             ->has('recentAlerts', 1)
             ->where('recentAlerts.0.id', $this->stockAlert->id));
@@ -74,8 +74,8 @@ it('no muestra a Producción las alertas de precios ni las de desarrollo de pint
         ->assertInertia(fn (Assert $page) => $page
             ->where('unresolvedAlertsCount', 1)
             ->has('recentAlerts', 1)
-            ->where('alerts.stock_bajo', 1)
-            ->where('alerts.variacion_precio', 0)
+            ->where('alerts.low_stock', 1)
+            ->where('alerts.price_variation', 0)
             ->where('alerts.paint_development_request', 0));
 });
 
@@ -124,10 +124,10 @@ it('entrega las alertas nuevas de la sesión solo si se ve su tipo', function (S
             ->where('newAlerts', fn ($alerts) => collect($alerts)->pluck('type')->all() === $expectedTypes));
 })->with([
     'operador (sin alerts.view)' => [SystemRole::Operator, []],
-    'producción' => [SystemRole::Production, [AlertType::StockBajo->value]],
+    'producción' => [SystemRole::Production, [AlertType::LowStock->value]],
     'admin' => [SystemRole::Admin, [
-        AlertType::StockBajo->value,
-        AlertType::VariacionPrecio->value,
+        AlertType::LowStock->value,
+        AlertType::PriceVariation->value,
         AlertType::PaintDevelopmentRequest->value,
     ]],
 ]);

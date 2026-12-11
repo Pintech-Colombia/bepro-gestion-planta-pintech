@@ -33,25 +33,25 @@ beforeEach(function (): void {
     $this->rmB = RawMaterial::factory()->create(['code' => 'RM-ALERTA-02']);
 
     $this->alertUnresolvedStockHigh = Alert::factory()->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $this->rmA->id,
-        'severity' => AlertSeverity::Alta,
+        'severity' => AlertSeverity::High,
         'message' => 'Stock crítico en materia prima A',
         'is_resolved' => false,
     ]);
 
     $this->alertUnresolvedExpiryMed = Alert::factory()->create([
-        'type' => AlertType::VencimientoProximo,
+        'type' => AlertType::UpcomingExpiration,
         'raw_material_id' => $this->rmB->id,
-        'severity' => AlertSeverity::Media,
+        'severity' => AlertSeverity::Medium,
         'message' => 'Vencimiento cercano en materia prima B',
         'is_resolved' => false,
     ]);
 
     $this->alertResolvedPriceLow = Alert::factory()->resolved()->create([
-        'type' => AlertType::VariacionPrecio,
+        'type' => AlertType::PriceVariation,
         'raw_material_id' => $this->rmA->id,
-        'severity' => AlertSeverity::Baja,
+        'severity' => AlertSeverity::Low,
         'message' => 'Variación de precio registrada',
         'resolved_by' => $this->admin->id,
     ]);
@@ -104,7 +104,7 @@ it('filters alerts by status all', function (): void {
 it('filters alerts by type', function (): void {
     actingAs($this->admin);
 
-    $response = get(route('alerts.index', ['status' => 'all', 'type' => AlertType::StockBajo->value]));
+    $response = get(route('alerts.index', ['status' => 'all', 'type' => AlertType::LowStock->value]));
 
     $response->assertOk();
     $response->assertInertia(
@@ -118,7 +118,7 @@ it('filters alerts by type', function (): void {
 it('filters alerts by severity', function (): void {
     actingAs($this->admin);
 
-    $response = get(route('alerts.index', ['status' => 'all', 'severity' => AlertSeverity::Media->value]));
+    $response = get(route('alerts.index', ['status' => 'all', 'severity' => AlertSeverity::Medium->value]));
 
     $response->assertOk();
     $response->assertInertia(
@@ -134,8 +134,8 @@ it('combines status, type, and severity filters', function (): void {
 
     $response = get(route('alerts.index', [
         'status' => 'active',
-        'type' => AlertType::StockBajo->value,
-        'severity' => AlertSeverity::Alta->value,
+        'type' => AlertType::LowStock->value,
+        'severity' => AlertSeverity::High->value,
     ]));
 
     $response->assertOk();
@@ -165,22 +165,22 @@ it('preserves query string in pagination links', function (): void {
     actingAs($this->admin);
 
     Alert::factory()->count(25)->create([
-        'type' => AlertType::StockBajo,
+        'type' => AlertType::LowStock,
         'raw_material_id' => $this->rmA->id,
-        'severity' => AlertSeverity::Alta,
+        'severity' => AlertSeverity::High,
         'message' => 'Alerta de prueba',
         'is_resolved' => false,
     ]);
 
-    $response = get(route('alerts.index', ['type' => AlertType::StockBajo->value]));
+    $response = get(route('alerts.index', ['type' => AlertType::LowStock->value]));
 
     $response->assertOk();
     $response->assertInertia(
         fn ($page) => $page
             ->component('Alerts/Index')
             ->has('alerts.links')
-            ->where('filters.type', AlertType::StockBajo->value)
-            ->where('alerts.links', fn ($links) => collect($links)->contains(fn ($link) => $link['url'] !== null && str_contains((string) $link['url'], 'type=stock_bajo')
+            ->where('filters.type', AlertType::LowStock->value)
+            ->where('alerts.links', fn ($links) => collect($links)->contains(fn ($link) => $link['url'] !== null && str_contains((string) $link['url'], 'type=low_stock')
             )
             )
     );

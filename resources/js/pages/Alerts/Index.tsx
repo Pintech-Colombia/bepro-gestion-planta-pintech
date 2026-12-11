@@ -73,17 +73,17 @@ type Props = {
     };
 };
 
-function renderTypeIcon(type: string) {
+function renderTypeIcon(type: AlertType) {
     switch (type) {
-        case 'stock_bajo':
+        case 'low_stock':
             return <PackageX className="size-3.5" aria-hidden="true" />;
-        case 'vencimiento_proximo':
+        case 'upcoming_expiration':
             return <Clock className="size-3.5" aria-hidden="true" />;
-        case 'variacion_precio':
+        case 'price_variation':
             return <TrendingUp className="size-3.5" aria-hidden="true" />;
-        case 'sobreconsumo':
+        case 'overconsumption':
             return <Gauge className="size-3.5" aria-hidden="true" />;
-        case 'fallo_recalculo':
+        case 'recalculation_failure':
             return <RefreshCwOff className="size-3.5" aria-hidden="true" />;
         case 'sicoq':
             return <ShieldAlert className="size-3.5" aria-hidden="true" />;

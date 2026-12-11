@@ -45,14 +45,14 @@ function dispatchFailing(object $job): void
 function recalculationFailure(RecalculationKind $kind, int $id): ?Alert
 {
     return Alert::query()
-        ->where('type', AlertType::FalloRecalculo)
+        ->where('type', AlertType::RecalculationFailure)
         ->where('source_key', $kind->sourceKey($id))
         ->first();
 }
 
 function activeRecalculationFailures(): int
 {
-    return Alert::query()->where('type', AlertType::FalloRecalculo)->where('is_resolved', false)->count();
+    return Alert::query()->where('type', AlertType::RecalculationFailure)->where('is_resolved', false)->count();
 }
 
 function failReferencePrices(): void
@@ -77,7 +77,7 @@ test('a reference price recalculation that fails leaves one alert, however many 
     dispatchFailing(new RecalculateRawMaterialReferencePrice((int) $rawMaterial->id));
     dispatchFailing(new RecalculateRawMaterialReferencePrice((int) $rawMaterial->id));
 
-    $alert = Alert::query()->where('type', AlertType::FalloRecalculo)->sole();
+    $alert = Alert::query()->where('type', AlertType::RecalculationFailure)->sole();
 
     expect($alert->source_key)->toBe(RecalculationKind::ReferencePrice->sourceKey((int) $rawMaterial->id))
         ->and($alert->raw_material_id)->toBe($rawMaterial->id)
@@ -221,7 +221,7 @@ test('a product chain alert is one per product even if the product is renamed be
     $product->update(['name' => 'Blanco puro']);
     dispatchFailing(new RecalculateProductDependentCosts((int) $product->id));
 
-    $alert = Alert::query()->where('type', AlertType::FalloRecalculo)->sole();
+    $alert = Alert::query()->where('type', AlertType::RecalculationFailure)->sole();
     expect($alert->source_key)->toBe(RecalculationKind::ProductChain->sourceKey((int) $product->id))
         ->and($alert->message)->toContain('llevan BLANCO PURO en su fórmula');
 
@@ -284,8 +284,8 @@ test('only users with the costs permission see the recalculation failure alert',
     $withoutCosts = userWithPermissions([Permission::AlertsView, Permission::RawMaterialsView]);
     $withCosts = userWithPermissions([Permission::AlertsView, Permission::CostsView]);
 
-    expect(Alert::query()->visibleTo($withoutCosts)->where('type', AlertType::FalloRecalculo)->count())->toBe(0)
-        ->and(Alert::query()->visibleTo($withCosts)->where('type', AlertType::FalloRecalculo)->count())->toBe(1);
+    expect(Alert::query()->visibleTo($withoutCosts)->where('type', AlertType::RecalculationFailure)->count())->toBe(0)
+        ->and(Alert::query()->visibleTo($withCosts)->where('type', AlertType::RecalculationFailure)->count())->toBe(1);
 });
 
 test('the command queues the reference price and the dependent costs of a raw material that tracks inventory', function () {

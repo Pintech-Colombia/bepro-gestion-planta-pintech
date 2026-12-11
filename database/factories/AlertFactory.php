@@ -20,10 +20,10 @@ class AlertFactory extends Factory
     public function definition(): array
     {
         return [
-            'type' => AlertType::StockBajo,
+            'type' => AlertType::LowStock,
             'raw_material_id' => RawMaterial::factory(),
             'batch_id' => null,
-            'severity' => AlertSeverity::Media,
+            'severity' => AlertSeverity::Medium,
             'message' => $this->faker->sentence(),
             'is_resolved' => false,
             'resolved_by' => null,

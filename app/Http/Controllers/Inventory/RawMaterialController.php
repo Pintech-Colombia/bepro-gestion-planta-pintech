@@ -69,7 +69,7 @@ class RawMaterialController extends Controller
             ->withExists(['alerts as has_critical_alert' => fn ($query) => $query
                 ->where('is_resolved', false)
                 ->whereIn('type', $visibleAlertTypes)
-                ->where('severity', AlertSeverity::Alta)])
+                ->where('severity', AlertSeverity::High)])
             ->latest('id')
             ->paginate(15)
             ->onEachSide(1)

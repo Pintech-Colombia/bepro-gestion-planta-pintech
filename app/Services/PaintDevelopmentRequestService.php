@@ -95,7 +95,7 @@ class PaintDevelopmentRequestService
 
             $this->alertService->createPaintDevelopmentAlert(
                 requestId: $paintRequest->id,
-                severity: AlertSeverity::Media,
+                severity: AlertSeverity::Medium,
                 message: sprintf(
                     'Nueva solicitud de desarrollo %s — %s',
                     $paintRequest->request_number,

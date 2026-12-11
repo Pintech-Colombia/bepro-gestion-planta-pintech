@@ -306,7 +306,7 @@ it('avisa si el precio manual varía más que el umbral, como cuando cambia por 
     $this->put(route('raw-materials.update', $this->label), packagingMaterialPayload($this->label, ['current_price' => '3000', 'price_variation_threshold' => '10']))
         ->assertSessionHasNoErrors();
 
-    expect(Alert::query()->where('type', AlertType::VariacionPrecio)->where('raw_material_id', $this->label->id)->exists())->toBeTrue();
+    expect(Alert::query()->where('type', AlertType::PriceVariation)->where('raw_material_id', $this->label->id)->exists())->toBeTrue();
 });
 
 it('audita el cambio del control de inventario', function () {
@@ -484,7 +484,7 @@ it('resuelve la alerta de stock bajo al quitar el control de inventario y la eva
     // Sin saldo y con mínimo: al controlar inventario corresponde la alerta; sin control, ninguna.
     $this->container->update(['minimum_stock' => '10']);
     app(AlertService::class)->evaluateLowStock($this->container->id);
-    $lowStock = fn () => Alert::query()->where('type', AlertType::StockBajo)->where('raw_material_id', $this->container->id)->whereNull('resolved_at');
+    $lowStock = fn () => Alert::query()->where('type', AlertType::LowStock)->where('raw_material_id', $this->container->id)->whereNull('resolved_at');
     expect($lowStock()->exists())->toBeTrue();
 
     $this->put(route('raw-materials.update', $this->container), packagingMaterialPayload($this->container, ['minimum_stock' => 10, 'tracks_inventory' => false, 'current_price' => '2000']))

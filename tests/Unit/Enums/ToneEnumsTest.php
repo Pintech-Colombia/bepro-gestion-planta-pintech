@@ -66,5 +66,5 @@ test('shared() da la etiqueta y el tono de cada caso por nombre de enum y valor'
         ->and($shared['SalesOrderStatus'])->toHaveCount(count(SalesOrderStatus::cases()))
         ->and($shared['SalesOrderStatus']['pending'])->toBe(['label' => 'Pendiente', 'tone' => 'warning'])
         ->and($shared['ProductionOrderStatus']['in_progress'])->toBe(['label' => 'En progreso', 'tone' => 'info'])
-        ->and($shared['AlertSeverity']['alta'])->toBe(['label' => 'Alta', 'tone' => 'danger']);
+        ->and($shared['AlertSeverity']['high'])->toBe(['label' => 'Alta', 'tone' => 'danger']);
 });

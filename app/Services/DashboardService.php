@@ -214,7 +214,7 @@ class DashboardService
             'price_variations' => Alert::query()
                 ->visibleTo($user)
                 ->where('is_resolved', false)
-                ->where('type', AlertType::VariacionPrecio)
+                ->where('type', AlertType::PriceVariation)
                 ->count(),
         ];
     }

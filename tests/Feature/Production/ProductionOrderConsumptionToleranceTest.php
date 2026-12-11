@@ -366,7 +366,7 @@ it('completing an order without any excess also keeps the tolerance used', funct
     toleranceComplete($this, tolerancePayload($this, '30', '10', '30'))->assertSessionHasNoErrors();
 
     expect($this->order->fresh()->consumption_tolerance_percentage)->toBe('10.00')
-        ->and(Alert::query()->where('type', AlertType::Sobreconsumo)->exists())->toBeFalse();
+        ->and(Alert::query()->where('type', AlertType::Overconsumption)->exists())->toBeFalse();
 });
 
 it('whoever approves from review can correct the reason, and one that stops being over is deleted', function () {
@@ -409,14 +409,14 @@ it('completing creates one alert for the order with every raw material over, adj
     toleranceComplete($this, tolerancePayload($this, '60', '10', '10', [$this->s7->id => 'Viscosidad']))
         ->assertSessionHasNoErrors();
 
-    $alert = Alert::query()->where('type', AlertType::Sobreconsumo)->sole();
+    $alert = Alert::query()->where('type', AlertType::Overconsumption)->sole();
     $order = $this->order->fresh();
     $presentation = app(ProductionOrderCostSummary::class)->forOrder($order)['comparison']['presentations'][0];
 
     // S-7: 70 de 60 (+16,7 %), 10 kg × $1.000. S-11: 12 de 10 (+20 %), 2 kg × $1.000 (el ajuste cuenta).
     expect($alert->production_order_id)->toBe($order->id)
         ->and($alert->raw_material_id)->toBeNull()
-        ->and($alert->severity)->toBe(AlertSeverity::Alta)
+        ->and($alert->severity)->toBe(AlertSeverity::High)
         ->and($alert->message)->toBe(sprintf(
             '%s · %s: S-7 +16,7%% (70 de 60 kg, +$10.000); S-11 +20%% (12 de 10 kg, +$2.000). Margen real Galón %s (lista 40%%).',
             $order->order_number,
@@ -429,9 +429,9 @@ it('the alert is medium when no raw material passes twice the tolerance', functi
     toleranceComplete($this, tolerancePayload($this, '36', '10', '33', [$this->s7->id => 'Viscosidad']))
         ->assertSessionHasNoErrors();
 
-    $alert = Alert::query()->where('type', AlertType::Sobreconsumo)->sole();
+    $alert = Alert::query()->where('type', AlertType::Overconsumption)->sole();
 
-    expect($alert->severity)->toBe(AlertSeverity::Media)
+    expect($alert->severity)->toBe(AlertSeverity::Medium)
         ->and($alert->message)->toContain('S-7 +15% (69 de 60 kg, +$9.000)')
         ->and($alert->message)->not->toContain('S-11');
 });
@@ -443,10 +443,10 @@ it('only who can see costs sees the overconsumption alert', function () {
     $production = User::factory()->create();
     $production->assignRole(SystemRole::Production->value);
 
-    expect(Alert::query()->visibleTo($this->admin)->where('type', AlertType::Sobreconsumo)->count())->toBe(1)
-        ->and(Alert::query()->visibleTo($this->operator)->where('type', AlertType::Sobreconsumo)->count())->toBe(0)
+    expect(Alert::query()->visibleTo($this->admin)->where('type', AlertType::Overconsumption)->count())->toBe(1)
+        ->and(Alert::query()->visibleTo($this->operator)->where('type', AlertType::Overconsumption)->count())->toBe(0)
         ->and($production->can('costs.view'))->toBeFalse()
-        ->and(Alert::query()->visibleTo($production)->where('type', AlertType::Sobreconsumo)->count())->toBe(0);
+        ->and(Alert::query()->visibleTo($production)->where('type', AlertType::Overconsumption)->count())->toBe(0);
 });
 
 it('the alerts list links the overconsumption alert to its order', function () {
@@ -456,7 +456,7 @@ it('the alerts list links the overconsumption alert to its order', function () {
     $this->actingAs($this->admin)->get(route('alerts.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('alerts.data.0.type', AlertType::Sobreconsumo->value)
+            ->where('alerts.data.0.type', AlertType::Overconsumption->value)
             ->where('alerts.data.0.production_order.id', $this->order->id)
             ->where('can.viewProductionOrders', true));
 });
@@ -475,10 +475,10 @@ it('reproduces OP 207: S-7 planned 38.65 kg and 55.6 used asks for the reason an
     toleranceComplete($this, tolerancePayload($this, '55.6', '10', '0', [$this->s7->id => 'Viscosidad fuera de rango']))
         ->assertSessionHasNoErrors();
 
-    $alert = Alert::query()->where('type', AlertType::Sobreconsumo)->sole();
+    $alert = Alert::query()->where('type', AlertType::Overconsumption)->sole();
 
     // 16,95 kg × $1.000 de más; 43,86 % pasa el doble del 10 %.
-    expect($alert->severity)->toBe(AlertSeverity::Alta)
+    expect($alert->severity)->toBe(AlertSeverity::High)
         ->and($alert->message)->toContain('S-7 +43,9% (55,6 de 38,65 kg, +$16.950)');
 });
 
@@ -624,7 +624,7 @@ it('the alert doubles the tolerance of each raw material, not a shared one', fun
     toleranceComplete($this, tolerancePayload($this, '60', '10', '20', [$this->s7->id => 'Viscosidad']))
         ->assertSessionHasNoErrors();
 
-    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->sole()->severity)->toBe(AlertSeverity::Media);
+    expect(Alert::query()->where('type', AlertType::Overconsumption)->sole()->severity)->toBe(AlertSeverity::Medium);
 });
 
 it('the evaluation uses the tolerances it is given, the same ones completing stores in the lines', function () {
@@ -701,14 +701,14 @@ it('a batch scaled evenly creates no alert when completed', function () {
     toleranceComplete($this, tolerancePayload($this, '37.5', '12.5', '37.5', units: 25))
         ->assertSessionHasNoErrors();
 
-    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->exists())->toBeFalse();
+    expect(Alert::query()->where('type', AlertType::Overconsumption)->exists())->toBeFalse();
 });
 
 it('the alert and the extra cost of a scaled batch count only what passed the expected', function () {
     toleranceComplete($this, tolerancePayload($this, '42.5', '12.5', '42.5', [$this->s7->id => 'Viscosidad'], 25))
         ->assertSessionHasNoErrors();
 
-    $alert = Alert::query()->where('type', AlertType::Sobreconsumo)->sole();
+    $alert = Alert::query()->where('type', AlertType::Overconsumption)->sole();
     $row = toleranceShownOrder($this, $this->admin)['overconsumption'][0];
 
     // 85 kg contra 75 esperados: el exceso son 10 kg × $1.000, no los 25 sobre lo planeado.
@@ -749,7 +749,7 @@ it('a spill in a scaled batch asks for no reason, but the alert counts it', func
         ->assertSessionHasNoErrors();
 
     // 75 kg contra 63 esperados para 21 galones: 12 kg × $1.000 se gastaron en lo derramado.
-    expect(Alert::query()->where('type', AlertType::Sobreconsumo)->sole()->message)
+    expect(Alert::query()->where('type', AlertType::Overconsumption)->sole()->message)
         ->toContain('(75 kg de 63 esperados con el lote al 105%, 60 planeados, +$12.000)')
         ->toContain('Derrame registrado: 20 kg.');
 });
