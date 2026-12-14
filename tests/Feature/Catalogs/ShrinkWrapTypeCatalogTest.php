@@ -131,6 +131,8 @@ it('valida el tipo y su receta', function (Closure $overrides, string $field) {
     'sin nombre' => [fn () => ['name' => ''], 'name'],
     'nombre repetido sin distinguir mayúsculas' => [fn () => ['name' => 'CUARTO'], 'name'],
     'sin receta' => [fn () => ['items' => []], 'items'],
+    'receta de más de 20 líneas' => [fn () => ['items' => RawMaterial::factory()->secondaryPackaging()->count(21)->create()
+        ->map(fn (RawMaterial $bag): array => ['raw_material_id' => $bag->id, 'quantity' => '1'])->all()], 'items'],
     'materia prima repetida' => [fn () => ['items' => [
         ['raw_material_id' => test()->bag->id, 'quantity' => '1'],
         ['raw_material_id' => test()->bag->id, 'quantity' => '2'],
