@@ -93,6 +93,9 @@ services:
   postgres:
     # Pasar de 16.14 a 16.15 no toca los datos del volumen: entre versiones menores basta con reiniciar.
     image: postgres:16.16-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    # La suite en paralelo borra y crea muchas tablas por proceso: con el valor por defecto (64) una segunda corrida
+    # falla con «out of shared memory».
+    command: ["postgres", "-c", "max_locks_per_transaction=256"]
     ports:
       - "${DOCKER_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     environment:

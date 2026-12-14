@@ -22,7 +22,11 @@ npm run format / format:check  # Prettier fix / check
 php artisan optimize:clear     # Clear all application caches
 php artisan roles:audit        # Custom roles with reserved permissions or broken dependencies (run on deploy)
 
-# Testing (Pest on SQLite :memory: in phpunit.xml; dev/prod uses PostgreSQL 16)
+# Testing (Pest on PostgreSQL 16 by default, the production engine; phpunit.xml points at pintech_erp_test on
+# 127.0.0.1). Needs the postgres container up, the test database created once and a recent `npm run build`
+# (a stale public/build breaks pages that render through @vite).
+docker compose -f compose.dev.yaml up -d postgres
+docker compose -f compose.dev.yaml exec -T postgres psql -U postgres -c "CREATE DATABASE pintech_erp_test"
 ./vendor/bin/pest                                          # All tests
 ./vendor/bin/pest --parallel                               # Same suite, ~6x faster (paratest)
 ./vendor/bin/pest tests/Feature/Quotations                 # Specific directory
@@ -30,13 +34,10 @@ php artisan roles:audit        # Custom roles with reserved permissions or broke
 ./vendor/bin/pest --filter="creates a production order"    # Filter by name
 php artisan test --compact
 
-# Testing against PostgreSQL. CI runs the suite on both engines: SQLite only enforces CHECK constraints declared in
-# CREATE TABLE (the project adds them with ALTER TABLE, PostgreSQL only) and has no advisory locks, so those paths are
-# only exercised here. Partial and expression indexes created with DB::statement work in both.
-docker compose -f compose.dev.yaml up -d postgres
-docker compose -f compose.dev.yaml exec -T postgres psql -U postgres -c "CREATE DATABASE pintech_erp_test"
-DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_DATABASE=pintech_erp_test DB_USERNAME=postgres \
-  DB_PASSWORD="$(grep '^DB_PASSWORD=' .env | cut -d= -f2-)" ./vendor/bin/pest --parallel   # env vars override phpunit.xml
+# Quick option, SQLite in memory. It never replaces the PostgreSQL run (CI only runs PostgreSQL): SQLite only enforces
+# CHECK constraints declared in CREATE TABLE (the project adds them with ALTER TABLE, PostgreSQL only), has no advisory
+# locks and ignores varchar lengths.
+DB_CONNECTION=sqlite DB_DATABASE=:memory: ./vendor/bin/pest --parallel
 
 # Build & Routes
 npm run build                  # Production build (triggers Wayfinder vite plugin)
@@ -51,9 +52,10 @@ php artisan wayfinder:generate --with-form   # Regenerate typed route helpers if
 # Docker
 docker compose -f compose.dev.yaml up -d
 # phpunit.xml pins the test env through <server> entries (the container loads .env as system variables) and
-# raises memory_limit to 512M. Only DB_CONNECTION/DB_DATABASE can be overridden from outside;
-# tests/Support/TestDatabaseGuard.php rejects any database that is not `:memory:` or named `*_test`.
-docker compose -f compose.dev.yaml exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: php-fpm ./vendor/bin/pest --parallel
+# raises memory_limit to 512M. Only DB_CONNECTION/DB_DATABASE/DB_HOST can be overridden from outside (inside the
+# container DB_HOST=postgres comes from .env); tests/Support/TestDatabaseGuard.php rejects any database that is not
+# `:memory:` or named `*_test`, so without the -e below the run stops before touching pintech_erp.
+docker compose -f compose.dev.yaml exec -e DB_DATABASE=pintech_erp_test php-fpm ./vendor/bin/pest --parallel
 docker compose -f compose.dev.yaml down
 
 # Server (staging and production, same VPS): one image, `.docker/production/app/Dockerfile` (serversideup/php
@@ -120,7 +122,8 @@ Route (routes/web.php, role: middleware)
    - Reference prices are recalculated asynchronously (`RecalculateRawMaterialReferencePrice`), never on hot request paths.
 4. **PostgreSQL Advisory Locks vs SQLite Tests**:
    - Numbering sequences (`OP-YYYY-XXXX`, `COT-YYYY-XXXX`) use `pg_advisory_xact_lock` for concurrency safety.
-   - Always guard advisory locks with `if (DB::connection()->getDriverName() === 'pgsql')` so SQLite in-memory tests pass.
+   - Always guard advisory locks with `if (DB::connection()->getDriverName() === 'pgsql')`: the suite runs on
+     PostgreSQL, but SQLite in memory remains a supported quick option.
    - Test data must satisfy PostgreSQL too: `order_number` is `varchar(20)`, `quotation_number` is an integer, and
      `inventory_batches` has CHECK constraints (`remaining_quantity <= initial_quantity`) that SQLite ignores.
    - Introspect the schema with `Schema::` (portable), never with `PRAGMA`.

@@ -1,5 +1,5 @@
 # Actualizaciones de dependencias automáticas: cada semana, Dependabot abre PR contra `develop` y el CI los prueba
-# en SQLite y PostgreSQL, y escanea las imágenes con Trivy, antes del merge. GitHub lee este archivo desde la rama por
+# en PostgreSQL, y escanea las imágenes con Trivy, antes del merge. GitHub lee este archivo desde la rama por
 # defecto del repositorio, y los PR de seguridad (Settings → Code security) siempre van contra ella: la rama por
 # defecto debe ser `develop`.
 #
