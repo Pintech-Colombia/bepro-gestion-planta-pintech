@@ -22,9 +22,11 @@
         <!-- force="true" en <env> solo escribe $_ENV y putenv; dentro de contenedores que cargan .env
              como variables del sistema (compose.dev.yaml env_file), las variables pasan a $_SERVER, que Laravel
              lee antes que $_ENV. Las entradas <server> aseguran que $_SERVER tenga los valores de prueba (B60, B64).
-             Solo DB_CONNECTION y DB_DATABASE quedan abiertas (sin force ni server), para que el CI y comandos
-             locales puedan probar en PostgreSQL; tests/Support/TestDatabaseGuard.php rechaza cualquier base que no
-             sea de pruebas. -->
+             La suite corre por defecto en PostgreSQL, el motor de producción. DB_CONNECTION, DB_DATABASE y DB_HOST
+             quedan abiertas (sin force ni server): SQLite sigue disponible como opción rápida
+             (DB_CONNECTION=sqlite DB_DATABASE=:memory:), y dentro del contenedor gana el DB_HOST=postgres que Docker
+             carga en $_SERVER, mientras que en el host vale 127.0.0.1. tests/Support/TestDatabaseGuard.php rechaza
+             cualquier base que no sea de pruebas. -->
         <env name="APP_ENV" value="testing" force="true"/>
         <server name="APP_ENV" value="testing"/>
         <env name="APP_LOCALE" value="es" force="true"/>
@@ -39,8 +41,9 @@
         <server name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array" force="true"/>
         <server name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="DB_CONNECTION" value="pgsql"/>
+        <env name="DB_DATABASE" value="pintech_erp_test"/>
+        <env name="DB_HOST" value="127.0.0.1"/>
         <env name="DB_URL" value="" force="true"/>
         <server name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array" force="true"/>

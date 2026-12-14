@@ -72,7 +72,7 @@ aplicación. Matriz completa en [`docs/MATRIZ_RBAC.md`](docs/MATRIZ_RBAC.md).
 | :------------------- | :------------------------------------------------------------------------------------ |
 | Backend              | PHP 8.3, Laravel 13, Laravel Fortify (autenticación)                                  |
 | Frontend             | React 19, Inertia.js 3, TypeScript, Tailwind CSS 4, Vite 8, Wayfinder (rutas tipadas) |
-| Base de datos        | PostgreSQL 16 (SQLite en memoria para las pruebas rápidas)                            |
+| Base de datos        | PostgreSQL 16 (también en las pruebas; SQLite en memoria como opción rápida)          |
 | Permisos y auditoría | Spatie Laravel Permission, Spatie Laravel Activitylog                                 |
 | Documentos           | DomPDF (PDF), Laravel Excel (XLSX)                                                    |
 | Correo               | Resend (API)                                                                          |
@@ -189,32 +189,35 @@ editor escucha en el puerto 9003.
 
 ## Pruebas
 
-Pest corre por defecto sobre SQLite en memoria (`phpunit.xml`), rápido y sin servicios externos. Con Docker, dentro
-del contenedor (las dos `-e` son obligatorias: sin ellas apunta a la base de desarrollo y la guarda de pruebas lo
-rechaza):
+Pest corre por defecto sobre **PostgreSQL 16**, el motor de producción (`phpunit.xml` apunta a `pintech_erp_test` en
+`127.0.0.1`). Hace falta el contenedor de PostgreSQL arriba, la base de pruebas creada una vez y un `npm run build`
+reciente (con un `public/build` viejo fallan las páginas que cargan los assets con `@vite`):
 
 ```bash
-docker compose -f compose.dev.yaml exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: php-fpm ./vendor/bin/pest --parallel
-```
+docker compose -f compose.dev.yaml up -d postgres
+docker compose -f compose.dev.yaml exec -T postgres psql -U postgres -c "CREATE DATABASE pintech_erp_test"
 
-Sin Docker:
-
-```bash
 ./vendor/bin/pest --parallel                              # toda la suite
 ./vendor/bin/pest tests/Feature/Quotations                # una carpeta
 ./vendor/bin/pest --filter="creates a production order"   # por nombre
 npm run test:js                                           # funciones puras del frontend (Vitest)
 ```
 
-SQLite no tiene los bloqueos consultivos de los consecutivos ni las restricciones `CHECK` de inventario, así que el CI
-corre también sobre **PostgreSQL 16**. En local, con el contenedor de desarrollo:
+Si cambiaste `POSTGRES_PORT` en `.env`, pasa ese puerto a las pruebas: `DB_PORT=5433 ./vendor/bin/pest --parallel`.
+
+Con Docker, dentro del contenedor (la `-e` es obligatoria: sin ella apunta a la base de desarrollo y la guarda de
+pruebas lo rechaza):
 
 ```bash
-docker compose -f compose.dev.yaml up -d postgres
-docker compose -f compose.dev.yaml exec -T postgres psql -U postgres -c "CREATE DATABASE pintech_erp_test"
+docker compose -f compose.dev.yaml exec -e DB_DATABASE=pintech_erp_test php-fpm ./vendor/bin/pest --parallel
+```
 
-DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT="${POSTGRES_PORT:-5432}" DB_DATABASE=pintech_erp_test DB_USERNAME=postgres \
-  DB_PASSWORD="$(grep '^DB_PASSWORD=' .env | cut -d= -f2-)" ./vendor/bin/pest --parallel
+SQLite en memoria queda como opción rápida, pero **no reemplaza** la corrida en PostgreSQL (el CI solo corre
+PostgreSQL): no tiene los bloqueos consultivos de los consecutivos ni las restricciones `CHECK` de inventario, e ignora
+el largo de los `varchar`.
+
+```bash
+DB_CONNECTION=sqlite DB_DATABASE=:memory: ./vendor/bin/pest --parallel
 ```
 
 Las pruebas solo aceptan una base `:memory:` o cuyo nombre termine en `_test` (`tests/Support/TestDatabaseGuard.php`).
@@ -224,7 +227,7 @@ Las pruebas solo aceptan una base `:memory:` o cuyo nombre termine en `_test` (`
 | Workflow   | Cuándo                          | Qué hace                                                                                                                               |
 | :--------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------- |
 | `quality`  | Cada PR                         | Pint, Prettier, ESLint, TypeScript y Vitest en modo comprobación; `composer audit` y `npm audit` (bloquean si el PR toca dependencias) |
-| `tests`    | Cada PR                         | La suite de Pest en SQLite y en PostgreSQL 16                                                                                          |
+| `tests`    | Cada PR                         | La suite de Pest en PostgreSQL 16                                                                                                      |
 | `security` | Cada PR y todos los días        | Escaneo de imágenes y lockfiles con Trivy: un aviso nuevo pone el job en rojo aunque nadie haga push                                   |
 | `cd`       | Cada merge a `develop` o `main` | Prueba el commit fusionado, compila la imagen una vez, la escanea y la despliega                                                       |
 

@@ -153,7 +153,7 @@ PostgreSQL, `->enum()` crea un `varchar` con un CHECK llamado `{tabla}_{columna}
 estándar: el resultado es idéntico. Desde esa fecha, una migración nueva usa `->string()` y agrega el CHECK aparte, con
 los valores escritos a mano (una migración no lee el enum: el enum cambia y la migración no). No se usan los tipos
 `CREATE TYPE ... AS ENUM` de PostgreSQL. SQLite no garantiza los CHECK, así que el test que los vigila
-(`EnumCheckConstraintsTest`) solo corre en el job de PostgreSQL del CI.
+(`EnumCheckConstraintsTest`) solo corre en PostgreSQL (el motor de la suite y del CI); con la opción SQLite se salta.
 
 ### Cómo se construye un enum
 - Respaldado por `string` (o `int` si el valor es un número, como `QuotationValidity`), valores en inglés y
