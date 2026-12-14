@@ -116,7 +116,11 @@ class InventoryMovementController extends Controller
     {
         $this->authorize('create', InventoryMovement::class);
 
-        $movement = $this->inventoryService->storeMovement($request->validated(), (int) $request->user()->id);
+        $movement = $this->inventoryService->storeMovement(
+            $request->validated(),
+            (int) $request->user()->id,
+            rejectRepeatedEntry: true,
+        );
 
         if ($request->createsNewLot()) {
             Inertia::flash('success', __('Entrada registrada en el lote :lot.', ['lot' => $movement->batch->lot_number]));

@@ -74,7 +74,7 @@ it('never takes more from a lot than it holds when exits arrive at the same time
         ->and((string) InventoryMovement::query()->where('batch_id', $batch->id)->sum('quantity'))->toBe('9.0000');
 });
 
-it('keeps every lot equal to its entries when the same new-lot entry is sent twice at once', function (): void {
+it('creates a single lot when the same new-lot entry is sent twice at once', function (): void {
     $entry = [
         'raw_material_id' => $this->rawMaterial->id,
         'warehouse_id' => $this->warehouse->id,
@@ -87,26 +87,18 @@ it('keeps every lot equal to its entries when the same new-lot entry is sent twi
 
     $results = Concurrency::run([raceMovementPost($this, $entry), raceMovementPost($this, $entry)]);
 
-    // La regla del doble envío está pendiente: hoy se aceptan las dos; con ella, la segunda se rechazará. En los dos casos
-    // ninguna revienta y cada entrada aceptada deja exactamente un lote y un movimiento, con el saldo de lo que entró.
-    // Una entrada que se pierde sin aviso (302 sin error, pero sin lote) lo pone en rojo.
-    expect($results)->each(fn ($result) => $result->exception->toBeNull()->status->toBe(302));
+    // Las dos llegan juntas: el bloqueo de la materia prima las ordena y la segunda ya ve la primera. Una pasa y la otra
+    // se rechaza como envío repetido; ninguna revienta.
+    $accepted = array_filter($results, fn (array $result): bool => $result['status'] === 302 && $result['errors'] === []);
+    $rejected = array_filter($results, fn (array $result): bool => array_key_exists('quantity', $result['errors']));
+    $batch = InventoryBatch::query()->where('raw_material_id', $this->rawMaterial->id)->sole();
 
-    $accepted = count(array_filter($results, fn (array $result): bool => $result['errors'] === [] && $result['flash_error'] === null));
-    $batches = InventoryBatch::query()->where('raw_material_id', $this->rawMaterial->id)->get();
-
-    expect($accepted)->toBeGreaterThanOrEqual(1)
-        ->and($batches)->toHaveCount($accepted)
-        ->and($batches->pluck('lot_number')->unique())->toHaveCount($accepted)
-        ->and(InventoryMovement::query()->where('raw_material_id', $this->rawMaterial->id)->count())->toBe($accepted);
-
-    foreach ($batches as $batch) {
-        $entered = (string) InventoryMovement::query()->where('batch_id', $batch->id)->where('type', 'entry')->sum('quantity');
-
-        expect($entered)->toBe('25.0000')
-            ->and((string) $batch->initial_quantity)->toBe($entered)
-            ->and((string) $batch->remaining_quantity)->toBe($entered);
-    }
+    expect($results)->each(fn ($result) => $result->exception->toBeNull())
+        ->and($accepted)->toHaveCount(1)
+        ->and($rejected)->toHaveCount(1)
+        ->and(InventoryMovement::query()->where('raw_material_id', $this->rawMaterial->id)->count())->toBe(1)
+        ->and((string) $batch->initial_quantity)->toBe('25.0000')
+        ->and((string) $batch->remaining_quantity)->toBe('25.0000');
 });
 
 it('gives consecutive lot numbers to new lots of different raw materials created at once', function (): void {

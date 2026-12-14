@@ -18,4 +18,7 @@ return [
     // tener el suyo (Configuración → Familias; la jefa pidió 10 % para resinas y solventes), y el producto terminado que
     // va como ingrediente usa siempre este.
     'consumption_tolerance_percentage' => '5.00',
+    // Segundos en que una entrada de materia prima idéntica (mismo usuario, materia prima, bodega, cantidad, precio, fecha,
+    // proveedor, vencimiento y nota) se rechaza como envío repetido. Provisional: se revisa antes de producción.
+    'repeated_entry_window_seconds' => 60,
 ];
