@@ -17,8 +17,8 @@ beforeEach(function () {
     $this->service = new FinishedProductBatchStockService(new DecimalCalculator);
 });
 
-it('throws exception when decrementing stock that does not exist', function () {
-    $warehouse = Warehouse::factory()->create();
+function finishedBatchForStockTest(): FinishedProductBatch
+{
     $unit = UnitOfMeasure::factory()->create();
     $category = ProductCategory::create(['name' => 'Cat Test']);
 
@@ -29,17 +29,43 @@ it('throws exception when decrementing stock that does not exist', function () {
         'is_active' => true,
     ]);
 
-    $batch = FinishedProductBatch::create([
+    return FinishedProductBatch::create([
         'product_id' => $product->id,
         'production_order_id' => ProductionOrder::factory()->create(['product_id' => $product->id])->id,
         'product_variant_id' => ProductVariant::factory()->create(['product_id' => $product->id])->id,
         'initial_quantity' => '100',
         'entry_date' => now(),
     ]);
+}
+
+it('throws exception when decrementing stock that does not exist', function () {
+    $warehouse = Warehouse::factory()->create();
+    $batch = finishedBatchForStockTest();
 
     // No stock record exists for this batch in this warehouse yet
     expect(fn () => $this->service->decrementStock($batch->id, $warehouse->id, '10'))
         ->toThrow(InsufficientStockException::class);
+});
+
+it('rejects a decrement larger than the stock row and leaves the row as it was', function () {
+    $warehouse = Warehouse::factory()->create();
+    $batch = finishedBatchForStockTest();
+    $this->service->incrementStock($batch->id, $warehouse->id, '5');
+
+    expect(fn () => $this->service->decrementStock($batch->id, $warehouse->id, '10'))
+        ->toThrow(InsufficientStockException::class);
+
+    expect($this->service->getAvailableStock($batch->id, $warehouse->id))->toBe('5');
+});
+
+it('decrements the whole stock row down to zero', function () {
+    $warehouse = Warehouse::factory()->create();
+    $batch = finishedBatchForStockTest();
+    $this->service->incrementStock($batch->id, $warehouse->id, '5');
+
+    $this->service->decrementStock($batch->id, $warehouse->id, '5');
+
+    expect($this->service->getAvailableStock($batch->id, $warehouse->id))->toBe('0');
 });
 
 it('reports the shortage with clean numbers', function () {
