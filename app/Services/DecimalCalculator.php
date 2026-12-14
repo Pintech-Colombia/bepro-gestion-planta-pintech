@@ -19,23 +19,27 @@ use RuntimeException;
  */
 class DecimalCalculator
 {
-    /** Mayor exponente que normalize() expande: muy por encima de cualquier cantidad del negocio. */
-    public const MAX_EXPONENT = 64;
+    // Las constantes no son líneas que se ejecuten, así que la prueba de mutación las da por no cubiertas aunque los tests
+    // fallen al cambiarlas (MAX_EXPONENT: «1e64» y «1e65»; la escala: todos los resultados con 4 decimales).
 
-    private const DEFAULT_SCALE = 4;
+    /** Mayor exponente que normalize() expande: muy por encima de cualquier cantidad del negocio. */
+    public const MAX_EXPONENT = 64; // @pest-mutate-ignore: DecrementInteger,IncrementInteger
+
+    private const DEFAULT_SCALE = 4; // @pest-mutate-ignore: DecrementInteger,IncrementInteger
 
     /**
      * Extra decimal places used internally in mul() and div() before rounding.
      * Prevents truncation errors inherent to BCMath (e.g. 1/6 with scale 4
      * truncates to 0.1666 instead of the correct rounded 0.1667).
      */
-    private const INTERNAL_EXTRA_SCALE = 4;
+    private const INTERNAL_EXTRA_SCALE = 4; // @pest-mutate-ignore: DecrementInteger,IncrementInteger
 
     public function __construct()
     {
         if (! extension_loaded('bcmath')) {
             throw new RuntimeException(
-                'bcmath extension is required but not installed. '
+                // Solo se ve sin bcmath, que composer.json exige: ningún test llega aquí.
+                'bcmath extension is required but not installed. ' // @pest-mutate-ignore: ConcatRemoveLeft,ConcatRemoveRight,ConcatSwitchSides
                 .'Install it with: apt-get install php-bcmath (Linux) or brew install php@8.3-bcmath (macOS)'
             );
         }
@@ -147,7 +151,8 @@ class DecimalCalculator
         // For positives: add 0.5 in place (scale+1) before truncating.
         // We pass $scale + 1 to isNegative to correctly identify negative numbers
         // that are smaller than the standard default scale.
-        if ($this->isNegative($val, $scale + 1)) {
+        // Con $scale + 2 el resultado es el mismo: un negativo que solo aparece en ese dígito queda en 0 en los dos casos.
+        if ($this->isNegative($val, $scale + 1)) { // @pest-mutate-ignore: IncrementInteger
             return bcsub($val, '0.'.str_repeat('0', $scale).'5', $scale);
         }
 
@@ -220,22 +225,26 @@ class DecimalCalculator
 
         [$mantissa, $exponent] = explode('E', strtoupper($repr));
 
-        if ((int) $exponent > self::MAX_EXPONENT) {
+        // Sin el `(int)` PHP 8 compara el texto numérico como número: el resultado es el mismo (aquí y abajo).
+        if ((int) $exponent > self::MAX_EXPONENT) { // @pest-mutate-ignore: RemoveIntegerCast
             throw new \InvalidArgumentException("Número fuera de rango: {$repr}");
         }
 
-        if ((int) $exponent < -self::MAX_EXPONENT) {
+        if ((int) $exponent < -self::MAX_EXPONENT) { // @pest-mutate-ignore: RemoveIntegerCast
             return '0';
         }
 
         $negative = str_starts_with($mantissa, '-');
-        [$integer, $fraction] = array_pad(explode('.', ltrim($mantissa, '+-')), 2, '');
+        // Sin el relleno, una mantisa sin punto («1e5») deja $fraction en null con un aviso de PHP, y el número sale igual.
+        [$integer, $fraction] = array_pad(explode('.', ltrim($mantissa, '+-')), 2, ''); // @pest-mutate-ignore: UnwrapArrayPad,DecrementInteger,IncrementInteger
         $digits = $integer.$fraction;
-        $point = strlen($integer) + (int) $exponent;
+        $point = strlen($integer) + (int) $exponent; // @pest-mutate-ignore: RemoveIntegerCast
 
+        // En los bordes (punto justo al inicio o al final) dos ramas dan el mismo número después de quitar los ceros y el
+        // punto sobrantes: mover el límite no cambia el resultado.
         $plain = match (true) {
-            $point <= 0 => '0.'.str_repeat('0', -$point).$digits,
-            $point >= strlen($digits) => $digits.str_repeat('0', $point - strlen($digits)),
+            $point <= 0 => '0.'.str_repeat('0', -$point).$digits, // @pest-mutate-ignore: SmallerOrEqualToSmaller,DecrementInteger
+            $point >= strlen($digits) => $digits.str_repeat('0', $point - strlen($digits)), // @pest-mutate-ignore: GreaterOrEqualToGreater
             default => substr($digits, 0, $point).'.'.substr($digits, $point),
         };
 
@@ -317,40 +326,5 @@ class DecimalCalculator
             fn ($carry, $value) => $this->add($carry ?? '0', $value, $scale),
             '0'
         );
-    }
-
-    /**
-     * Calculates weighted average price
-     *
-     * Formula: SUM(quantity * price) / SUM(quantity)
-     *
-     * @param  array<array{quantity: string|int|float, price: string|int|float}>  $items  Array of items with quantity and price
-     * @param  int  $scale  Decimal places (default: 4)
-     * @return string Weighted average as string
-     *
-     * @throws RuntimeException if total quantity is zero
-     */
-    public function weightedAverage(array $items, int $scale = self::DEFAULT_SCALE): string
-    {
-        $totalValue = '0';
-        $totalQuantity = '0';
-        // Usar una escala interna mayor para evitar errores de truncamiento en multiplicaciones acumuladas
-        $calcScale = $scale + 4;
-
-        foreach ($items as $item) {
-            $qty = $this->normalize($item['quantity']);
-            $price = $this->normalize($item['price']);
-            $totalValue = $this->add($totalValue, $this->mul($qty, $price, $calcScale), $calcScale);
-            $totalQuantity = $this->add($totalQuantity, $qty, $calcScale);
-        }
-
-        if ($this->isZero($totalQuantity, $calcScale)) {
-            throw new RuntimeException('Cannot calculate weighted average: total quantity is zero');
-        }
-
-        // El resultado final se calcula a una precisión mayor y luego se redondea a la escala solicitada
-        $result = $this->div($totalValue, $totalQuantity, $calcScale);
-
-        return $this->round($result, $scale);
     }
 }

@@ -187,34 +187,6 @@ test('sum() correctly sums an array of decimals', function () {
 });
 
 // ─────────────────────────────────────────────────────────────────
-// weightedAverage()
-// ─────────────────────────────────────────────────────────────────
-
-test('weightedAverage() calculates correctly with clean numbers', function () {
-    $items = [
-        ['quantity' => '10', 'price' => '5.0000'],
-        ['quantity' => '10', 'price' => '3.0000'],
-    ];
-
-    // (10 × 5 + 10 × 3) / 20 = 80 / 20 = 4.0000
-    expect($this->calc->weightedAverage($items))->toBe('4.0000');
-});
-
-test('weightedAverage() rounds repeating decimals correctly', function () {
-    // 1 unit at price 1000/6 ≈ 166.6667
-    $items = [
-        ['quantity' => '1', 'price' => $this->calc->div('1000', '6')],
-    ];
-
-    expect($this->calc->weightedAverage($items))->toBe('166.6667');
-});
-
-test('weightedAverage() throws when total quantity is zero', function () {
-    expect(fn () => $this->calc->weightedAverage([['quantity' => '0', 'price' => '100']]))
-        ->toThrow(RuntimeException::class, 'total quantity is zero');
-});
-
-// ─────────────────────────────────────────────────────────────────
 // Dataset: div() precision across multiple cases
 // ─────────────────────────────────────────────────────────────────
 
@@ -273,3 +245,57 @@ test('normalize() treats a hugely negative exponent as zero instead of failing',
         ->and($this->calc->normalize(1.0E-70))->toBe('0')
         ->and($this->calc->normalize('1e-64'))->toBe('0.'.str_repeat('0', 63).'1');
 });
+
+// ─────────────────────────────────────────────────────────────────
+// Bordes que solo veía la prueba de mutación
+// ─────────────────────────────────────────────────────────────────
+
+test('round() rounds half away from zero a negative that only shows below the scale', function () {
+    // -0,00005 está justo en la mitad: se aleja de cero como un positivo (0,00005 → 0,0001).
+    expect($this->calc->round('-0.00005'))->toBe('-0.0001')
+        ->and($this->calc->round('0.00005'))->toBe('0.0001')
+        ->and($this->calc->round('-0.00004'))->toBe('0.0000');
+});
+
+test('min() and max() pick the right operand, and the second one when both are equal', function () {
+    expect($this->calc->min('1.5', '2'))->toBe('1.5')
+        ->and($this->calc->min('2', '1.5'))->toBe('1.5')
+        ->and($this->calc->max('1.5', '2'))->toBe('2')
+        ->and($this->calc->max('2', '1.5'))->toBe('2')
+        // Iguales a la escala: devuelve el segundo tal como llegó.
+        ->and($this->calc->min('1.5', '1.50'))->toBe('1.50')
+        ->and($this->calc->max('1.50', '1.5'))->toBe('1.5');
+});
+
+test('isNegative() and isPositive() are both false for zero', function () {
+    expect($this->calc->isNegative('0'))->toBeFalse()
+        ->and($this->calc->isNegative('0.0000'))->toBeFalse()
+        ->and($this->calc->isPositive('0'))->toBeFalse()
+        ->and($this->calc->isNegative('-0.0001'))->toBeTrue();
+});
+
+test('normalize() writes scientific notation as a plain decimal in every position of the point', function (string $value, string $plain) {
+    expect($this->calc->normalize($value))->toBe($plain);
+})->with([
+    'el punto queda dentro de los dígitos' => ['1.25e1', '12.5'],
+    'exponente cero' => ['1.5e0', '1.5'],
+    'decimales en cero al final' => ['1.0e0', '1'],
+    'un cero de más al final' => ['1.50e0', '1.5'],
+    'ceros a la izquierda' => ['0.5e1', '5'],
+    'cero con exponente' => ['0e5', '0'],
+    'el punto cae justo al inicio' => ['1e-1', '0.1'],
+    'negativo con el punto dentro' => ['-1.25e1', '-12.5'],
+]);
+
+test('sameOrBothNull() treats null and empty as missing, and compares the rest by value', function (mixed $a, mixed $b, bool $same) {
+    expect($this->calc->sameOrBothNull($a, $b))->toBe($same);
+})->with([
+    'faltan los dos' => [null, null, true],
+    'vacío y null' => ['', null, true],
+    'null y vacío' => [null, '', true],
+    'falta solo el primero' => [null, '1', false],
+    'falta solo el segundo' => ['1', '', false],
+    'cero no es falta' => ['0', null, false],
+    'mismo valor con otros ceros' => ['1.5000', '1.5', true],
+    'valores distintos' => ['1.5', '1.6', false],
+]);
