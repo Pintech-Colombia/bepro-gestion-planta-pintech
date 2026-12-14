@@ -17,18 +17,30 @@ class InventoryService
 {
     public const UNTRACKED_MATERIAL_MESSAGE = 'Esta materia prima no controla inventario: no se registran compras ni salidas de ella.';
 
+    public const REPEATED_ENTRY_MESSAGE = 'Esta entrada ya se registró hace unos segundos en el lote :lot. Si es otra compra, revisa el listado antes de registrarla de nuevo.';
+
     public function __construct(
         private readonly DecimalCalculator $calculator,
         private readonly AlertService $alertService,
         private readonly RawMaterialLotNumberGenerator $lotNumbers,
     ) {}
 
-    public function storeMovement(array $data, int $userId): InventoryMovement
+    /**
+     * @param  bool  $rejectRepeatedEntry  Solo el formulario: una entrada idéntica del mismo usuario en segundos es un envío
+     *                                     repetido. El importador no la pide, porque dos filas iguales de su Excel son dos lotes.
+     */
+    public function storeMovement(array $data, int $userId, bool $rejectRepeatedEntry = false): InventoryMovement
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return DB::transaction(function () use ($data, $userId, $rejectRepeatedEntry) {
             $typeValue = $data['type'] instanceof InventoryMovementType ? $data['type']->value : $data['type'];
             $this->rejectManualProductionOrderLink($data['production_order_id'] ?? null);
+            // Bloquea la fila de la materia prima: dos envíos de la misma entrada se ordenan aquí, y el segundo ya ve el
+            // movimiento del primero.
             $this->rejectUntrackedMaterial((int) $data['raw_material_id']);
+
+            if ($rejectRepeatedEntry && $typeValue === InventoryMovementType::Entry->value) {
+                $this->rejectRepeatedEntry($data, $userId);
+            }
 
             $batchId = $this->resolveBatchIdForEntry($data, $typeValue);
 
@@ -92,6 +104,52 @@ class InventoryService
         if ($rawMaterial !== null && ! $rawMaterial->tracks_inventory) {
             throw ValidationException::withMessages([
                 'raw_material_id' => __(self::UNTRACKED_MATERIAL_MESSAGE),
+            ]);
+        }
+    }
+
+    /**
+     * Un doble clic o un reintento de la red mandan la misma entrada dos veces: sin esto, cada una crea su lote e infla el
+     * saldo y el costo. Una compra real repetida trae otro proveedor, otra fecha, otro vencimiento o una nota distinta.
+     */
+    private function rejectRepeatedEntry(array $data, int $userId): void
+    {
+        $batchId = $data['batch_id'] ?? null;
+        // Un movimiento anterior en el mismo lote: si no lo hay, ese movimiento es el que creó el lote.
+        $earlierInSameBatch = fn ($query) => $query->selectRaw('1')
+            ->from('inventory_movements', 'earlier')
+            ->whereColumn('earlier.batch_id', 'inventory_movements.batch_id')
+            ->whereColumn('earlier.id', '<', 'inventory_movements.id');
+
+        $repeated = InventoryMovement::query()
+            ->with('batch:id,lot_number')
+            ->where('created_by', $userId)
+            ->where('type', InventoryMovementType::Entry->value)
+            ->where('raw_material_id', $data['raw_material_id'])
+            ->where('warehouse_id', $data['warehouse_id'])
+            ->where('quantity', $data['quantity'])
+            ->where('cost_price', $data['cost_price'] ?? null)
+            ->where('movement_date', $data['movement_date'])
+            ->where('notes', $data['notes'] ?? null)
+            ->where('created_at', '>=', now()->subSeconds((int) config('production.repeated_entry_window_seconds')))
+            // Solo contra envíos hechos de la misma forma: un lote nuevo contra entradas que crearon su lote, y una entrada a
+            // un lote existente contra las que se le sumaron después. Sin esto, sumarle a un lote recién creado un segundo
+            // tambor igual se tomaría por repetido (el precio lo pone el lote), y un lote nuevo podría chocar con una
+            // entrada a un lote viejo del mismo proveedor.
+            ->when(
+                $batchId !== null,
+                fn ($query) => $query->where('batch_id', $batchId)->whereExists($earlierInSameBatch),
+                fn ($query) => $query->whereNotExists($earlierInSameBatch)
+                    ->whereHas('batch', fn ($batch) => $batch
+                        ->where('supplier_id', ($data['supplier_id'] ?? null) ?: null)
+                        ->where('expiry_date', ($data['expiry_date'] ?? null) ?: null)),
+            )
+            ->latest('id')
+            ->first();
+
+        if ($repeated !== null) {
+            throw ValidationException::withMessages([
+                'quantity' => __(self::REPEATED_ENTRY_MESSAGE, ['lot' => $repeated->batch?->lot_number]),
             ]);
         }
     }
