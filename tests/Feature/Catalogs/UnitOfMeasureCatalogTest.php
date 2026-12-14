@@ -129,6 +129,7 @@ it('valida los campos de la unidad', function (array $overrides, string $field) 
     'código repetido, aunque cambien las mayúsculas' => [['code' => 'KG'], 'code'],
     'sin nombre' => [['name' => ''], 'name'],
     'sin símbolo' => [['symbol' => ''], 'symbol'],
+    'símbolo más largo que su columna' => [['symbol' => str_repeat('s', 11)], 'symbol'],
     'equivalencia en cero' => [['to_liter_conversion' => '0'], 'to_liter_conversion'],
     'equivalencia negativa' => [['to_liter_conversion' => '-1'], 'to_liter_conversion'],
     'más de 6 decimales' => [['to_liter_conversion' => '1.0000001'], 'to_liter_conversion'],
