@@ -49,7 +49,6 @@ return [
         'cache' => false,
         'livewire' => false,
         'sql_queries' => true,
-        'sql_bindings' => false,
         'queue_info' => true,
         // La línea completa del comando: `users:grant-super-admin` recibe un correo. Se reconoce por el archivo del error.
         'command_info' => false,
@@ -57,10 +56,8 @@ return [
         'notifications' => false,
     ],
 
-    // Rendimiento, logs y métricas: apagados. Solo errores.
+    // Rendimiento: apagado. Solo errores.
     'traces_sample_rate' => null,
     'profiles_sample_rate' => null,
-    'enable_logs' => false,
-    'enable_metrics' => false,
 
 ];
