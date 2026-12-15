@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\AlertType;
 use App\Enums\SystemRole;
 use App\Jobs\RecalculateRawMaterialReferencePrice;
+use App\Models\Alert;
 use App\Models\Formula;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
@@ -424,4 +426,71 @@ test('it accepts an entry to an existing batch with the batch cost as the form s
 
     expect($batch->fresh()->initial_quantity)->toBe('15.0000')
         ->and(InventoryMovement::query()->sole()->cost_price)->toBe('1500.5000');
+});
+
+// Un lote mantiene un solo costo aunque ya no tenga saldo: sus salidas quedaron registradas con ese precio.
+test('it rejects adding stock with a different cost to a depleted batch', function () {
+    $batch = InventoryBatch::create([
+        'raw_material_id' => $this->rawMaterial->id,
+        'warehouse_id' => $this->warehouseA->id,
+        'initial_quantity' => 100,
+        'remaining_quantity' => 0,
+        'unit_price' => 10,
+        'entry_date' => plantToday(),
+    ]);
+
+    $this->post(route('inventory-movements.store'), [
+        'raw_material_id' => $this->rawMaterial->id,
+        'warehouse_id' => $this->warehouseA->id,
+        'batch_id' => $batch->id,
+        'type' => 'entry',
+        'quantity' => '30',
+        'cost_price' => '12',
+        'movement_date' => plantToday(),
+    ])->assertSessionHasErrors('cost_price');
+
+    $batch->refresh();
+    expect($batch->unit_price)->toBe('10.0000')
+        ->and($batch->initial_quantity)->toBe('100.0000')
+        ->and($batch->remaining_quantity)->toBe('0.0000')
+        ->and(InventoryMovement::query()->count())->toBe(0);
+});
+
+test('it creates the new lot with exactly the entered quantity and its expiry date', function () {
+    $this->travelTo('2026-06-15 15:00:00');
+
+    $this->post(route('inventory-movements.store'), [
+        'raw_material_id' => $this->rawMaterial->id,
+        'warehouse_id' => $this->warehouseA->id,
+        'type' => 'entry',
+        'quantity' => '50',
+        'cost_price' => '10',
+        'supplier_id' => Supplier::factory()->create()->id,
+        'movement_date' => '2026-06-15',
+        'expiry_date' => '2027-06-30',
+    ])->assertSessionHasNoErrors();
+
+    $batch = InventoryBatch::query()->sole();
+    expect($batch->initial_quantity)->toBe('50.0000')
+        ->and($batch->remaining_quantity)->toBe('50.0000')
+        ->and($batch->expiry_date->toDateString())->toBe('2027-06-30');
+});
+
+test('it raises the expiry alert as soon as an entry brings a lot close to its expiry date', function () {
+    $this->travelTo('2026-06-15 15:00:00');
+
+    $this->post(route('inventory-movements.store'), [
+        'raw_material_id' => $this->rawMaterial->id,
+        'warehouse_id' => $this->warehouseA->id,
+        'type' => 'entry',
+        'quantity' => '50',
+        'cost_price' => '10',
+        'supplier_id' => Supplier::factory()->create()->id,
+        'movement_date' => '2026-06-15',
+        'expiry_date' => '2026-06-25',
+    ])->assertSessionHasNoErrors();
+
+    $alert = Alert::query()->where('type', AlertType::UpcomingExpiration)->sole();
+    expect($alert->batch_id)->toBe(InventoryBatch::query()->sole()->id)
+        ->and($alert->is_resolved)->toBeFalse();
 });
