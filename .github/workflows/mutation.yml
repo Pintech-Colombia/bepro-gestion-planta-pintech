@@ -1,0 +1,131 @@
+# Prueba de mutación de las clases críticas: Pest daña el código a propósito (cambia un `<` por `<=`, un `+4` por `+3`)
+# y mira si algún test se pone en rojo. Un daño que ningún test ve es un hueco de la suite. Cada clase tiene un piso
+# (`min`), el puntaje medido el 2026-12-15; si baja, la corrida falla y GitHub avisa. Lo que no llega a 100 son sobre todo
+# daños inofensivos (quitar un `(int)` redundante).
+#
+# No corre en cada PR: tarda minutos por clase y los tests de estas clases cambian poco. Corre los lunes y a mano.
+# No bloquea merges ni despliegues.
+#
+# Nunca agregar `--processes=N`: Pest se lo pasa a cada daño, que muere con «Unknown option» sin correr ningún test y
+# cuenta como detectado. El puntaje sale altísimo y no prueba nada. `--parallel` solo usa los núcleos que haya.
+name: mutation
+
+on:
+  schedule:
+    # Lunes 06:00 UTC (01:00 en la planta).
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutate:
+    name: mutate (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: DecimalCalculator
+            class: App\Services\DecimalCalculator
+            path: tests/Unit
+            min: 100
+          - name: FIFO
+            class: App\Services\Inventory\FifoStockAllocatorService
+            path: tests/Feature/Production
+            # 101 de 177. Pest suma como detectados los que se quedan sin tiempo (68 % en local); cuántos son depende de
+            # la máquina, así que el piso no los cuenta.
+            min: 57
+          - name: inventario
+            class: App\Services\InventoryService,App\Services\FinishedInventory\FinishedProductBatchStockService
+            path: tests/Feature/Inventory
+            min: 65
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pintech_erp_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: pintech_erp_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          # La mutación necesita saber qué líneas ejecuta cada test.
+          coverage: pcov
+          extensions: pdo_pgsql, bcmath, pcntl, posix
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.5'
+          cache: 'npm'
+
+      - name: Cache de vendor
+        id: vendor-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor
+          key: vendor-${{ runner.os }}-php8.3-${{ hashFiles('composer.lock', 'composer.json') }}
+
+      - name: Instalar dependencias PHP
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Cache de node_modules
+        id: node-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependencias Node
+        if: steps.node-cache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Preparar entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Los tests de Feature renderizan páginas con @vite: sin el build, fallan por el manifiesto.
+      - name: Compilar assets
+        run: npm run build
+
+      - name: Mutación
+        env:
+          MUTATE_CLASS: ${{ matrix.class }}
+          MUTATE_PATH: ${{ matrix.path }}
+          MUTATE_MIN: ${{ matrix.min }}
+        run: ./vendor/bin/pest --mutate --parallel --class="$MUTATE_CLASS" --min="$MUTATE_MIN" "$MUTATE_PATH"
