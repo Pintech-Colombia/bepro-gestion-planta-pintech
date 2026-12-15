@@ -52,9 +52,10 @@ php artisan wayfinder:generate --with-form   # Regenerate typed route helpers if
 # Docker
 docker compose -f compose.dev.yaml up -d
 # phpunit.xml pins the test env through <server> entries (the container loads .env as system variables) and
-# raises memory_limit to 512M. Only DB_CONNECTION/DB_DATABASE/DB_HOST can be overridden from outside (inside the
-# container DB_HOST=postgres comes from .env); tests/Support/TestDatabaseGuard.php rejects any database that is not
-# `:memory:` or named `*_test`, so without the -e below the run stops before touching pintech_erp.
+# raises memory_limit to 2G (mutation testing loads the coverage of all app/ in one process). Only
+# DB_CONNECTION/DB_DATABASE/DB_HOST can be overridden from outside (inside the container DB_HOST=postgres comes from
+# .env); tests/Support/TestDatabaseGuard.php rejects any database that is not `:memory:` or named `*_test`, so without
+# the -e below the run stops before touching pintech_erp.
 docker compose -f compose.dev.yaml exec -e DB_DATABASE=pintech_erp_test php-fpm ./vendor/bin/pest --parallel
 docker compose -f compose.dev.yaml down
 

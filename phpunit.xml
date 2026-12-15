@@ -18,7 +18,10 @@
         </include>
     </source>
     <php>
-        <ini name="memory_limit" value="512M"/>
+        <!-- El PHP del contenedor trae 128M y la suite no cabe. 2G alcanza para la prueba de mutación, que carga la
+             cobertura de todo app/ en un solo proceso (512M se agotaba con tests/Feature/Production); sigue siendo un
+             tope para que un test descontrolado se corte. -->
+        <ini name="memory_limit" value="2G"/>
         <!-- force="true" en <env> solo escribe $_ENV y putenv; dentro de contenedores que cargan .env
              como variables del sistema (compose.dev.yaml env_file), las variables pasan a $_SERVER, que Laravel
              lee antes que $_ENV. Las entradas <server> aseguran que $_SERVER tenga los valores de prueba (B60, B64).
