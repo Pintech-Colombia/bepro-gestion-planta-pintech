@@ -17,6 +17,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Sentry\Laravel\Integration;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -68,6 +69,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Además del log, envía a Sentry los errores no controlados (config/sentry.php). Sin DSN no hace nada.
+        Integration::handles($exceptions);
+
         // Un dato repetido que la validación dejó pasar (dos envíos a la vez): de vuelta al formulario, no un 500.
         $exceptions->render(
             fn (UniqueConstraintViolationException $e, Request $request) => DuplicateRecordResponse::for($e, $request),

@@ -73,3 +73,7 @@ COPY --from=builder --chown=www-data:www-data /var/www/html/bootstrap/cache /var
 USER root
 RUN chown www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 USER www-data
+
+# El commit compilado: Sentry marca cada error con su versión. Al final, para no invalidar la caché de lo anterior.
+ARG APP_REVISION=""
+ENV SENTRY_RELEASE=$APP_REVISION

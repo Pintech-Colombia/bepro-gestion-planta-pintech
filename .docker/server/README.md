@@ -273,6 +273,27 @@ sudo docker compose --project-directory /srv/pintech/staging up -d --force-recre
 un buzón `@pintech.com.co`. En «Mostrar original» deben decir PASS SPF, DKIM y DMARC, y el enlace debe abrir el entorno
 correcto (`APP_URL`).
 
+## Errores (Sentry)
+
+Los errores no controlados de la app y de la cola llegan por correo a `pintech.sistemas` desde Sentry (se entra con
+Google; región de datos: Estados Unidos). El log de Laravel sigue igual y tiene el detalle que a Sentry no se le manda.
+
+- **Clave:** `SENTRY_LARAVEL_DSN` en el `.env`, la misma en los dos entornos (proyecto `pintech-laravel`, en Bitwarden).
+  Sentry los separa por `APP_ENV`. Solo sirve para enviar errores, no para leerlos.
+- **Qué sale:** el error, el archivo y la línea, la pantalla, el ID del usuario, el SQL sin valores y el commit de la
+  imagen. **Nunca** formularios, filtros, correos, IP ni filas de la base: `config/sentry.php`, `SentryEventScrubber` y
+  `SentryPrivacyTest`. El texto de un error escrito por la app sí va: no le pongas nombres, fórmulas ni precios.
+- **Plan gratis:** 5.000 errores al mes y un usuario, para los dos entornos. Al pasarse, Sentry descarta los demás. Por
+  eso la base caída avisa una vez por hora y no en cada intento.
+- **Apagarlo:** dejar la clave vacía.
+
+Tras cambiar la clave hay que recrear los servicios de la app (como en «Cambiar la clave o el proveedor») y probar con un
+error de prueba:
+
+```bash
+sudo docker compose --project-directory /srv/pintech/staging exec web php artisan sentry:test
+```
+
 ## Copias de seguridad
 
 `pintech-backup` corre todos los días a las 02:00 de Colombia (`pintech-backup.cron`) y guarda en
