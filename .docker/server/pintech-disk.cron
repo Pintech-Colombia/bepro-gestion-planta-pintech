@@ -1,0 +1,16 @@
+# /etc/cron.d/pintech-disk (dueño root, permisos 600: lleva la dirección de Healthchecks). Disco del VPS, uno solo para
+# staging y producción: base, copias e imágenes de Docker.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# La dirección va solo en el servidor, como en pintech-backup.cron.
+PING_DISK=https://hc-ping.com/CAMBIAR
+
+# Cada hora le dice a Healthchecks.io si el disco va por debajo del 80 %. Llega un correo al pasarlo, o si el VPS deja de
+# avisar (apagado o sin internet).
+5 * * * * root [ "$(df --output=pcent / | tail -n 1 | tr -dc 0-9)" -lt 80 ]; curl -fsS -m 10 --retry 5 -o /dev/null "$PING_DISK/$?"
+
+# Domingos a las 04:30 de Colombia: borra las imágenes de Docker sin uso y con más de 14 días (336 h). Cada despliegue deja
+# una y nadie las borraba. Para volver atrás a una más vieja, pintech-deploy la baja otra vez de GHCR. El resultado queda en
+# el registro del sistema: `journalctl -t pintech-disk`.
+30 9 * * 0 root docker image prune --all --force --filter until=336h 2>&1 | tail -n 1 | logger -t pintech-disk
