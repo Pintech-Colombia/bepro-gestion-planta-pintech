@@ -168,3 +168,12 @@ it('does not report expected errors', function (): void {
     expect(Auth::check())->toBeFalse()
         ->and($this->transport->events)->toBe([]);
 });
+
+it('turns on browser error reporting only with a DSN and never on the public QR host', function (): void {
+    $this->get(route('login'))->assertOk()->assertDontSee('name="sentry"', false);
+
+    config(['services.sentry_browser.dsn' => 'https://public@example.com/2']);
+
+    $this->get(route('login'))->assertOk()->assertSee('name="sentry"', false);
+    $this->get('http://'.config('qr.host').'/no-existe')->assertNotFound()->assertDontSee('name="sentry"', false);
+});

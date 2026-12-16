@@ -1,3 +1,5 @@
+// De primero: así avisa también si falla al cargar cualquiera de los módulos de abajo.
+import '@/lib/sentry';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { ConfirmDialogProvider } from '@/components/confirm-dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -7,12 +9,17 @@ import AuthLayout, { AuthSplitLayout } from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/Settings/layout';
 import { focusFirstError } from '@/lib/focus-first-error';
 import { setPlantTimezone } from '@/lib/plant-time';
+import { identifySentryUser } from '@/lib/sentry';
 
 /**
  * Las props compartidas de la página inicial, antes de que Inertia dibuje nada. Inertia 3 la manda en
  * `<script data-page="app" type="application/json">`, no en un atributo del `<div id="app">`.
  */
-function initialPageProps(): { name?: string; plantTimezone?: string } {
+function initialPageProps(): {
+    name?: string;
+    plantTimezone?: string;
+    auth?: { user: { id: number } | null };
+} {
     if (typeof document === 'undefined') {
         return {};
     }
@@ -34,6 +41,9 @@ const appName = initialProps.name || import.meta.env.VITE_APP_NAME || 'Pintech';
 // La zona de planta para mostrar las horas (`lib/plant-time`). Se fija antes del primer render, una sola vez: no cambia
 // entre páginas.
 setPlantTimezone(initialProps.plantTimezone);
+
+// Antes del primer render, por si es esa página la que falla; las siguientes, en `navigate` (abajo).
+identifySentryUser(initialProps.auth?.user?.id);
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -70,6 +80,11 @@ createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// En cada página y no solo al cargar: al entrar y al salir de la cuenta la app no se recarga.
+router.on('navigate', (event) => {
+    identifySentryUser(event.detail.page.props.auth?.user?.id);
+});
 
 // Tras un envío con errores del servidor, el foco va al primer campo con error en todos los formularios (INV-11). Se
 // espera a que React pinte los mensajes y los atributos del campo antes de buscarlo.
