@@ -201,6 +201,15 @@ módulo, lo envía el controlador en `can` y sin él se pinta el texto solo.
 
 ---
 
+## CopyButton (copiar un texto)
+
+Copia `text` y lo confirma en el mismo botón: «Copiado» o «No se pudo copiar». Nunca `navigator.clipboard` directo: el
+navegador puede negarse y la persona no se enteraría. Acepta las props visuales de `Button` y un `icon` opcional.
+
+```tsx
+<CopyButton variant="outline" size="sm" text={url} label="Copiar enlace" />
+```
+
 ## NavTabs (pestañas que son páginas)
 
 **Ubicación:** `resources/js/components/nav-tabs.tsx`.

@@ -126,7 +126,6 @@ export default function ProductionOrderShow({
     const { data, setData, post, processing, errors, transform } =
         useForm<ProductionOrderFormData>(initialProductionOrderFormData(order));
 
-    const [landingLinkCopied, setLandingLinkCopied] = useState(false);
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [isStartConfirmOpen, setIsStartConfirmOpen] = useState(false);
     const [isStartingProduction, setIsStartingProduction] = useState(false);
@@ -183,9 +182,6 @@ export default function ProductionOrderShow({
             // Cancelada: sin costos (lo digitado ya no los cambia).
             enabled: can.previewCosts && !isCancelled,
         });
-
-    // Absoluta desde el servidor: la página pública vive en el dominio del QR, no en el del ERP.
-    const landingFullUrl = order.qr_landing_url ?? '';
 
     // Los rangos del producto, como placeholder de cada indicador de laboratorio.
     const qualityRanges = {
@@ -282,17 +278,6 @@ export default function ProductionOrderShow({
                 onFinish: () => setIsStartingProduction(false),
             },
         );
-    };
-
-    const handleCopyLandingLink = () => {
-        if (!landingFullUrl) {
-            return;
-        }
-
-        void navigator.clipboard.writeText(landingFullUrl).then(() => {
-            setLandingLinkCopied(true);
-            window.setTimeout(() => setLandingLinkCopied(false), 2000);
-        });
     };
 
     return (
@@ -498,11 +483,7 @@ export default function ProductionOrderShow({
                             showQualitySigner={submitMode === 'complete'}
                         >
                             {isCompleted && order.qr_landing_url && (
-                                <QrLine
-                                    order={order}
-                                    landingLinkCopied={landingLinkCopied}
-                                    onCopyLandingLink={handleCopyLandingLink}
-                                />
+                                <QrLine order={order} />
                             )}
                         </OpSummaryPanel>
                     </aside>

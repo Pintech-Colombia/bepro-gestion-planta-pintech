@@ -67,6 +67,8 @@
         <server name="SENTRY_LARAVEL_DSN" value=""/>
         <env name="SENTRY_BROWSER_DSN" value="" force="true"/>
         <server name="SENTRY_BROWSER_DSN" value=""/>
+        <env name="HEALTHCHECKS_QUEUE_PING_URL" value="" force="true"/>
+        <server name="HEALTHCHECKS_QUEUE_PING_URL" value=""/>
         <env name="LOG_CHANNEL" value="null" force="true"/>
         <server name="LOG_CHANNEL" value="null"/>
     </php>

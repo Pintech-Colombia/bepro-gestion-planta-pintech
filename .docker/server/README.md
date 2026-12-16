@@ -376,6 +376,15 @@ Probar el correo de fallo, sin dañar nada (para volver a verde, repetir la ante
 sudo bash -c 'source <(grep ^PING_ /etc/cron.d/pintech-backup); curl -fsS -m 10 --retry 5 "$PING_STAGING/1"; echo'
 ```
 
+### Aviso si la cola o las tareas programadas se detienen (Healthchecks.io)
+
+Cada 10 minutos el programador encola `PingQueueHealthcheck` y la cola le avisa a Healthchecks. Si falla cualquiera de los
+dos, a los 30 minutos llega un correo: mirar `docker compose ps` y los logs de `scheduler` y `queue`.
+
+1. **En Healthchecks:** un chequeo por entorno («Cola staging»). Schedule **Cron**, `*/10 * * * *`, zona `UTC`, Grace Time
+   30 minutos.
+2. **Servidor:** su dirección en `HEALTHCHECKS_QUEUE_PING_URL` del `.env`, y recrear los servicios de la app.
+
 ### Disco: aviso si se llena y limpieza de imágenes
 
 `pintech-disk.cron` revisa el disco cada hora. Llega un correo al pasar del 80 % o si el VPS deja de avisar (apagado o sin

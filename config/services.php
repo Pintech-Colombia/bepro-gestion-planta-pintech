@@ -30,6 +30,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Aviso de que la cola y las tareas programadas siguen vivas (App\Jobs\PingQueueHealthcheck).
+    'healthchecks' => [
+        'queue_ping_url' => env('HEALTHCHECKS_QUEUE_PING_URL'),
+    ],
+
     // Errores del navegador (resources/js/lib/sentry.ts): otro proyecto de Sentry que el de config/sentry.php.
     'sentry_browser' => [
         'dsn' => env('SENTRY_BROWSER_DSN'),
