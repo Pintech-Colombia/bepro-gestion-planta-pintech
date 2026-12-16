@@ -10,6 +10,7 @@ un proyecto de Docker Compose aparte, con su base, sus archivos, su túnel y sus
 /usr/local/bin/pintech-backup      copia diaria de la base, de storage y de deploys.log
 /etc/sudoers.d/pintech-deploy      sudoers.example
 /etc/cron.d/pintech-backup         pintech-backup.cron, con las direcciones de Healthchecks (permisos 600)
+/etc/cron.d/pintech-disk           pintech-disk.cron: aviso de disco y limpieza de imágenes (permisos 600)
 /home/deploy/.ssh/authorized_keys  authorized_keys.example
 
 /srv/pintech/<entorno>/            staging o prod (dueño root, permisos 700)
@@ -374,6 +375,34 @@ Probar el correo de fallo, sin dañar nada (para volver a verde, repetir la ante
 ```bash
 sudo bash -c 'source <(grep ^PING_ /etc/cron.d/pintech-backup); curl -fsS -m 10 --retry 5 "$PING_STAGING/1"; echo'
 ```
+
+### Disco: aviso si se llena y limpieza de imágenes
+
+`pintech-disk.cron` revisa el disco cada hora. Llega un correo al pasar del 80 % o si el VPS deja de avisar (apagado o sin
+internet). Hay un solo disco y un solo chequeo para los dos entornos.
+
+1. **En Healthchecks:** «Disco servidor». Schedule **Cron**, `5 * * * *`, zona `UTC`, Grace Time 30 minutos.
+2. **Copiar el cron y poner la dirección:** los pasos 2 a 4 de la copia, con `pintech-disk.cron`,
+   `/etc/cron.d/pintech-disk` y, en el bloque del paso 4, `CRON=/etc/cron.d/pintech-disk NAME=PING_DISK`.
+3. **Probar** sin esperar a la hora, con el uso real:
+
+```bash
+df -h /
+sudo bash -c 'source <(grep ^PING_ /etc/cron.d/pintech-disk); [ "$(df --output=pcent / | tail -n 1 | tr -dc 0-9)" -lt 80 ]; curl -fsS -m 10 --retry 5 "$PING_DISK/$?"; echo'
+```
+
+**Limpieza:** los domingos, el mismo cron borra las imágenes de Docker **sin uso y con más de 14 días**. Cada despliegue deja
+una y se acumulaban (134 y 40 GB en diciembre de 2026). No toca volúmenes, copias ni lo que está corriendo. Volver atrás
+sigue igual: `pintech-deploy` baja de GHCR la que falte. A mano, y para ver lo que hizo la última vez:
+
+```bash
+sudo docker image prune --all --force --filter until=336h | tail -n 1
+sudo journalctl -t pintech-disk -n 5
+```
+
+Nunca `docker system prune` ni `--volumes`: en los volúmenes están la base y los archivos.
+
+Si avisa, ver qué ocupa el espacio: `sudo docker system df` y `sudo du -xh --max-depth=2 / | sort -h | tail -n 20`.
 
 ### Copia fuera del VPS (una sola vez)
 
