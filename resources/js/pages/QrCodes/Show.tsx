@@ -5,9 +5,9 @@ import {
     ExternalLink,
     QrCode as QrCodeIcon,
 } from 'lucide-react';
-import { useState } from 'react';
 
 import { ActiveBadge } from '@/components/active-badge';
+import { CopyButton } from '@/components/copy-button';
 import { DetailItem, DetailList } from '@/components/detail-list';
 import { DetailTable } from '@/components/detail-table';
 import { FormattedDate } from '@/components/formatted-date';
@@ -80,15 +80,7 @@ type Props = {
 };
 
 export default function QrCodesShow({ qrCode, can }: Props) {
-    const [copied, setCopied] = useState(false);
     const confirm = useConfirm();
-
-    const handleCopyUrl = () => {
-        navigator.clipboard.writeText(qrCode.landing_url).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-        });
-    };
 
     const handleToggleActive = () => {
         router.patch(
@@ -197,15 +189,15 @@ export default function QrCodesShow({ qrCode, can }: Props) {
                                             >
                                                 {qrCode.landing_url}
                                             </p>
-                                            <Button
-                                                type="button"
+                                            <CopyButton
                                                 variant="ghost"
                                                 size="sm"
-                                                onClick={handleCopyUrl}
-                                            >
-                                                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                                                {copied ? 'Copiado' : 'Copiar'}
-                                            </Button>
+                                                text={qrCode.landing_url}
+                                                label="Copiar"
+                                                icon={
+                                                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                                                }
+                                            />
                                             <Button
                                                 variant="ghost"
                                                 size="sm"

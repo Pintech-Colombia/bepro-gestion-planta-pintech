@@ -1,22 +1,17 @@
+import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { ProductionOrder } from '@/types/production-orders';
 
 type QrLineProps = {
     order: ProductionOrder;
-    landingLinkCopied: boolean;
-    onCopyLandingLink: () => void;
 };
 
 /**
  * El QR del lote en una línea: abrir la página pública, descargar la imagen y copiar el enlace. La imagen y la URL
  * escrita se ven en el módulo de QR. Botones sin ícono: el texto ya lo dice (DESIGN.md §6).
  */
-export function QrLine({
-    order,
-    landingLinkCopied,
-    onCopyLandingLink,
-}: QrLineProps) {
+export function QrLine({ order }: QrLineProps) {
     return (
         <Card>
             {/* La columna derecha es angosta: el título arriba y los botones repartidos a lo ancho; si no caben, bajan de
@@ -43,14 +38,12 @@ export function QrLine({
                             </a>
                         </Button>
                     )}
-                    <Button
-                        type="button"
+                    <CopyButton
                         variant="outline"
                         size="sm"
-                        onClick={onCopyLandingLink}
-                    >
-                        {landingLinkCopied ? 'Copiado' : 'Copiar enlace'}
-                    </Button>
+                        text={order.qr_landing_url ?? ''}
+                        label="Copiar enlace"
+                    />
                 </div>
             </CardContent>
         </Card>

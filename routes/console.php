@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\RecalculationKind;
+use App\Jobs\PingQueueHealthcheck;
 use App\Jobs\RecalculateRawMaterialDependentCosts;
 use App\Jobs\RecalculateRawMaterialReferencePrice;
 use App\Models\Product;
@@ -19,6 +20,10 @@ $plantTimezone = (string) config('app.plant_timezone', 'America/Bogota');
 // `--force`: en producción el comando pide confirmación, y el programador no tiene quién la dé (salía cancelado cada día).
 Schedule::command('activitylog:clean --force')->dailyAt('03:00')->timezone($plantTimezone);
 Schedule::command('alerts:check-expiry')->dailyAt('06:00')->timezone($plantTimezone);
+// Aviso de que el programador y la cola siguen vivos. Sin dirección (local y pruebas) no corre.
+Schedule::job(new PingQueueHealthcheck)
+    ->everyTenMinutes()
+    ->when(fn (): bool => filled(config('services.healthchecks.queue_ping_url')));
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
