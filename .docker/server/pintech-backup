@@ -14,8 +14,9 @@
 #
 # Fuera del VPS: la copia diaria (y la semanal) se sube cifrada a Cloudflare R2 con rclone, al remoto `r2crypt` de
 # /etc/pintech/rclone.conf, en `<entorno>/daily/` y `<entorno>/weekly/` (las reglas de borrado viven en el bucket). La
-# predeploy se queda solo local: una falla de R2 nunca bloquea un despliegue. Sin rclone.conf solo avisa; si la subida
-# falla, las copias locales quedan bien y el script termina con error. Configuración: .docker/server/README.md.
+# predeploy se queda solo local: una falla de R2 nunca bloquea un despliegue. Sin rclone.conf, o si la subida falla, las
+# copias locales quedan bien y el script termina con error: de eso depende el aviso de Healthchecks (pintech-backup.cron).
+# Configuración: .docker/server/README.md.
 set -Eeuo pipefail
 umask 077
 
@@ -77,11 +78,12 @@ dump_database() {
     log "base: $target ($(du -h "$target" | cut -f1))"
 }
 
-# Con la imagen de la app, sin su arranque (que escribe en la salida): solo `tar` sobre el volumen de storage.
+# Con la imagen de la app, sin su arranque (que escribe en la salida): solo `tar` sobre el volumen de storage. `tar` sale
+# con 1 si un archivo cambió mientras lo leía (el log de la app): la copia sirve. Los errores de verdad salen con 2.
 archive_storage() {
     local target="$1" tmp="$1.partial"
-    compose run --rm --no-deps -T --entrypoint tar web \
-        -C /var/www/html -czf - --exclude=storage/framework storage >"$tmp" \
+    compose run --rm --no-deps -T --entrypoint sh web \
+        -c 'tar -C /var/www/html -czf - --exclude=storage/framework storage || [ $? -eq 1 ]' >"$tmp" \
         || { rm -f "$tmp"; die "la copia de storage falló"; }
     mv "$tmp" "$target"
     log "storage: $target ($(du -h "$target" | cut -f1))"
@@ -130,10 +132,7 @@ if [[ "$KEEP_WEEKLY" -gt 0 && "$(date -u +%u)" -eq 7 ]]; then
     log "copia semanal guardada"
 fi
 
-if [[ ! -f "$RCLONE_CONFIG" ]]; then
-    log "AVISO: sin copia fuera del VPS (falta $RCLONE_CONFIG)"
-    exit 0
-fi
+[[ -f "$RCLONE_CONFIG" ]] || die "sin copia fuera del VPS: falta $RCLONE_CONFIG (las copias locales quedaron bien)"
 command -v rclone >/dev/null || die "falta rclone: la copia de hoy quedó solo en el VPS"
 
 failed=0

@@ -9,7 +9,7 @@ un proyecto de Docker Compose aparte, con su base, sus archivos, su túnel y sus
 /usr/local/bin/pintech-deploy      despliega un digest (lo único que puede correr el usuario `deploy` del CI)
 /usr/local/bin/pintech-backup      copia diaria de la base, de storage y de deploys.log
 /etc/sudoers.d/pintech-deploy      sudoers.example
-/etc/cron.d/pintech-backup         pintech-backup.cron
+/etc/cron.d/pintech-backup         pintech-backup.cron, con las direcciones de Healthchecks (permisos 600)
 /home/deploy/.ssh/authorized_keys  authorized_keys.example
 
 /srv/pintech/<entorno>/            staging o prod (dueño root, permisos 700)
@@ -121,6 +121,8 @@ sudo -u deploy sudo -n /usr/local/bin/pintech-deploy   # «Uso: pintech-deploy�
 Volver atrás es reinstalar la versión anterior del archivo (está en git). Si se vuelve a una versión sin `deploy-logs/`,
 antes se borra el enlace (`sudo rm /srv/pintech/<entorno>/last-deploy.log`): si no, esa versión escribiría encima del
 último log a través del enlace.
+
+El cron de las copias (`pintech-backup.cron`) tampoco se instala solo: ver «Aviso si la copia falla o no corre».
 
 ### Desplegar a mano y volver atrás
 
@@ -322,7 +324,56 @@ Además, la copia diaria (y la del domingo) se sube **cifrada a Cloudflare R2**,
 
 La copia `predeploy` se queda solo en el VPS: sirve para deshacer una migración en el mismo servidor, y una falla de R2
 nunca debe bloquear un despliegue. Si la subida falla, las copias locales quedan bien y el log dice `ERROR`. Sin
-`/etc/pintech/rclone.conf`, el script solo avisa (`AVISO: sin copia fuera del VPS`).
+`/etc/pintech/rclone.conf` pasa lo mismo: copia local y `ERROR: sin copia fuera del VPS`.
+
+### Aviso si la copia falla o no corre (Healthchecks.io)
+
+Al terminar, el cron le dice a [Healthchecks.io](https://healthchecks.io) cómo salió la copia. Llega un correo a
+`pintech.sistemas` si falló (en el momento) o si nadie avisó una hora después (no corrió, o el VPS estaba apagado). Solo
+sale el resultado, nunca la copia ni el log. Si Healthchecks no responde, la copia queda hecha igual.
+
+1. **En Healthchecks:** un chequeo por entorno («Copia staging»). Schedule **Cron**, `0 7 * * *`, zona `UTC`, Grace Time
+   1 hora. En producción, `15 7 * * *`.
+2. **Dirección (ping URL):** en Bitwarden, nunca en el repositorio: quien la tenga puede mandar avisos falsos.
+3. **Copiar el cron al servidor** (con `develop` o `main` al día). Deja las direcciones en `CAMBIAR`: si ya estaban
+   puestas, hay que repetir el paso 4 en cada entorno.
+
+```bash
+# Mac, en la carpeta del proyecto
+scp .docker/server/pintech-backup.cron contabo:~/
+# Servidor
+sudo install -o root -g root -m 600 ~/pintech-backup.cron /etc/cron.d/pintech-backup && rm ~/pintech-backup.cron
+```
+
+4. **Poner la dirección.** `read` va solo: espera a que se pegue, sin mostrarla. En producción, `PING_PROD`.
+
+```bash
+read -rs PING
+```
+
+```bash
+CRON=/etc/cron.d/pintech-backup NAME=PING_STAGING
+if [[ "$PING" =~ ^https://hc-ping\.com/[0-9a-f-]{36}$ ]]; then
+  # Por la entrada y no como argumento: sudo guarda los argumentos en su registro.
+  printf 's|^%s=.*|%s=%s|\n' "$NAME" "$NAME" "$PING" | sudo sed -i -f /dev/stdin "$CRON"
+  sudo grep -q "^$NAME=https://hc-ping.com/[0-9a-f]" "$CRON" && echo "Dirección guardada" || echo "NO se guardó: falta el paso 3"
+else
+  echo "Eso no es una dirección de Healthchecks: no se cambió nada"
+fi
+unset PING; sudo ls -l "$CRON"
+```
+
+Probar con una copia real, sin esperar a la noche (el chequeo queda en verde):
+
+```bash
+sudo bash -c 'source <(grep ^PING_ /etc/cron.d/pintech-backup); pintech-backup staging; curl -fsS -m 10 --retry 5 "$PING_STAGING/$?"; echo'
+```
+
+Probar el correo de fallo, sin dañar nada (para volver a verde, repetir la anterior):
+
+```bash
+sudo bash -c 'source <(grep ^PING_ /etc/cron.d/pintech-backup); curl -fsS -m 10 --retry 5 "$PING_STAGING/1"; echo'
+```
 
 ### Copia fuera del VPS (una sola vez)
 
