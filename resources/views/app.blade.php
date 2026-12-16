@@ -34,6 +34,15 @@
         <link rel="icon" href="/images/logo-icon.svg?v=2" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 
+        {{-- Errores del navegador a Sentry (lib/sentry.ts). No en el dominio del QR: ahí entran clientes de afuera. --}}
+        @if (config('services.sentry_browser.dsn') && ! \App\Support\QrHost::matches(request()))
+            <meta name="sentry" content="{{ json_encode(array_filter([
+                'dsn' => config('services.sentry_browser.dsn'),
+                'environment' => app()->environment(),
+                'release' => config('sentry.release'),
+            ])) }}">
+        @endif
+
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>

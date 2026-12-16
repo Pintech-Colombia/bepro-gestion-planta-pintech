@@ -275,17 +275,20 @@ correcto (`APP_URL`).
 
 ## Errores (Sentry)
 
-Los errores no controlados de la app y de la cola llegan por correo a `pintech.sistemas` desde Sentry (se entra con
-Google; región de datos: Estados Unidos). El log de Laravel sigue igual y tiene el detalle que a Sentry no se le manda.
+Los errores no controlados de la app, de la cola y del navegador llegan por correo a `pintech.sistemas` desde Sentry (se
+entra con Google; región de datos: Estados Unidos). El log de Laravel sigue igual y tiene el detalle que a Sentry no se le
+manda.
 
-- **Clave:** `SENTRY_LARAVEL_DSN` en el `.env`, la misma en los dos entornos (proyecto `pintech-laravel`, en Bitwarden).
-  Sentry los separa por `APP_ENV`. Solo sirve para enviar errores, no para leerlos.
+- **Claves:** `SENTRY_LARAVEL_DSN` (proyecto `pintech-laravel`) y `SENTRY_BROWSER_DSN` (`pintech-react`) en el `.env`, las
+  mismas en los dos entornos (en Bitwarden). Sentry los separa por `APP_ENV`. Solo sirven para enviar errores, no para
+  leerlos; la del navegador se ve en el código de la página, como en todo sitio que usa Sentry.
 - **Qué sale:** el error, el archivo y la línea, la pantalla, el ID del usuario, el SQL sin valores y el commit de la
   imagen. **Nunca** formularios, filtros, correos, IP ni filas de la base: `config/sentry.php`, `SentryEventScrubber` y
-  `SentryPrivacyTest`. El texto de un error escrito por la app sí va: no le pongas nombres, fórmulas ni precios.
+  `SentryPrivacyTest`; en el navegador, `resources/js/lib/sentry.ts`, que no corre en el dominio del QR. El texto de un
+  error escrito por la app sí va: no le pongas nombres, fórmulas ni precios.
 - **Plan gratis:** 5.000 errores al mes y un usuario, para los dos entornos. Al pasarse, Sentry descarta los demás. Por
-  eso la base caída avisa una vez por hora y no en cada intento.
-- **Apagarlo:** dejar la clave vacía.
+  eso la base caída avisa una vez por hora y no en cada intento, y los cortes de señal de los usuarios no se envían.
+- **Apagarlo:** dejar vacía la clave que corresponda.
 
 Tras cambiar la clave hay que recrear los servicios de la app (como en «Cambiar la clave o el proveedor») y probar con un
 error de prueba:
