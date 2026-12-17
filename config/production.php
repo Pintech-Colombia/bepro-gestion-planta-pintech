@@ -21,4 +21,7 @@ return [
     // Segundos en que una entrada de materia prima idéntica (mismo usuario, materia prima, bodega, cantidad, precio, fecha,
     // proveedor, vencimiento y nota) se rechaza como envío repetido. Provisional: se revisa antes de producción.
     'repeated_entry_window_seconds' => 60,
+    // Al registrar una compra, el formulario avisa (sin bloquear) si el precio es esta cantidad de veces el del último lote o
+    // más, o esa parte o menos: con 2, el doble o la mitad. Atrapa el precio del total en vez del unitario o un cero de más.
+    'purchase_price_warning_factor' => 2,
 ];

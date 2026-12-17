@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Enums\SystemRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\InventoryBatch;
+use App\Models\RawMaterial;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 
 use function Pest\Laravel\actingAs;
@@ -44,6 +48,7 @@ dataset('drawer movement forms', [
             'batches' => 'inventory-movements:batches',
             'warehouses' => 'inventory-movements:warehouses',
             'suppliers' => 'inventory-movements:suppliers',
+            'priceWarningFactor' => 'inventory-movements:price-warning-factor',
         ],
     ],
     'movimientos de PT' => [
@@ -99,3 +104,28 @@ it('keeps the drawer form options on the client when the submission fails valida
             ->and($failed->json("onceProps.{$key}.prop"))->toBe($prop);
     }
 })->with('drawer movement forms');
+
+it('sends the price of the last lot of each raw material, even an exhausted one, only to whoever can register a purchase', function (): void {
+    $warehouse = Warehouse::factory()->factory()->create();
+    $bought = RawMaterial::factory()->create(['code' => 'A-1']);
+    RawMaterial::factory()->create(['code' => 'B-2']);
+    $lot = fn (string $date, string $price, string $remaining) => InventoryBatch::factory()->create([
+        'raw_material_id' => $bought->id, 'warehouse_id' => $warehouse->id, 'entry_date' => $date,
+        'unit_price' => $price, 'initial_quantity' => '10', 'remaining_quantity' => $remaining,
+    ]);
+    $lot('2026-11-20', '12000', '0');
+    $lot('2026-10-01', '9000', '10');
+
+    $props = fn (User $user): array => actingAs($user)
+        ->withHeaders(drawerInertiaHeaders([
+            'X-Inertia-Partial-Component' => 'Inventory/Movements/Index',
+            'X-Inertia-Partial-Data' => 'rawMaterials,priceWarningFactor',
+        ]))
+        ->get(route('inventory-movements.index'))->assertOk()->json('props');
+
+    $sent = $props(User::factory()->create()->assignRole('admin'));
+
+    expect(array_column($sent['rawMaterials'], 'last_lot_price', 'code'))->toBe(['A-1' => '12000.0000', 'B-2' => null])
+        ->and($sent['priceWarningFactor'])->toBe(config('production.purchase_price_warning_factor'))
+        ->and($props(userWithRole(SystemRole::Production))['rawMaterials'][0])->not->toHaveKey('last_lot_price');
+});

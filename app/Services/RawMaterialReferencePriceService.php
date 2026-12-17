@@ -56,8 +56,7 @@ class RawMaterialReferencePriceService
     {
         $latestLotPrice = InventoryBatch::query()
             ->where('raw_material_id', $rawMaterialId)
-            ->orderByDesc('entry_date')
-            ->orderByDesc('id')
+            ->latestEntryFirst()
             ->value('unit_price');
         $availableStats = InventoryBatch::query()
             ->where('raw_material_id', $rawMaterialId)
