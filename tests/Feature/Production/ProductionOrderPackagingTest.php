@@ -3,8 +3,12 @@
 declare(strict_types=1);
 
 use App\Actions\Production\BuildProductionOrderExportDataAction;
+use App\Enums\AlertSeverity;
+use App\Enums\AlertType;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\RawMaterialType;
+use App\Jobs\RecalculateRawMaterialReferencePrice;
+use App\Models\Alert;
 use App\Models\FinishedInventoryMovement;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
@@ -21,8 +25,10 @@ use App\Models\RawMaterialCategory;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\AlertService;
 use App\Services\RawMaterialUsageService;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 
 // 3.7, PR B: la OP descuenta solo los envases nuevos (los reutilizados cuestan 0), consume la etiqueta del plan y suma
@@ -158,6 +164,77 @@ it('descuenta solo los envases nuevos, consume las etiquetas usadas y suma los d
     // Granel 52 × 5 = 260 entre 10 = 26. Empaque (7 × 1.000 + 12 × 300) / 10 = 1.060.
     expect(FinishedInventoryMovement::query()->where('production_order_id', $this->order->id)->sole()->cost_price)
         ->toBe('1086.0000');
+});
+
+// Lo consumido llega por tres caminos (fórmula, ajuste de línea y empaque): los tres deben revisar su stock y su precio.
+it('al completar avisa del stock bajo y recalcula el precio de referencia de todo lo que consumió', function () {
+    Queue::fake([RecalculateRawMaterialReferencePrice::class]);
+
+    $this->chemical->update(['minimum_stock' => '50']);
+    $this->container->update(['minimum_stock' => '10']);
+    $adjusted = RawMaterial::factory()->create(['code' => 'ADITIVO', 'minimum_stock' => '5']);
+    InventoryBatch::factory()->create([
+        'raw_material_id' => $adjusted->id,
+        'warehouse_id' => $this->warehouse->id,
+        'initial_quantity' => '8',
+        'remaining_quantity' => '8',
+        'unit_price' => '20',
+    ]);
+    $adjustment = $this->order->lineAdjustments()->create([
+        'raw_material_id' => $adjusted->id,
+        'quantity' => '8',
+        'reason' => 'Corrección de viscosidad',
+        'created_by' => $this->admin->id,
+    ]);
+    $plan = packagingPlanFor($this->order, $this->variant);
+
+    $this->post(route('production-orders.complete', inReview($this->order)), [
+        ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
+        'line_adjustment_ids' => [$adjustment->id],
+    ])->assertSessionHasNoErrors();
+
+    // Químico: 100 − 52 = 48, mínimo 50. Aditivo: 8 − 8 = 0, mínimo 5. Envase: 20 − 10 = 10, justo en el mínimo.
+    expect(Alert::query()->where('type', AlertType::LowStock)->where('is_resolved', false)->pluck('severity', 'raw_material_id')->all())
+        ->toEqual([
+            $this->chemical->id => AlertSeverity::Medium,
+            $adjusted->id => AlertSeverity::High,
+            $this->container->id => AlertSeverity::Medium,
+        ]);
+
+    foreach ([$this->chemical, $adjusted, $this->container] as $material) {
+        Queue::assertPushed(
+            RecalculateRawMaterialReferencePrice::class,
+            fn (RecalculateRawMaterialReferencePrice $job): bool => $job->rawMaterialId === $material->id,
+        );
+    }
+});
+
+it('al completar cierra la alerta de vencimiento del lote que se agotó, y no la del que conserva saldo', function () {
+    $this->chemical->update(['alert_days_before_expiry' => 30]);
+    $this->chemicalBatch->update(['entry_date' => '2026-02-01', 'expiry_date' => now()->addDays(5)->toDateString()]);
+    $oldest = InventoryBatch::factory()->create([
+        'raw_material_id' => $this->chemical->id,
+        'warehouse_id' => $this->warehouse->id,
+        'initial_quantity' => '4',
+        'remaining_quantity' => '4',
+        'unit_price' => '5',
+        'entry_date' => '2026-01-01',
+        'expiry_date' => now()->addDays(3)->toDateString(),
+    ]);
+    app(AlertService::class)->scanExpiringBatches();
+    $openBatchIds = fn (): array => Alert::query()->where('type', AlertType::UpcomingExpiration)->where('is_resolved', false)->orderBy('batch_id')->pluck('batch_id')->all();
+    expect($openBatchIds())->toBe([$this->chemicalBatch->id, $oldest->id]);
+
+    $plan = packagingPlanFor($this->order, $this->variant);
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, [
+        'id' => $plan->id,
+        'actual_units' => 10,
+    ], $this->admin))->assertSessionHasNoErrors();
+
+    // Pide 52: los 4 del más antiguo y 48 del otro.
+    expect($oldest->fresh()->remaining_quantity)->toBe('0.0000')
+        ->and($this->chemicalBatch->fresh()->remaining_quantity)->toBe('52.0000')
+        ->and($openBatchIds())->toBe([$this->chemicalBatch->id]);
 });
 
 it('sin cantidades usa una por unidad envasada, y sin etiqueta no consume ninguna', function () {

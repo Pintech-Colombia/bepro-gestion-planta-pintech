@@ -21,6 +21,7 @@ use App\Models\RawMaterialCategory;
 use App\Models\RawMaterialFamily;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
+use App\Services\AlertService;
 use App\Services\DecimalCalculator;
 use App\Services\Inventory\RawMaterialAnalysisService;
 use App\Services\RawMaterialUsageService;
@@ -41,6 +42,7 @@ class RawMaterialController extends Controller
         private readonly RawMaterialUsageService $usage,
         private readonly DecimalCalculator $calculator,
         private readonly RawMaterialAnalysisService $analysis,
+        private readonly AlertService $alertService,
     ) {}
 
     /**
@@ -394,6 +396,8 @@ class RawMaterialController extends Controller
             }
 
             $lockedRawMaterial->update(['is_active' => false]);
+            // Inactiva y sin saldo no tendrá otro movimiento que cierre su alerta de stock bajo.
+            $this->alertService->evaluateLowStock((int) $lockedRawMaterial->id);
 
             Inertia::flash('success', __('Materia prima desactivada exitosamente (conserva historial).'));
 
@@ -412,7 +416,10 @@ class RawMaterialController extends Controller
             return back();
         }
 
-        $rawMaterial->update(['is_active' => true]);
+        DB::transaction(function () use ($rawMaterial): void {
+            $rawMaterial->update(['is_active' => true]);
+            $this->alertService->evaluateLowStock((int) $rawMaterial->id);
+        });
 
         Inertia::flash('success', __('Materia prima reactivada exitosamente.'));
 

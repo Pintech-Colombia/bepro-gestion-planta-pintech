@@ -496,6 +496,30 @@ it('resuelve la alerta de stock bajo al quitar el control de inventario y la eva
     expect($lowStock()->exists())->toBeTrue();
 });
 
+it('revisa la alerta de stock bajo al cambiar el mínimo, y no al editar otro dato', function () {
+    $this->container->update(['minimum_stock' => '5']);
+    InventoryBatch::factory()->create([
+        'raw_material_id' => $this->container->id,
+        'initial_quantity' => '10',
+        'remaining_quantity' => '10',
+    ]);
+    $openAlerts = fn (): int => Alert::query()->where('type', AlertType::LowStock)->where('raw_material_id', $this->container->id)->where('is_resolved', false)->count();
+    $save = fn (array $overrides) => $this->put(route('raw-materials.update', $this->container), packagingMaterialPayload($this->container, ['tracks_inventory' => true, ...$overrides]))
+        ->assertSessionHasNoErrors();
+
+    $save(['minimum_stock' => 12]);
+    expect($openAlerts())->toBe(1);
+
+    $save(['minimum_stock' => 9]);
+    expect($openAlerts())->toBe(0);
+
+    // Una alerta que alguien ya cerró a mano no vuelve por editar otro dato: el mínimo enviado es el mismo.
+    $save(['minimum_stock' => 12]);
+    app(AlertService::class)->resolve(Alert::query()->where('is_resolved', false)->sole(), $this->admin->id);
+    $save(['minimum_stock' => 12, 'alert_days_before_expiry' => 7]);
+    expect($openAlerts())->toBe(0);
+});
+
 it('el servicio de movimientos también rechaza una materia prima sin control de inventario', function () {
     // El request ya la rechaza; esto cubre a quien llame al servicio sin pasar por él (y la revisa con la fila bloqueada).
     expect(fn () => app(InventoryService::class)->storeMovement([

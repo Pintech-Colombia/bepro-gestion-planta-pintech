@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\AlertType;
 use App\Enums\SystemRole;
+use App\Models\Alert;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\InventoryBatch;
@@ -15,6 +17,7 @@ use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\AlertService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -70,6 +73,25 @@ describe('Raw Material Destroy', function () {
             'id' => $this->rawMaterial->id,
             'is_active' => false,
         ]);
+    });
+
+    it('resolves the low stock alert when deactivating and raises it again when reactivating', function () {
+        // Sin saldo y con mínimo 10: activa le corresponde la alerta; inactiva, ninguna.
+        app(AlertService::class)->evaluateLowStock($this->rawMaterial->id);
+        $openAlerts = fn (): int => Alert::query()
+            ->where('type', AlertType::LowStock)
+            ->where('raw_material_id', $this->rawMaterial->id)
+            ->where('is_resolved', false)
+            ->count();
+        expect($openAlerts())->toBe(1);
+
+        $this->actingAs($this->admin)->delete(route('raw-materials.destroy', $this->rawMaterial));
+        expect($this->rawMaterial->fresh()->is_active)->toBeFalse()
+            ->and($openAlerts())->toBe(0);
+
+        $this->actingAs($this->admin)->patch(route('raw-materials.reactivate', $this->rawMaterial));
+        expect($this->rawMaterial->fresh()->is_active)->toBeTrue()
+            ->and($openAlerts())->toBe(1);
     });
 
     it('allows super-admin to physically delete raw material without activity', function () {
