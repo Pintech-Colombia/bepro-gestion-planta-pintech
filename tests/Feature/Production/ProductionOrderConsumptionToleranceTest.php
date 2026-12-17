@@ -191,7 +191,7 @@ function toleranceSubmit(object $test, array $payload): TestResponse
 
 function toleranceComplete(object $test, array $payload): TestResponse
 {
-    return $test->actingAs($test->admin)->post(route('production-orders.complete', $test->order), $payload)
+    return $test->actingAs($test->admin)->post(route('production-orders.complete', inReview($test->order)), $payload)
         ->assertRedirect();
 }
 
@@ -348,10 +348,10 @@ it('a raw material that stops being over loses its reason when saved again', fun
 
 // ─── 3. Completar ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-it('completing directly asks for the reason, then saves it with the tolerance used', function () {
+it('completing asks for the reason, then saves it with the tolerance used', function () {
     toleranceComplete($this, tolerancePayload($this, '60', '10', '20'))
         ->assertSessionHasErrors("overconsumption_reasons.{$this->s7->id}");
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 
     toleranceComplete($this, tolerancePayload($this, '60', '10', '20', [$this->s7->id => 'Lote de resina más espeso']))
         ->assertSessionHasNoErrors();

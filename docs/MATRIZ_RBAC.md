@@ -186,7 +186,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 | Siempre debe quedar al menos un SuperAdmin activo (única regla ligada a un rol) | `UserController::update/destroy` |
 | Cotización: editar solo en `draft`; cambiar estado bloqueado si ya se convirtió; convertir solo si `accepted` | `QuotationPolicy` |
 | Registros con dueño: sin `view_all` solo se actúa sobre los propios | `scopeVisibleTo` en `Quotation`, `SalesOrder`, `PaintDevelopmentRequest` |
-| Orden: `operate` solo en `in_progress`/`pending_review` (los saldos, también en `pending`); `complete` solo en `in_progress`/`pending_review`; `reject_review` solo en `pending_review` | `ProductionOrderPolicy` |
+| Orden: `operate` solo en `in_progress`/`pending_review` (los saldos, también en `pending`); `complete` solo en `pending_review` (toda orden se revisa antes de completarse); `reject_review` solo en `pending_review` | `ProductionOrderPolicy` |
 | Orden en `pending_review`: **solo quien puede revisar** (`complete`) sigue operando | Hoy: `hasRole('operador')` → se reescribe sin rol |
 | Orden: agregar o quitar un saldo de PT en `pending` o `in_progress`; en `pending_review`, solo quien puede revisar (§8.9) | `ProductionOrderPolicy::planRemnant` |
 | Orden: toda escritura en una orden abierta bloquea la fila y vuelve a evaluar la habilidad con el estado bloqueado (el estado pudo cambiar mientras esperaba) | `ProductionOrderLock` |

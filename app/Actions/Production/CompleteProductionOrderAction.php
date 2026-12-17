@@ -94,8 +94,6 @@ class CompleteProductionOrderAction
             // Lo real gastado de cada producto y, por lote, lo que quedó pesado. Toda línea de la fórmula con alguna fuente.
             $this->batchSources->recordUsage($lockedOrder, $data['batch_consumptions'] ?? [], $data['product_lines'] ?? []);
 
-            $wasPendingReview = $lockedOrder->status === ProductionOrderStatus::PendingReview;
-
             $this->saveOperationalData->execute($lockedOrder, $data);
 
             // Fecha de planta, no UTC: completada a las 8 p. m. en Bogotá ya es el día siguiente en UTC, y el dashboard
@@ -104,18 +102,13 @@ class CompleteProductionOrderAction
             // que una orden completada cerca de la medianoche no reparta sus registros en dos días (B54, B55).
             $completionDate = $this->timezone->todayInPlant();
 
-            $updateData = [
+            $lockedOrder->update([
                 'status' => ProductionOrderStatus::Completed,
                 'completion_date' => $completionDate,
                 'quality_responsible_user_id' => $data['quality_responsible_user_id'] ?? null,
-            ];
-
-            if ($wasPendingReview) {
-                $updateData['reviewed_by'] = $userId;
-                $updateData['reviewed_at'] = now();
-            }
-
-            $lockedOrder->update($updateData);
+                'reviewed_by' => $userId,
+                'reviewed_at' => now(),
+            ]);
 
             $lockedOrder->loadMissing(['details.rawMaterial:id,code', 'packagingPlans.productVariant', 'lineAdjustments', 'remnantConsumptions', 'batchConsumptions']);
             // La auditoría de cada línea nombra la OP: sin esto la consultaría una vez por línea, con la orden bloqueada.

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\Permission;
+use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
+use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\TimezoneService;
 use Database\Seeders\RolePermissionSeeder;
@@ -66,6 +68,20 @@ expect()->extend('toBeOne', function () {
 function plantToday(): string
 {
     return app(TimezoneService::class)->todayInPlant();
+}
+
+/**
+ * Deja en revisión una orden en curso y la devuelve: solo desde ahí se completa. Para las pruebas de lo que hace completar,
+ * que no tratan del envío a revisión. Una orden en cualquier otro estado queda igual.
+ */
+function inReview(ProductionOrder $order): ProductionOrder
+{
+    ProductionOrder::query()
+        ->whereKey($order->id)
+        ->where('status', ProductionOrderStatus::InProgress)
+        ->update(['status' => ProductionOrderStatus::PendingReview]);
+
+    return $order;
 }
 
 /**

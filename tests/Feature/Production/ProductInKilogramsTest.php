@@ -113,7 +113,7 @@ function kilogramOrderPayload(object $test, array $overrides = []): array
 }
 
 it('completa en kilos: 4 cuñetes de 25 kg y 5 kg de saldo, aunque se digite otro peso por unidad', function () {
-    $this->post(route('production-orders.complete', $this->order), kilogramOrderPayload($this, ['kg_per_product_unit' => '1.35']))
+    $this->post(route('production-orders.complete', inReview($this->order)), kilogramOrderPayload($this, ['kg_per_product_unit' => '1.35']))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 
@@ -149,7 +149,7 @@ it('en galones sigue usando el peso por galón digitado', function () {
     $this->paste->update(['unit_of_measure_id' => $this->gallon->id]);
     $this->bucket->update(['unit_of_measure_id' => $this->gallon->id, 'presentation_value' => 4]);
 
-    $this->post(route('production-orders.complete', $this->order), kilogramOrderPayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), kilogramOrderPayload($this, [
         'kg_per_product_unit' => '5',
         'remnant_quantity_kg' => 10,
         'packaging' => [['id' => $this->plan->id, 'actual_units' => 20]],

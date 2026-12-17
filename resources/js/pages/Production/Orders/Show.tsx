@@ -98,15 +98,11 @@ export default function ProductionOrderShow({
     const hasOrderData =
         orderDetails.length > 0 || orderPackagingPlans.length > 0;
 
-    const submitMode =
-        can.submitForReview && !isPendingReview ? 'review' : 'complete';
+    // Toda orden pasa por revisión: solo se completa la que ya está en revisión (ProductionOrderPolicy::complete).
+    const submitMode = isPendingReview ? 'complete' : 'review';
 
     const submitLabel =
-        submitMode === 'review'
-            ? 'Enviar a revisión'
-            : isPendingReview
-              ? 'Aprobar y cerrar'
-              : 'Finalizar producción';
+        submitMode === 'review' ? 'Enviar a revisión' : 'Aprobar y cerrar';
 
     const processingLabel =
         submitMode === 'review' ? 'Enviando...' : 'Finalizando...';
@@ -114,9 +110,7 @@ export default function ProductionOrderShow({
     const confirmTitle =
         submitMode === 'review'
             ? '¿Enviar orden a revisión?'
-            : isPendingReview
-              ? '¿Aprobar y cerrar la orden?'
-              : '¿Finalizar orden de producción?';
+            : '¿Aprobar y cerrar la orden?';
 
     const confirmDescription =
         submitMode === 'review'

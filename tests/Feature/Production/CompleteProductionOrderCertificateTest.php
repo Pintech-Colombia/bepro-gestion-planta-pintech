@@ -121,7 +121,7 @@ test('completing an order stores quality solids and generates current certificat
 
     $this->actingAs($user)->post(route('production-orders.start', $order));
 
-    $response = $this->actingAs($user)->post(route('production-orders.complete', $order), [
+    $response = $this->actingAs($user)->post(route('production-orders.complete', inReview($order)), [
         'viscosity_ku' => 100,
         'grinding_hg' => 7,
         'quality_solids' => 50,
@@ -192,7 +192,7 @@ test('completing an order at night in the plant stores the plant date, not the U
     $this->travelTo(CarbonImmutable::parse('2026-10-05 01:30:00', 'UTC'));
 
     $this->actingAs($user)->post(route('production-orders.start', $order));
-    $this->actingAs($user)->post(route('production-orders.complete', $order), [
+    $this->actingAs($user)->post(route('production-orders.complete', inReview($order)), [
         'viscosity_ku' => 100,
         'grinding_hg' => 7,
         'quality_solids' => 50,

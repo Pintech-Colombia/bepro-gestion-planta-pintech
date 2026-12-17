@@ -7,6 +7,7 @@ use App\Enums\SystemRole;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\InventoryBatch;
+use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionOrder;
@@ -139,10 +140,10 @@ test('it rejects completing a pending order', function () {
     expect($order->status)->toBe(ProductionOrderStatus::Pending);
 });
 
-test('it allows completing an in_progress order', function () {
+test('it rejects completing an order that was not reviewed, and changes nothing', function () {
     [$order, $detail] = createOrderInState($this, ProductionOrderStatus::InProgress);
 
-    $response = $this->post(route('production-orders.complete', $order), [
+    $this->post(route('production-orders.complete', $order), [
         'remnant_quantity_kg' => 500,
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->user->id,
@@ -152,11 +153,11 @@ test('it allows completing an in_progress order', function () {
             ['id' => $detail->id, 'actual_quantity' => 50],
         ],
         'packaging' => [],
-    ]);
+    ])->assertForbidden();
 
-    $response->assertRedirect();
-    $order->refresh();
-    expect($order->status)->toBe(ProductionOrderStatus::Completed);
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+        ->and($detail->fresh()->actual_quantity)->toBeNull()
+        ->and(InventoryMovement::query()->where('production_order_id', $order->id)->exists())->toBeFalse();
 });
 
 test('it rejects completing a cancelled order', function () {

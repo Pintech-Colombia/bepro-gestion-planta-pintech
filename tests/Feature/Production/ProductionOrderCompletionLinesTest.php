@@ -112,7 +112,7 @@ function completionLinesBody(object $test, array $override = []): array
     ], $override);
 }
 
-function expectOrderUntouched(ProductionOrder $order, ProductionOrderStatus $status = ProductionOrderStatus::InProgress): void
+function expectOrderUntouched(ProductionOrder $order, ProductionOrderStatus $status = ProductionOrderStatus::PendingReview): void
 {
     expect($order->fresh()->status)->toBe($status)
         ->and(InventoryMovement::query()->where('production_order_id', $order->id)->count())->toBe(0)
@@ -120,7 +120,7 @@ function expectOrderUntouched(ProductionOrder $order, ProductionOrderStatus $sta
 }
 
 it('completa la orden cuando la petición trae todas sus líneas', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this))
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this))
         ->assertSessionHasNoErrors();
 
     expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::Completed)
@@ -128,7 +128,7 @@ it('completa la orden cuando la petición trae todas sus líneas', function () {
 });
 
 it('no completa la orden si falta un ingrediente (OPL-01)', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'ingredients' => [['id' => $this->resinLine->id, 'actual_quantity' => '10']],
     ]))->assertSessionHasErrors('ingredients');
 
@@ -136,7 +136,7 @@ it('no completa la orden si falta un ingrediente (OPL-01)', function () {
 });
 
 it('un ingrediente no usado se registra con 0 y no sale del inventario', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'ingredients' => [
             ['id' => $this->resinLine->id, 'actual_quantity' => '10'],
             ['id' => $this->solventLine->id, 'actual_quantity' => '0'],
@@ -150,7 +150,7 @@ it('un ingrediente no usado se registra con 0 y no sale del inventario', functio
 });
 
 it('no completa la orden si falta una presentación (OPL-02)', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'packaging' => [['id' => $this->gallonPlan->id, 'actual_units' => '5']],
     ]))->assertSessionHasErrors(['packaging' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
@@ -166,7 +166,7 @@ it('rechaza la lista vieja: una presentación agregada después de abrir la pág
     ]);
     ProductionOrderPackagingPlan::createForVariant((int) $this->order->id, (int) $drum->id, '1');
 
-    $this->post(route('production-orders.complete', $this->order), $body)
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)
         ->assertSessionHasErrors(['packaging' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
     expectOrderUntouched($this->order);
@@ -176,14 +176,14 @@ it('una presentación borrada después de abrir la página da el mismo aviso, no
     $body = completionLinesBody($this);
     $this->bucketPlan->delete();
 
-    $this->post(route('production-orders.complete', $this->order), $body)
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)
         ->assertSessionHasErrors(['packaging.1.id' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
     expectOrderUntouched($this->order);
 });
 
 it('no completa la orden si no se envasó nada ni quedó saldo (D-OPL1)', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'packaging' => [
             ['id' => $this->gallonPlan->id, 'actual_units' => '0'],
             ['id' => $this->bucketPlan->id, 'actual_units' => '0'],
@@ -196,7 +196,7 @@ it('no completa la orden si no se envasó nada ni quedó saldo (D-OPL1)', functi
 it('una orden sin presentaciones tampoco se completa sin saldo (D-OPL1)', function () {
     ProductionOrderPackagingPlan::query()->where('production_order_id', $this->order->id)->delete();
 
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'packaging' => [],
     ]))->assertSessionHasErrors(['packaging' => __(ProductionOrderCompletionLines::NOTHING_PACKED_MESSAGE)]);
 
@@ -204,7 +204,7 @@ it('una orden sin presentaciones tampoco se completa sin saldo (D-OPL1)', functi
 });
 
 it('se completa sin envasar si todo quedó como saldo', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'packaging' => [
             ['id' => $this->gallonPlan->id, 'actual_units' => '0'],
             ['id' => $this->bucketPlan->id, 'actual_units' => '0'],
@@ -225,7 +225,7 @@ it('rechaza un ajuste de línea que la pantalla no mostraba (P6-2)', function ()
         'quantity' => '2', 'reason' => 'Corrección de viscosidad', 'created_by' => $this->admin->id,
     ]);
 
-    $this->post(route('production-orders.complete', $this->order), $body)
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)
         ->assertSessionHasErrors(['line_adjustment_ids' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
     expectOrderUntouched($this->order);
@@ -237,7 +237,7 @@ it('consume el ajuste de línea que la pantalla mostraba', function () {
         'quantity' => '2', 'reason' => 'Corrección de viscosidad', 'created_by' => $this->admin->id,
     ]);
 
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'line_adjustment_ids' => [$adjustment->id],
     ]))->assertSessionHasNoErrors();
 
@@ -253,7 +253,7 @@ it('rechaza un ajuste que se borró después de abrir la página (P6-2)', functi
     $body = completionLinesBody($this, ['line_adjustment_ids' => [$adjustment->id]]);
     $adjustment->delete();
 
-    $this->post(route('production-orders.complete', $this->order), $body)
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)
         ->assertSessionHasErrors(['line_adjustment_ids.0' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
     expectOrderUntouched($this->order);
@@ -273,7 +273,7 @@ it('rechaza un saldo consumido que la pantalla no mostraba (P6-2)', function () 
         'quantity_kg' => '5', 'consumed_by' => $this->admin->id, 'consumed_at' => now(),
     ]);
 
-    $this->post(route('production-orders.complete', $this->order), $body)
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)
         ->assertSessionHasErrors(['remnant_consumption_ids' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
     expectOrderUntouched($this->order);
@@ -283,7 +283,7 @@ it('exige las listas de ajustes y saldos que vio la pantalla', function (string 
     $body = completionLinesBody($this);
     unset($body[$field]);
 
-    $this->post(route('production-orders.complete', $this->order), $body)->assertSessionHasErrors($field);
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)->assertSessionHasErrors($field);
 
     expectOrderUntouched($this->order);
 })->with(['line_adjustment_ids', 'remnant_consumption_ids']);
@@ -355,7 +355,7 @@ it('el saldo que informa la planta al enviar a revisión llega a quien aprueba, 
         ->where('order.remnant_quantity_kg', '75.0000')
         ->where('order.remnant_notes', 'Tanque 2, tapa azul'));
 
-    $this->post(route('production-orders.complete', $this->order), $body)->assertSessionHasNoErrors();
+    $this->post(route('production-orders.complete', inReview($this->order)), $body)->assertSessionHasNoErrors();
 
     expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::Completed)
         ->and(ProductionRemnant::query()->where('source_order_id', $this->order->id)->value('notes'))->toBe('Tanque 2, tapa azul');
@@ -365,23 +365,23 @@ it('el saldo que informa la planta al enviar a revisión llega a quien aprueba, 
 // 9999. Se comparan como instantes: una fase que cruza la medianoche es válida.
 
 it('rechaza un fin de agitación anterior al inicio, al completar y al enviar a revisión (OPL-07)', function (string $route) {
-    $this->post(route($route, $this->order), completionLinesBody($this, [
+    $this->post(route($route, $route === 'production-orders.complete' ? inReview($this->order) : $this->order), completionLinesBody($this, [
         'agitation_start_time' => '2026-10-13T15:00:00Z',
         'agitation_end_time' => '2026-10-13T13:00:00Z',
     ]))->assertSessionHasErrors(['agitation_end_time' => 'La hora de fin de agitación no puede ser anterior a la de inicio.']);
 
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe($route === 'production-orders.complete' ? ProductionOrderStatus::PendingReview : ProductionOrderStatus::InProgress);
 })->with(['production-orders.complete', 'production-orders.submit-for-review']);
 
 it('rechaza un envasado con el fin antes del inicio', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'packaging_start_time' => '2026-10-13T15:00:00Z',
         'packaging_end_time' => '2026-10-13T14:59:00Z',
     ]))->assertSessionHasErrors('packaging_end_time');
 });
 
 it('rechaza una hora en el futuro, como el año 9999 (OPL-07)', function (string $field) {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         $field => '9999-12-31T08:00:00Z',
     ]))->assertSessionHasErrors($field);
 
@@ -389,20 +389,20 @@ it('rechaza una hora en el futuro, como el año 9999 (OPL-07)', function (string
 })->with(['agitation_start_time', 'agitation_end_time', 'packaging_start_time', 'packaging_end_time']);
 
 it('rechaza una fase de más de 48 horas', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'agitation_start_time' => '2026-10-01T08:00:00Z',
         'agitation_end_time' => '2026-10-03T08:01:00Z',
     ]))->assertSessionHasErrors(['agitation_end_time' => 'La agitación no puede durar más de 48 horas.']);
 });
 
 it('rechaza un texto que no es una fecha y hora completas', function (string $value) {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'agitation_start_time' => $value,
     ]))->assertSessionHasErrors(['agitation_start_time' => 'Elige una fecha y hora válidas.']);
 })->with(['mañana', '2026-02-30T08:00', '2026-10-13', '13/10/2026 08:00', '2026-10-13T25:00']);
 
 it('acepta una fase que cruza la medianoche y horas sin zona como hora de planta', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         // 22:00 a 02:00 en Bogotá (UTC-5) = 03:00 a 07:00 UTC del día siguiente.
         'agitation_start_time' => '2026-10-13T22:00',
         'agitation_end_time' => '2026-10-14T02:00',
@@ -419,7 +419,7 @@ it('acepta una fase que cruza la medianoche y horas sin zona como hora de planta
 });
 
 it('las horas son opcionales', function () {
-    $this->post(route('production-orders.complete', $this->order), completionLinesBody($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completionLinesBody($this, [
         'agitation_start_time' => '',
         'agitation_end_time' => null,
     ]))->assertSessionHasNoErrors();

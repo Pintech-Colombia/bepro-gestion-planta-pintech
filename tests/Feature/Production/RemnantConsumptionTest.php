@@ -248,7 +248,7 @@ function completeTargetOrder(object $test): TestResponse
         'planned_units' => 10,
     ]);
 
-    return $test->post(route('production-orders.complete', $test->targetOrder), [
+    return $test->post(route('production-orders.complete', inReview($test->targetOrder)), [
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->user->id,
         'line_adjustment_ids' => [],
@@ -733,7 +733,7 @@ it('does not complete the order when a planned remnant no longer has enough, and
 
     $this->remnant->refresh();
 
-    expect($this->targetOrder->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+    expect($this->targetOrder->fresh()->status)->toBe(ProductionOrderStatus::PendingReview)
         ->and($this->remnant->available_quantity_kg)->toBe('10.0000')
         ->and($this->remnant->consumptions()->firstOrFail()->applied_at)->toBeNull()
         ->and(ProductionCost::where('production_order_id', $this->targetOrder->id)->exists())->toBeFalse()

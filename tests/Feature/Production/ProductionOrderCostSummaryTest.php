@@ -203,7 +203,7 @@ function summaryTypedData(object $test): array
 
 function completeSummaryOrder(object $test): TestResponse
 {
-    return $test->post(route('production-orders.complete', $test->order), [
+    return $test->post(route('production-orders.complete', inReview($test->order)), [
         ...summaryTypedData($test),
         'quality_responsible_user_id' => $test->user->id,
         'line_adjustment_ids' => $test->order->lineAdjustments()->pluck('id')->all(),
