@@ -132,9 +132,11 @@ test('it consumes untracked raw material without requiring batches', function ()
         ->and((float) $movement->cost_price)->toBe(8.0);
 });
 
-test('it rejects fifo consumption when tracked stock is insufficient', function () {
+// Sin una transacción de quien llama: los lotes que sí alcanzaban no pueden quedar descontados.
+test('it rejects fifo consumption when tracked stock is insufficient and leaves every batch as it was', function () {
     $rawMaterial = createFifoRawMaterial($this, ['code' => 'RM-FIFO-SHORT']);
-    createFifoBatch($rawMaterial, $this->warehouse, 10, 5, now()->subDay());
+    $oldestBatch = createFifoBatch($rawMaterial, $this->warehouse, 6, 5, now()->subDays(2));
+    $newestBatch = createFifoBatch($rawMaterial, $this->warehouse, 4, 5, now()->subDay());
 
     expect(fn () => app(FifoStockAllocatorService::class)->consumeRawMaterialForProduction(
         order: $this->order,
@@ -142,7 +144,11 @@ test('it rejects fifo consumption when tracked stock is insufficient', function 
         requiredQuantity: 15,
         userId: $this->user->id,
         errorKey: 'ingredients'
-    ))->toThrow(ValidationException::class);
+    ))->toThrow(ValidationException::class, 'faltante: 5 L');
+
+    expect((string) $oldestBatch->fresh()->remaining_quantity)->toBe('6.0000')
+        ->and((string) $newestBatch->fresh()->remaining_quantity)->toBe('4.0000')
+        ->and(InventoryMovement::query()->where('raw_material_id', $rawMaterial->id)->count())->toBe(0);
 });
 
 test('it estimates weighted average unit cost from available fifo batches', function () {
