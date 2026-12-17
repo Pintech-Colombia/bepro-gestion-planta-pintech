@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\AlertType;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
+use App\Models\Alert;
 use App\Models\FinishedProductBatch;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
@@ -17,8 +19,12 @@ use App\Models\ProductionOrderLineAdjustment;
 use App\Models\ProductionOrderPackagingPlan;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
+use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
+use App\Services\AlertService;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\CommitsTestData;
@@ -26,7 +32,8 @@ use Tests\Support\Concurrency;
 
 /*
  * Escrituras simultáneas sobre una misma OP en planta: completar dos veces, devolverla a planta o agregar un ajuste mientras
- * se completa. Lo que se comprueba es que el estado final sea uno de los posibles y coherente con el inventario.
+ * se completa, y un movimiento manual de la materia prima que está consumiendo. Lo que se comprueba es que el estado final sea uno de los
+ * posibles y coherente con el inventario.
  */
 
 uses(CommitsTestData::class);
@@ -138,6 +145,32 @@ function raceCompleteSignalling(object $test, string $sqlPrefix): Closure
     return Concurrency::signalWhen('complete', fn (string $sql): bool => str_starts_with($sql, $sqlPrefix), raceCompleteOrder($test));
 }
 
+/**
+ * La tarea, avisando a las demás justo después de la consulta que cumple `$matches` y quedándose ahí un momento: la otra
+ * llega con esta transacción a medias. Solo cuenta dentro de una transacción: la validación del formulario también lee el
+ * lote, y una pausa ahí no cruza nada.
+ *
+ * @param  Closure(string): bool  $matches
+ * @param  Closure(): mixed  $task
+ * @return Closure(): mixed
+ */
+function raceHoldingAfter(Closure $matches, Closure $task, int $microseconds = 1_500_000): Closure
+{
+    $matches = fn (string $sql): bool => DB::transactionLevel() > 0 && $matches($sql);
+
+    return Concurrency::signalWhen('holding', $matches, function () use ($matches, $task, $microseconds): mixed {
+        $held = false;
+        DB::listen(function (QueryExecuted $query) use ($matches, $microseconds, &$held): void {
+            if (! $held && $matches($query->sql)) {
+                $held = true;
+                usleep($microseconds);
+            }
+        });
+
+        return $task();
+    });
+}
+
 /** @return array{status: ProductionOrderStatus, rejection_reason: ?string, lots: int, exits: int, exited: string, remaining: string} */
 function raceOrderState(object $test): array
 {
@@ -234,3 +267,82 @@ it('never leaves a line adjustment outside the consumption of a completed order'
             ->and($state['remaining'])->toBe('1000.0000');
     }
 });
+
+it('discounts both a manual exit and the order that consumes the same lot, whichever reaches it first', function (bool $orderFirst): void {
+    $complete = raceCompleteOrder($this);
+    $exit = fn (): array => Concurrency::describe($this->actingAs($this->admin)->post(route('inventory-movements.store'), [
+        'raw_material_id' => $this->material->id,
+        'warehouse_id' => $this->order->warehouse_id,
+        'batch_id' => $this->batch->id,
+        'type' => 'exit',
+        'quantity' => '3',
+        'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
+    ]));
+
+    // La señal de cada una: ya leyó el lote que va a descontar. Se reconoce por el filtro y no por su bloqueo, para que el
+    // caso también falle si los bloqueos se pierden.
+    $results = Concurrency::run($orderFirst
+        ? [
+            // Menos de 1 s, lo que PostgreSQL espera antes de buscar un abrazo mortal: así cancela a la salida. Con más,
+            // cancelaría a la OP, que se reintenta sola y lo taparía.
+            raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'select * from "inventory_batches" where "raw_material_id"'), $complete, 700_000),
+            Concurrency::after('holding', $exit),
+        ]
+        : [
+            Concurrency::after('holding', $complete),
+            raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'select * from "inventory_batches" where "inventory_batches"."id"'), $exit),
+        ]);
+
+    // Ninguna se cancela por esperar a la otra, y ninguna pisa el saldo de la otra: 1000 − 52 − 3.
+    expect($results)->each(fn ($result) => $result->exception->toBeNull()->status->toBe(302)->errors->toBe([]));
+
+    $state = raceOrderState($this);
+    expect($state['status'])->toBe(ProductionOrderStatus::Completed)
+        ->and($state['exited'])->toBe('52.0000')
+        ->and($state['remaining'])->toBe('945.0000')
+        ->and(InventoryMovement::query()->where('batch_id', $this->batch->id)->whereNull('production_order_id')->count())->toBe(1);
+})->with(['primero la OP' => true, 'primero la salida manual' => false]);
+
+it('leaves the low stock alert right when a purchase and an order move the same raw material at once', function (
+    string $minimum,
+    string $purchased,
+    bool $orderFirst,
+    string $stock,
+    int $openAlerts,
+): void {
+    $this->material->update(['minimum_stock' => $minimum]);
+    app(AlertService::class)->evaluateLowStock($this->material->id);
+    $supplierId = Supplier::factory()->create()->id;
+    $complete = raceCompleteOrder($this);
+    $purchase = fn (): array => Concurrency::describe($this->actingAs($this->admin)->post(route('inventory-movements.store'), [
+        'raw_material_id' => $this->material->id,
+        'warehouse_id' => $this->order->warehouse_id,
+        'type' => 'entry',
+        'quantity' => $purchased,
+        'cost_price' => '5',
+        'movement_date' => plantToday(),
+        'supplier_id' => $supplierId,
+    ]));
+
+    // La señal: la primera ya decidió sobre la alerta con el stock que ve, y todavía no confirma.
+    $results = Concurrency::run($orderFirst
+        ? [
+            raceHoldingAfter(fn (string $sql): bool => str_contains($sql, 'from "alerts"') && str_contains($sql, '"raw_material_id"'), $complete),
+            Concurrency::after('holding', $purchase),
+        ]
+        : [
+            Concurrency::after('holding', $complete),
+            raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'update "alerts"'), $purchase),
+        ]);
+
+    expect($results)->each(fn ($result) => $result->exception->toBeNull()->status->toBe(302)->errors->toBe([]));
+
+    expect((string) InventoryBatch::query()->where('raw_material_id', $this->material->id)->sum('remaining_quantity'))->toBe($stock)
+        ->and(Alert::query()->where('type', AlertType::LowStock)->where('raw_material_id', $this->material->id)->where('is_resolved', false)->count())->toBe($openAlerts);
+})->with([
+    // 1000 + 100 − 52: por encima del mínimo. Sin la compra, la OP vería 948 y avisaría.
+    'no deja una alerta falsa' => ['960', '100', false, '1048.0000', 0],
+    // 1000 + 20 − 52: por debajo. Sin la OP, la compra vería 1020 y cerraría la alerta que ya estaba abierta.
+    'no cierra la que corresponde' => ['1010', '20', true, '968.0000', 1],
+]);
