@@ -88,12 +88,13 @@ class ProductionOrderPolicy
             && $user->can(Permission::ProductionOrdersRejectReview->value);
     }
 
+    /**
+     * Solo desde revisión: toda orden se revisa antes de mover inventario, porque completada ya no se corrige. No exige dos
+     * personas: quien tenga los dos permisos la envía y la aprueba.
+     */
     public function complete(User $user, ProductionOrder $productionOrder): bool
     {
-        return in_array($productionOrder->status, [
-            ProductionOrderStatus::InProgress,
-            ProductionOrderStatus::PendingReview,
-        ], true)
+        return $productionOrder->status === ProductionOrderStatus::PendingReview
             && $user->can(Permission::ProductionOrdersComplete->value);
     }
 

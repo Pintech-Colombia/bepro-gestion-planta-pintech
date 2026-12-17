@@ -132,4 +132,13 @@ class InventoryBatch extends Model
     {
         $query->orderBy('entry_date')->orderBy('id');
     }
+
+    /**
+     * El último lote ingresado va primero. Única definición de «último lote»: la usan el precio de referencia y el aviso de
+     * precio al registrar una compra.
+     */
+    public function scopeLatestEntryFirst(Builder $query): void
+    {
+        $query->orderByDesc('entry_date')->orderByDesc('id');
+    }
 }

@@ -4,15 +4,19 @@ import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileCo
 import Heading from '@/components/heading';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PasswordForm } from '@/components/users/password-form';
 import UserIdentityFields from '@/components/users/user-identity-fields';
 import { send } from '@/routes/verification';
 
 export default function Profile({
     mustVerifyEmail,
     status,
+    passwordRequirements,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    /** Lo que exige la regla del servidor en este entorno (`DeploymentEnvironment::passwordRequirements`). */
+    passwordRequirements: string;
 }) {
     const { auth } = usePage().props;
     const user = auth.user;
@@ -125,6 +129,13 @@ export default function Profile({
                         )}
                     </div>
                 </form>
+
+                <PasswordForm
+                    url={ProfileController.updatePassword.url()}
+                    description="Al guardarla se cierran tus sesiones en otros equipos."
+                    requiresCurrent
+                    passwordRequirements={passwordRequirements}
+                />
             </div>
         </>
     );

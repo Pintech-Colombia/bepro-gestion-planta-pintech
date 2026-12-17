@@ -292,6 +292,11 @@ export function FinishedMovementFormFields({
             </SelectItem>
         ));
 
+    // Un traslado no trae razones: no la exige.
+    const requiresNote =
+        reasons?.find((reason) => reason.value === form.data.reason)
+            ?.requires_note ?? false;
+
     // Orden del razonamiento: qué registro es (razón), dónde (bodega), qué (producto → presentación → lote), cuánto,
     // cuándo y notas. En dos columnas, por pares; el lote va a lo ancho porque su texto es largo.
     return (
@@ -502,6 +507,7 @@ export function FinishedMovementFormFields({
             <FormField
                 id="notes"
                 label="Notas"
+                required={requiresNote}
                 error={form.errors.notes}
                 className="md:col-span-2"
             >
@@ -510,7 +516,11 @@ export function FinishedMovementFormFields({
                     onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
                         form.setData('notes', event.target.value)
                     }
-                    placeholder="Observaciones del movimiento..."
+                    placeholder={
+                        requiresNote
+                            ? 'Motivo (ej: conteo físico, error al registrar...)'
+                            : 'Observaciones del movimiento...'
+                    }
                     className="min-h-24"
                 />
             </FormField>

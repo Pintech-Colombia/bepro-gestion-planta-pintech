@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Enums\SystemRole;
 use App\Models\User;
 use App\Services\SignatureOptimizerService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Activity;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -312,4 +316,42 @@ test('users cannot delete their own account', function () {
         ->assertMethodNotAllowed();
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('a user changes their own password with the current one, and this session stays open', function () {
+    $user = userWithRole(SystemRole::Operator);
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $this->get(route('profile.edit'))->assertOk();
+    $sessionId = session()->getId();
+    Auth::forgetGuards();
+
+    $this->put(route('profile.password.update'), [
+        'current_password' => 'password',
+        'password' => 'Una-Clave-Nueva-2026',
+        'password_confirmation' => 'Una-Clave-Nueva-2026',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+
+    expect(Hash::check('Una-Clave-Nueva-2026', $user->fresh()->password))->toBeTrue()
+        ->and(Activity::query()->where('event', 'password_changed')->sole()->causer_id)->toBe($user->id)
+        // Con otro identificador: una copia de la cookie anterior ya no entra.
+        ->and(session()->getId())->not->toBe($sessionId);
+
+    Auth::forgetGuards();
+    $this->get(route('profile.edit'))->assertOk();
+});
+
+test('the own password does not change without the current one, and the attempts are limited', function () {
+    $user = User::factory()->create();
+    $attempt = fn () => $this->actingAs($user)->put(route('profile.password.update'), [
+        'current_password' => 'no-es-esta',
+        'password' => 'Una-Clave-Nueva-2026',
+        'password_confirmation' => 'Una-Clave-Nueva-2026',
+    ]);
+
+    foreach (range(1, 6) as $_) {
+        $attempt()->assertSessionHasErrors(['current_password' => 'La contraseña actual no es correcta.']);
+    }
+
+    $attempt()->assertTooManyRequests();
+    expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
 });

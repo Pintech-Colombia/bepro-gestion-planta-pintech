@@ -353,10 +353,10 @@ describe('orden creada sin stock', function () {
         $order = startedOrderWithoutStock();
 
         $this->from(route('production-orders.show', $order))
-            ->post(route('production-orders.complete', $order), shortageClosingPayload($order->details()->sole(), '20'))
+            ->post(route('production-orders.complete', inReview($order)), shortageClosingPayload($order->details()->sole(), '20'))
             ->assertSessionHasErrors(['ingredients' => "Stock insuficiente de materia prima 'S-7' en finalización. Requerido: 20 kg, faltante: 19 kg."]);
 
-        expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+        expect($order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview)
             ->and($batch->fresh()->remaining_quantity)->toBe('1.0000')
             ->and(InventoryMovement::query()->where('production_order_id', $order->id)->exists())->toBeFalse();
     });
@@ -367,7 +367,7 @@ describe('orden creada sin stock', function () {
         $batch = shortageBatch($resin, 5);
         $order = startedOrderWithoutStock();
 
-        $this->post(route('production-orders.complete', $order), shortageClosingPayload($order->details()->sole(), '4'))
+        $this->post(route('production-orders.complete', inReview($order)), shortageClosingPayload($order->details()->sole(), '4'))
             ->assertSessionHasNoErrors();
 
         expect($order->fresh()->status)->toBe(ProductionOrderStatus::Completed)

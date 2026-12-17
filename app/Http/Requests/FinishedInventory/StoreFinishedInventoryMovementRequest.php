@@ -12,6 +12,7 @@ use App\Http\Requests\Concerns\ValidatesBatchEntryDate;
 use App\Models\FinishedInventoryMovement;
 use App\Models\FinishedProductBatch;
 use App\Rules\PlantDate;
+use App\Services\InventoryService;
 use App\Services\WarehouseContextService;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -60,7 +61,12 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
             'quantity' => ['bail', 'required', ...NumberType::Units->rules(), 'min:1'],
             'movement_date' => ['bail', 'required', PlantDate::make()->notFuture()],
             'destination_warehouse_id' => ['nullable', 'integer', Rule::exists('warehouses', 'id')->where('is_active', true)],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'notes' => [
+                Rule::requiredIf(fn (): bool => $this->selectedReason()?->requiresNote() ?? false),
+                'nullable',
+                'string',
+                'max:2000',
+            ],
             'production_order_id' => ['prohibited'],
             'created_by' => ['prohibited'],
         ];
@@ -73,6 +79,7 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
     {
         return [
             'warehouse_id.in' => __('Solo puedes registrar movimientos en tus bodegas asignadas.'),
+            'notes.required' => __(InventoryService::REASON_REQUIRED_MESSAGE),
         ];
     }
 
@@ -100,11 +107,16 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
         ];
     }
 
+    /** Un arreglo ya lo rechazan `in` y `required`; aquí solo se lee lo que sí es texto. */
+    private function selectedReason(): ?FinishedInventoryMovementReason
+    {
+        return is_string($this->input('reason')) ? FinishedInventoryMovementReason::tryFrom($this->input('reason')) : null;
+    }
+
     private function validateReasonForType(Validator $validator): void
     {
-        // Un arreglo ya lo rechazan `in` y `required`; aquí solo se compara lo que sí es texto.
         $type = is_string($this->input('type')) ? InventoryMovementType::tryFrom($this->input('type')) : null;
-        $reason = is_string($this->input('reason')) ? FinishedInventoryMovementReason::tryFrom($this->input('reason')) : null;
+        $reason = $this->selectedReason();
 
         // Un traslado no tiene tipo propio: el formulario lo envía como salida y el controlador lo trata como traslado
         // sea cual sea el tipo. Su destino y su stock los revisan `validateTransferFields` y el servicio.

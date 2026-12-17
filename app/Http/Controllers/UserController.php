@@ -6,11 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Actions\Shared\DeleteUnusedRecordAction;
 use App\Actions\Users\AssignUserRoleAction;
+use App\Actions\Users\ChangeUserPasswordAction;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Filters\UserFilter;
 use App\Http\Requests\Admin\IndexUserRequest;
 use App\Http\Requests\Users\StoreUserRequest;
+use App\Http\Requests\Users\UpdateUserPasswordRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Models\User;
 use App\Services\AssignableRoleService;
@@ -18,6 +20,7 @@ use App\Services\SignatureOptimizerService;
 use App\Support\DeploymentEnvironment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,6 +33,7 @@ class UserController extends Controller
         private readonly AssignableRoleService $assignableRoleService,
         private readonly DeleteUnusedRecordAction $deleteUnused,
         private readonly AssignUserRoleAction $assignUserRole,
+        private readonly ChangeUserPasswordAction $changeUserPassword,
     ) {}
 
     /**
@@ -144,7 +148,23 @@ class UserController extends Controller
         return Inertia::render('Admin/Users/Edit', [
             'user' => $user,
             'roles' => $this->assignableRoles(),
+            'passwordRequirements' => DeploymentEnvironment::passwordRequirements(),
+            'can' => [
+                'changePassword' => Gate::allows('changePassword', $user),
+            ],
         ]);
+    }
+
+    /**
+     * Poner una contraseña nueva a otro usuario.
+     */
+    public function updatePassword(UpdateUserPasswordRequest $request, User $user): RedirectResponse
+    {
+        $this->changeUserPassword->execute($user, $request->validated('password'), $request->user());
+
+        Inertia::flash('success', 'Contraseña cambiada. Sus sesiones abiertas se cerraron.');
+
+        return redirect()->route('users.edit', $user);
     }
 
     /**

@@ -67,7 +67,20 @@ class InventoryMovementController extends Controller
             // cliente las recuerda y las conserva en el 422 de un envío inválido; sin eso, la página completa llega
             // sin ellas y el cajón desmonta el formulario (auditoría 3.6, INV-14). La clave propia evita que se mezclen
             // con las props del mismo nombre de Movimientos PT.
-            'rawMaterials' => Inertia::optional(fn () => RawMaterial::query()->select('id', 'code')->where('is_active', true)->where('tracks_inventory', true)->orderBy('code')->get())
+            'rawMaterials' => Inertia::optional(fn () => RawMaterial::query()
+                ->select('id', 'code')
+                // Para avisar de un precio muy distinto al registrar una compra: solo para quien puede registrarla.
+                ->when(Gate::allows('create', InventoryMovement::class), fn ($query) => $query
+                    ->addSelect(['last_lot_price' => InventoryBatch::query()
+                        ->select('unit_price')
+                        ->whereColumn('raw_material_id', 'raw_materials.id')
+                        ->latestEntryFirst()
+                        ->limit(1)])
+                    ->withCasts(['last_lot_price' => 'decimal:4']))
+                ->where('is_active', true)
+                ->where('tracks_inventory', true)
+                ->orderBy('code')
+                ->get())
                 ->once(as: 'inventory-movements:raw-materials'),
             // Lotes con precio para el formulario de alta: solo para quien puede registrar movimientos.
             'batches' => Inertia::optional(fn () => Gate::denies('create', InventoryMovement::class) ? [] : InventoryBatch::query()
@@ -96,6 +109,8 @@ class InventoryMovementController extends Controller
                 ->once(as: 'inventory-movements:suppliers'),
             // Fecha más vieja que admite una entrada (D1b): sin `once`, para que cambie con el día.
             'oldestEntryDate' => Inertia::optional(fn (): string => InventoryMovement::oldestEntryDate()),
+            'priceWarningFactor' => Inertia::optional(fn (): int|float => config('production.purchase_price_warning_factor'))
+                ->once(as: 'inventory-movements:price-warning-factor'),
             'warehouseOptions' => Warehouse::query()
                 ->select('id', 'name')
                 ->orderBy('name')

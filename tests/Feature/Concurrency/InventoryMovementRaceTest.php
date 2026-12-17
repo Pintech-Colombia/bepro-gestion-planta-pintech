@@ -58,6 +58,7 @@ it('never takes more from a lot than it holds when exits arrive at the same time
         'type' => 'exit',
         'quantity' => '3',
         'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
     ];
 
     $results = Concurrency::run(array_fill(0, 5, raceMovementPost($this, $exit)));

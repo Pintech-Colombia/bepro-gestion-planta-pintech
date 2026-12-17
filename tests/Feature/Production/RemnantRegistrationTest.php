@@ -131,13 +131,13 @@ it('requires density when completing', function () {
     $payload = completePayload($this);
     unset($payload['kg_per_product_unit']);
 
-    $this->post(route('production-orders.complete', $this->order), $payload)
+    $this->post(route('production-orders.complete', inReview($this->order)), $payload)
         ->assertSessionHasErrors(['kg_per_product_unit']);
 });
 
 it('saves density on the order when completing', function () {
     // Sin presentaciones, todo queda como saldo: sin envasar ni saldo la OP no se completa (D-OPL1).
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'kg_per_product_unit' => 4.5,
         'remnant_quantity_kg' => 450,
     ]))->assertSessionHasNoErrors()->assertRedirect();
@@ -162,7 +162,7 @@ it('does not create a remnant when no surplus gallons reported', function () {
         'planned_units' => 100,
     ]);
 
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'packaging' => [['id' => $packPlan->id, 'actual_units' => 100]],
     ]))->assertSessionHasNoErrors()->assertRedirect();
 
@@ -170,7 +170,7 @@ it('does not create a remnant when no surplus gallons reported', function () {
 });
 
 it('creates a remnant when surplus gallons are reported', function () {
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'remnant_quantity_kg' => 40,
         'remnant_notes' => 'Quedó en el tanque',
     ]))->assertRedirect();
@@ -192,7 +192,7 @@ it('creates a remnant when surplus gallons are reported', function () {
 });
 
 it('el saldo nace con su movimiento en el historial', function () {
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'remnant_quantity_kg' => '40.25',
     ]))->assertRedirect()->assertSessionHasNoErrors();
 
@@ -208,7 +208,7 @@ it('el saldo nace con su movimiento en el historial', function () {
 });
 
 it('calculates remnant gallons from the weighed kilos and the density', function () {
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'kg_per_product_unit' => 3.785,
         'remnant_quantity_kg' => 20.8175,
     ]))->assertRedirect();
@@ -221,7 +221,7 @@ it('calculates remnant gallons from the weighed kilos and the density', function
 });
 
 it('assigns cost per gallon to the remnant when cost is calculated', function () {
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'remnant_quantity_kg' => 25,
     ]))->assertRedirect();
 
@@ -232,7 +232,7 @@ it('assigns cost per gallon to the remnant when cost is calculated', function ()
 });
 
 it('ignora un rendimiento enviado por el cliente: guarda lo envasado más el sobrante', function () {
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'remnant_quantity_kg' => 25,
         'actual_yield_quantity' => 3,
     ]))->assertSessionHasNoErrors();
@@ -260,7 +260,7 @@ it('distributes bulk cost across packaging and remnant', function () {
 
     $this->post(route('production-orders.start', $this->order));
 
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         'kg_per_product_unit' => 5,
         'remnant_quantity_kg' => 25,
         'quality_responsible_user_id' => $this->user->id,
@@ -292,7 +292,7 @@ it('distributes bulk cost across packaging and remnant', function () {
 it('assigns all bulk cost to remnant when there is no packaging', function () {
     $this->post(route('production-orders.start', $this->order));
 
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'remnant_quantity_kg' => 25,
     ]))->assertRedirect();
 
@@ -401,7 +401,7 @@ function submitPayload(object $test, array $overrides = []): array
 }
 
 it('guarda los kilos pesados tal cual y los galones calculados, en la OP y en el saldo', function () {
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
     ]))->assertSessionHasNoErrors();
@@ -445,7 +445,7 @@ it('si el peso por galón cambia antes de completar, los galones se recalculan c
 
     expect($this->order->fresh()->remnant_quantity)->toBe('0.5319');
 
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'kg_per_product_unit' => 5,
         'remnant_quantity_kg' => 2.5,
     ]))->assertSessionHasNoErrors();
@@ -463,7 +463,7 @@ it('si el peso por galón cambia antes de completar, los galones se recalculan c
 it('el rendimiento es lo envasado más los galones del sobrante', function () {
     $plan = gallonPackagingPlan($this);
 
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
         'packaging' => [['id' => $plan->id, 'actual_units' => 20]],
@@ -511,7 +511,7 @@ it('sin sobrante no exige el peso por galón al enviar a revisión', function ()
 });
 
 it('rechaza un sobrante que no alcanza a dar galones', function (string $route) {
-    $this->post(route($route, $this->order), completePayload($this, [
+    $this->post(route($route, $route === 'production-orders.complete' ? inReview($this->order) : $this->order), completePayload($this, [
         'kg_per_product_unit' => 9000,
         'remnant_quantity_kg' => '0.0001',
     ]))->assertSessionHasErrors(['remnant_quantity_kg' => 'El sobrante es demasiado pequeño para registrarlo.']);
@@ -531,7 +531,7 @@ it('ignora los galones que envíe el cliente', function () {
         'remnant_quantity' => 999,
     ]))->assertSessionHasErrors('packaging');
 
-    $this->post(route('production-orders.complete', $this->order), completePayload($this, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePayload($this, [
         'kg_per_product_unit' => 4.7,
         'remnant_quantity_kg' => 2.5,
         'remnant_quantity' => 999,
@@ -577,7 +577,7 @@ it('los errores nombran el peso por galón, el sobrante pesado y el derrame en k
         'spillage_quantity' => '-1',
     ]);
 
-    $this->post(route('production-orders.complete', $this->order), $payload)->assertSessionHasErrors([
+    $this->post(route('production-orders.complete', inReview($this->order)), $payload)->assertSessionHasErrors([
         'kg_per_product_unit' => 'El campo peso por galón (kg/gal) es obligatorio.',
         'remnant_quantity_kg' => 'El campo sobrante pesado (kg) debe ser al menos 0.',
         'spillage_quantity' => 'El campo derrame (kg) debe ser al menos 0.',

@@ -12,7 +12,10 @@ use App\Services\SignatureOptimizerService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
@@ -931,3 +934,81 @@ test('changing a role locks the role and then the user', function () {
 
     expect($tables)->toBe(['roles', 'users']);
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
+
+// ──────────────────────────────────────────────
+// updatePassword()
+// ──────────────────────────────────────────────
+
+test('an admin sets a new password for another user: the old sessions and reset links stop working and it is audited', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    $target = userWithRole(SystemRole::Operator);
+    $token = Password::broker()->createToken($target);
+
+    // La sesión que el usuario tenía abierta en otro equipo.
+    $this->post(route('login.store'), ['email' => $target->email, 'password' => 'password']);
+    $this->get(route('dashboard'))->assertOk();
+    $openSession = session()->all();
+
+    // Control: esa sesión entra mientras la contraseña no cambie.
+    $this->flushSession();
+    Auth::forgetGuards();
+    $this->withSession($openSession)->get(route('dashboard'))->assertOk();
+
+    $this->flushSession();
+    Auth::forgetGuards();
+    $this->actingAs($admin)
+        ->put(route('users.password.update', $target), [
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+        ])
+        ->assertRedirect(route('users.edit', $target))
+        ->assertSessionHasNoErrors();
+
+    $log = Activity::query()->where('event', 'password_changed')->sole();
+
+    expect(Hash::check('Una-Clave-Nueva-2026', $target->fresh()->password))->toBeTrue()
+        ->and(Password::broker()->tokenExists($target->fresh(), $token))->toBeFalse()
+        // El mismo módulo que el restablecimiento por correo: el filtro «Usuarios» muestra los dos.
+        ->and($log->log_name)->toBe('usuarios')
+        ->and($log->causer_id)->toBe($admin->id)
+        ->and($log->subject_id)->toBe($target->id)
+        ->and($log->properties->all())->toHaveKeys(['ip', 'user_agent'])
+        ->and($log->toJson())->not->toContain('Una-Clave-Nueva-2026');
+
+    $this->flushSession();
+    Auth::forgetGuards();
+    $this->withSession($openSession)->get(route('dashboard'))->assertRedirect(route('login'));
+});
+
+test('a password is not set on the own account, on a user with more permissions, or without users.edit', function (SystemRole $actor, ?SystemRole $target) {
+    $user = userWithRole($actor);
+    $victim = $target === null ? $user : userWithRole($target);
+    $before = $victim->password;
+
+    $this->actingAs($user)
+        ->put(route('users.password.update', $victim), [
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+        ])
+        ->assertForbidden();
+
+    expect($victim->fresh()->password)->toBe($before);
+})->with([
+    'la propia' => [SystemRole::SuperAdmin, null],
+    'admin a un super administrador' => [SystemRole::Admin, SystemRole::SuperAdmin],
+    'producción a un operador' => [SystemRole::Production, SystemRole::Operator],
+]);
+
+test('a new password follows the password rules and must be confirmed', function (string $password, string $confirmation) {
+    $admin = userWithRole(SystemRole::Admin);
+    $target = userWithRole(SystemRole::Operator);
+
+    $this->actingAs($admin)
+        ->put(route('users.password.update', $target), ['password' => $password, 'password_confirmation' => $confirmation])
+        ->assertSessionHasErrors('password');
+
+    expect(Hash::check('password', $target->fresh()->password))->toBeTrue();
+})->with([
+    'muy corta' => ['corta', 'corta'],
+    'sin confirmar' => ['Una-Clave-Nueva-2026', 'Otra-Clave-2026'],
+]);

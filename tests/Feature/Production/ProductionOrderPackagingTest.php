@@ -138,7 +138,7 @@ it('descuenta solo los envases nuevos, consume las etiquetas usadas y suma los d
     $plan = packagingPlanFor($this->order, $this->variant);
 
     // 10 galones: 7 envases nuevos (3 reutilizados) y 12 etiquetas (2 dañadas al pegar).
-    $this->post(route('production-orders.complete', $this->order), completePackagingPayload($this->detail, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, [
         'id' => $plan->id,
         'actual_units' => 10,
         'new_containers_used' => 7,
@@ -163,7 +163,7 @@ it('descuenta solo los envases nuevos, consume las etiquetas usadas y suma los d
 it('sin cantidades usa una por unidad envasada, y sin etiqueta no consume ninguna', function () {
     $plan = packagingPlanFor($this->order, $this->variant);
 
-    $this->post(route('production-orders.complete', $this->order), completePackagingPayload($this->detail, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, [
         'id' => $plan->id,
         'actual_units' => 10,
         'new_containers_used' => null,
@@ -229,14 +229,14 @@ it('rechaza como etiqueta del plan una materia prima que no es etiqueta, o una i
         'label_raw_material_id' => $labelId,
     ], $this->admin);
 
-    $this->post(route('production-orders.complete', $this->order), $payload($this->container->id))
+    $this->post(route('production-orders.complete', inReview($this->order)), $payload($this->container->id))
         ->assertSessionHasErrors('packaging.0.label_raw_material_id');
-    $this->post(route('production-orders.complete', $this->order), $payload($otherLabel->id))
+    $this->post(route('production-orders.complete', inReview($this->order)), $payload($otherLabel->id))
         ->assertSessionHasErrors(['packaging.0.label_raw_material_id' => 'La etiqueta elegida está inactiva.']);
 
     // La que el plan ya tiene se conserva aunque se haya desactivado.
     $this->label->update(['is_active' => false]);
-    $this->post(route('production-orders.complete', $this->order), $payload($this->label->id))
+    $this->post(route('production-orders.complete', inReview($this->order)), $payload($this->label->id))
         ->assertSessionHasNoErrors();
 });
 
@@ -288,7 +288,7 @@ it('el PDF y el Excel de la OP muestran la presentación sin el envase ni la eti
 
 it('una OP completada sigue mostrando el envase que consumió aunque cambie el de la presentación', function () {
     $plan = packagingPlanFor($this->order, $this->variant);
-    $this->post(route('production-orders.complete', $this->order), completePackagingPayload($this->detail, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, [
         'id' => $plan->id,
         'actual_units' => 10,
     ], $this->admin))->assertSessionHasNoErrors();
@@ -307,7 +307,7 @@ it('no acepta envases ni etiquetas en una presentación sin unidades envasadas',
     $other = ProductVariant::factory()->create(['product_id' => $this->product->id, 'presentation_value' => 1, 'package_raw_material_id' => null]);
     $otherPlan = packagingPlanFor($this->order, $other);
 
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
         'packaging' => [
             ['id' => $plan->id, 'actual_units' => 10],
@@ -318,7 +318,7 @@ it('no acepta envases ni etiquetas en una presentación sin unidades envasadas',
         'packaging.1.labels_used',
     ]);
 
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('la vista previa rechaza unidades con más de 4 decimales con un mensaje, no con un error del servidor', function () {
@@ -357,14 +357,14 @@ it('rechaza cantidades en notación científica con un mensaje, no con un error 
     $plan = packagingPlanFor($this->order, $this->variant);
 
     // «1e1» pasa `numeric`; bcmath lo rechazaba con un ValueError (error 500).
-    $this->post(route('production-orders.complete', $this->order), completePackagingPayload($this->detail, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, [
         'id' => $plan->id,
         'actual_units' => '1e1',
         'new_containers_used' => '1e1',
     ], $this->admin))
         ->assertSessionHasErrors(['packaging.0.actual_units', 'packaging.0.new_containers_used']);
 
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('la vista previa valida los decimales como al completar, con un error y no con un 500', function () {
@@ -388,7 +388,7 @@ it('guarda el envase también en una presentación sin unidades envasadas, para 
     $empty = ProductVariant::factory()->create(['product_id' => $this->product->id, 'presentation_value' => 1, 'package_raw_material_id' => $this->container->id]);
     $emptyPlan = packagingPlanFor($this->order, $empty);
 
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
         'packaging' => [
             ['id' => $plan->id, 'actual_units' => 10],
@@ -409,7 +409,7 @@ it('rechaza un exponente enorme con un mensaje, sin intentar expandirlo', functi
     $plan = packagingPlanFor($this->order, $this->variant);
 
     // Expandido, «1e999999999» serían mil millones de dígitos: la validación lo frena antes de la calculadora.
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
         'packaging' => [['id' => $plan->id, 'actual_units' => '1e999999999', 'new_containers_used' => '1e999999999', 'labels_used' => '1e999999999']],
     ])->assertSessionHasErrors([
@@ -418,7 +418,7 @@ it('rechaza un exponente enorme con un mensaje, sin intentar expandirlo', functi
         'packaging.0.labels_used',
     ]);
 
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('rechaza una cantidad de ingrediente imposible con un mensaje, sin llegar a la calculadora', function () {
@@ -426,28 +426,28 @@ it('rechaza una cantidad de ingrediente imposible con un mensaje, sin llegar a l
 
     // Solo el ingrediente es inválido. «1e20» pasa `numeric` y `min:0`, pero no cabe en la columna decimal(12,4): sin el
     // tope llegaría a la calculadora y al libro de inventario. «1e999999999» ya lo frena `min:0`.
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [['id' => $this->detail->id, 'actual_quantity' => '1e20']],
     ])->assertSessionHasErrors('ingredients.0.actual_quantity');
 
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('rechaza la notación científica en la cantidad de ingrediente con un error del campo (OPL-08)', function () {
     $plan = packagingPlanFor($this->order, $this->variant);
 
     // Antes se aceptaba y se guardaba como 0 sin avisar. `decimal:0,4` solo admite el número escrito.
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [['id' => $this->detail->id, 'actual_quantity' => '1e-65']],
     ])->assertSessionHasErrors('ingredients.0.actual_quantity');
 
-    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('unas unidades enviadas como número JSON enorme dan error de validación, no del servidor', function () {
@@ -467,7 +467,7 @@ it('al completar con 0 unidades vacía los envases y etiquetas que dejó un avan
     $otherPlan->update(['new_containers_used' => '5', 'labels_used' => '5']);
 
     // Un cliente que no manda esos campos al completar con 0 unidades.
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         ...completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 10], $this->admin),
         'packaging' => [
             ['id' => $plan->id, 'actual_units' => 10],
@@ -485,7 +485,7 @@ it('una OP completada no muestra el envase que se le asignó a la presentación 
     // La presentación no tenía envase al completar: el plan guardó vacío y así debe seguir.
     $this->variant->update(['package_raw_material_id' => null]);
     $plan = packagingPlanFor($this->order, $this->variant);
-    $this->post(route('production-orders.complete', $this->order), completePackagingPayload($this->detail, [
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, [
         'id' => $plan->id,
         'actual_units' => 10,
     ], $this->admin))->assertSessionHasNoErrors();
@@ -504,7 +504,7 @@ it('rechaza con un mensaje los valores imposibles en las mediciones de la OP', f
     $payload[$field] = $value;
 
     // 1e65 hacía fallar a la calculadora y 1e20 no cabía en la columna: los dos eran un error del servidor.
-    $this->post(route($route, $this->order), $payload)->assertSessionHasErrors($field);
+    $this->post(route($route, $route === 'production-orders.complete' ? inReview($this->order) : $this->order), $payload)->assertSessionHasErrors($field);
 })->with([
     'derrame al completar' => ['production-orders.complete', 'spillage_quantity', '1e65'],
     'densidad al completar' => ['production-orders.complete', 'kg_per_product_unit', '1e20'],
@@ -530,7 +530,7 @@ it('rechaza un rendimiento que no cabe en el porcentaje de la OP', function () {
     $plan = packagingPlanFor($this->order, $this->variant);
     $payload = completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 100], $this->admin);
 
-    $this->post(route('production-orders.complete', $this->order), $payload)
+    $this->post(route('production-orders.complete', inReview($this->order)), $payload)
         ->assertSessionHasErrors(['packaging' => 'Lo envasado más el sobrante supera 9,99 veces la cantidad proyectada de la orden. Revisa las unidades envasadas.']);
 
     expect($this->order->fresh()->status)->not->toBe(ProductionOrderStatus::Completed);
@@ -540,7 +540,7 @@ it('deja completar con menos de lo proyectado: no es un error', function () {
     // La OP proyecta 10 gal y salen 7.
     $plan = packagingPlanFor($this->order, $this->variant);
 
-    $this->post(route('production-orders.complete', $this->order), completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 7], $this->admin))
+    $this->post(route('production-orders.complete', inReview($this->order)), completePackagingPayload($this->detail, ['id' => $plan->id, 'actual_units' => 7], $this->admin))
         ->assertSessionHasNoErrors();
 
     $order = $this->order->fresh();

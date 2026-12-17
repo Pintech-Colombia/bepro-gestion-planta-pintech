@@ -52,6 +52,12 @@ En segundo plano (`RecalculateRawMaterialReferencePrice`, después de confirmar 
 Los movimientos de inventario no se editan ni se eliminan: un error se corrige con un movimiento contrario
 (`docs/POLITICA_ELIMINACION.md`). El seeder de lotes (`InventoryBatchSeeder`) también sincroniza el precio al sembrar.
 
+## Aviso al registrar una compra
+Si el precio digitado es el doble o más, o la mitad o menos, del precio del último lote ingresado, el formulario avisa
+debajo del campo. Solo informa: deja guardar, y no sale en la primera compra ni al sumar a un lote que ya existe. El límite
+es `purchase_price_warning_factor` en `config/production.php`. Es aparte de la alerta de variación de precio, que se crea
+después de guardar y solo en las materias primas que tienen un umbral propio.
+
 ## Impacto en costos de produccion
 Cuando cambia `raw_materials.current_price` por esta politica, se dispara
 `ProductionCostRecalculationService::recalculateForRawMaterial`:

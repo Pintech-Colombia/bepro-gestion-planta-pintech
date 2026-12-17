@@ -39,6 +39,7 @@ const eventTones: Record<string, Tone> = {
     failed_login: 'warning',
     labels_printed: 'neutral',
     password_reset: 'warning',
+    password_changed: 'warning',
     role_changed: 'info',
     role_created: 'success',
     role_updated: 'info',

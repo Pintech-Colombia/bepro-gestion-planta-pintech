@@ -39,6 +39,7 @@ const DRAWER_FORM_PROPS = [
     'warehouses',
     'suppliers',
     'oldestEntryDate',
+    'priceWarningFactor',
 ];
 
 type MovementRow = {
@@ -58,6 +59,8 @@ type Props = {
     suppliers?: SupplierOption[];
     /** Fecha más vieja que admite una entrada (D1b). Llega con la recarga parcial del cajón. */
     oldestEntryDate?: string;
+    /** Cuánto debe alejarse el precio de una compra del último lote para avisar. */
+    priceWarningFactor?: number;
     warehouseOptions: { value: string; label: string }[];
     typeOptions: { value: string; label: string }[];
     can: { create: boolean };
@@ -78,6 +81,7 @@ export default function InventoryMovementsIndex({
     warehouses,
     suppliers,
     oldestEntryDate,
+    priceWarningFactor,
     warehouseOptions,
     typeOptions,
     can,
@@ -356,6 +360,7 @@ export default function InventoryMovementsIndex({
                         drawerState.mode === 'entry' ? (
                             <EntryMovementForm
                                 oldestEntryDate={oldestEntryDate}
+                                priceWarningFactor={priceWarningFactor}
                                 rawMaterials={rawMaterials}
                                 batches={batches}
                                 warehouses={warehouses}

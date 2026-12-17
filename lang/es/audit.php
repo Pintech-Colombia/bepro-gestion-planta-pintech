@@ -49,6 +49,7 @@ return [
         'failed_login' => 'Inicio de sesión fallido',
         'labels_printed' => 'Estampita impresa',
         'password_reset' => 'Contraseña restablecida',
+        'password_changed' => 'Contraseña cambiada',
         'role_changed' => 'Rol cambiado',
         'role_created' => 'Rol creado',
         'role_deleted' => 'Rol eliminado',

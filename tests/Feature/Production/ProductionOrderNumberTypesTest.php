@@ -122,7 +122,7 @@ test('crea una OP con una línea de ingrediente de más de $100 M (OPC-01)', fun
 test('completa una OP cuyo costo pasa de $100 M (OPL-03)', function (string $first, string $second): void {
     $f = numberTypesOrder($this, ProductionOrderStatus::InProgress, '100000', '5000');
 
-    $this->actingAs($this->admin)->post(route('production-orders.complete', $f['order']), numberTypesCompleteBody($this, $f, [
+    $this->actingAs($this->admin)->post(route('production-orders.complete', inReview($f['order'])), numberTypesCompleteBody($this, $f, [
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [['id' => $f['d1']->id, 'actual_quantity' => $first], ['id' => $f['d2']->id, 'actual_quantity' => $second]],
@@ -140,11 +140,11 @@ test('el responsable admite hasta 150 caracteres (OPL-04)', function (string $ro
     $f = numberTypesOrder($this, ProductionOrderStatus::InProgress);
 
     $this->actingAs($this->admin)
-        ->post(route($routeName, $f['order']), numberTypesCompleteBody($this, $f, ['responsible_name' => str_repeat('R', 151)]))
+        ->post(route($routeName, $routeName === 'production-orders.complete' ? inReview($f['order']) : $f['order']), numberTypesCompleteBody($this, $f, ['responsible_name' => str_repeat('R', 151)]))
         ->assertSessionHasErrors('responsible_name');
 
     $this->actingAs($this->admin)
-        ->post(route($routeName, $f['order']), numberTypesCompleteBody($this, $f, ['responsible_name' => str_repeat('R', 150)]))
+        ->post(route($routeName, $routeName === 'production-orders.complete' ? inReview($f['order']) : $f['order']), numberTypesCompleteBody($this, $f, ['responsible_name' => str_repeat('R', 150)]))
         ->assertSessionHasNoErrors();
 
     expect(mb_strlen((string) $f['order']->fresh()->responsible_name))->toBe(150);
@@ -154,7 +154,7 @@ test('la calidad de la OP lleva un decimal y los topes de cada medición', funct
     $f = numberTypesOrder($this, ProductionOrderStatus::InProgress);
 
     $response = $this->actingAs($this->admin)
-        ->post(route($routeName, $f['order']), numberTypesCompleteBody($this, $f, [$field => $value]));
+        ->post(route($routeName, $routeName === 'production-orders.complete' ? inReview($f['order']) : $f['order']), numberTypesCompleteBody($this, $f, [$field => $value]));
 
     if ($valid) {
         $response->assertSessionHasNoErrors();
@@ -184,7 +184,7 @@ test('las unidades envasadas, envases y etiquetas son enteras', function (string
     }
 
     $this->actingAs($this->admin)
-        ->post(route('production-orders.complete', $f['order']), numberTypesCompleteBody($this, $f, [
+        ->post(route('production-orders.complete', inReview($f['order'])), numberTypesCompleteBody($this, $f, [
             'packaging' => $packaging,
         ]))
         ->assertSessionHasErrors("packaging.1.{$field}");
@@ -261,7 +261,7 @@ test('las notas de la OP y el motivo de rechazo tienen tope de 2.000 caracteres 
         $f = numberTypesOrder($this, ProductionOrderStatus::InProgress);
 
         $this->actingAs($this->admin)
-            ->post(route($routeName, $f['order']), numberTypesCompleteBody($this, $f, ['notes' => str_repeat('N', 2001)]))
+            ->post(route($routeName, $routeName === 'production-orders.complete' ? inReview($f['order']) : $f['order']), numberTypesCompleteBody($this, $f, ['notes' => str_repeat('N', 2001)]))
             ->assertSessionHasErrors('notes');
     }
 
@@ -305,10 +305,10 @@ test('los IDs de completar la OP son enteros antes de consultarlos (OPL-06)', fu
     data_set($body, $field, $id);
 
     $this->actingAs($this->admin)
-        ->post(route('production-orders.complete', $f['order']), $body)
+        ->post(route('production-orders.complete', inReview($f['order'])), $body)
         ->assertSessionHasErrors($field);
 
-    expect($f['order']->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($f['order']->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 })->with([
     'ingrediente' => ['ingredients.0.id'],
     'presentación' => ['packaging.0.id'],
@@ -388,14 +388,14 @@ test('completar una OP cuyo costo no cabe da un error en los ingredientes, no un
         RawMaterial::query()->whereKey($detail->raw_material_id)->update(['tracks_inventory' => false, 'current_price' => '100000000']);
     }
 
-    $this->actingAs($this->admin)->post(route('production-orders.complete', $f['order']), numberTypesCompleteBody($this, $f, [
+    $this->actingAs($this->admin)->post(route('production-orders.complete', inReview($f['order'])), numberTypesCompleteBody($this, $f, [
         'line_adjustment_ids' => [],
         'remnant_consumption_ids' => [],
         'ingredients' => [['id' => $f['d1']->id, 'actual_quantity' => $first], ['id' => $f['d2']->id, 'actual_quantity' => $second]],
     ]))->assertSessionHasErrors('ingredients');
 
     expect(session('errors')->first('ingredients'))->toContain($expected)
-        ->and($f['order']->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+        ->and($f['order']->fresh()->status)->toBe(ProductionOrderStatus::PendingReview)
         ->and(InventoryMovement::query()->count())->toBe(0)
         ->and(ProductionCost::query()->count())->toBe(0);
 })->with([

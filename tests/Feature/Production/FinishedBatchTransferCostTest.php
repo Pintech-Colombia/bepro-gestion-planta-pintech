@@ -110,7 +110,7 @@ function transferCostPlanFor(ProductionOrder $order, ProductVariant $variant, in
  */
 function completeWithPackaging(ProductionOrder $order, ProductionOrderDetail $detail, array $packaging): void
 {
-    test()->post(route('production-orders.complete', $order), [
+    test()->post(route('production-orders.complete', inReview($order)), [
         'responsible_name' => 'Operario',
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => test()->admin->id,
@@ -201,7 +201,7 @@ it('si el costo por unidad con CIF no cabe, el aviso nombra la presentación y l
     $this->label->update(['current_price' => '900000000000']);
     $plan = transferCostPlanFor($this->order, $this->gallon, 1);
 
-    $this->post(route('production-orders.complete', $this->order), [
+    $this->post(route('production-orders.complete', inReview($this->order)), [
         'responsible_name' => 'Operario',
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->admin->id,

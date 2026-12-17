@@ -65,6 +65,7 @@ function registerFinishedMovement(
             'reason' => $reason,
             'quantity' => $quantity,
             'movement_date' => plantToday(),
+            'notes' => 'Conteo físico',
         ])
         ->assertRedirect();
 }
@@ -206,7 +207,7 @@ it('rejects entries into an inactive product but still allows exits of its remai
     ];
 
     actingAs($admin)
-        ->post(route('finished-inventory-movements.store'), [...$payload, 'type' => 'entry', 'reason' => 'adjustment'])
+        ->post(route('finished-inventory-movements.store'), [...$payload, 'type' => 'entry', 'reason' => 'adjustment', 'notes' => 'Conteo físico'])
         ->assertSessionHasErrors('finished_product_batch_id');
 
     actingAs($admin)
@@ -253,6 +254,7 @@ it('rejects an entry that would overflow the batch stock with a field error inst
             'reason' => 'adjustment',
             'quantity' => '1',
             'movement_date' => plantToday(),
+            'notes' => 'Conteo físico',
         ])
         ->assertInvalid(['quantity']);
 
@@ -296,6 +298,7 @@ it('rejects a movement dated before its batch entered', function (string $type, 
         'type' => $type,
         'reason' => $reason,
         'quantity' => '1',
+        'notes' => 'Conteo físico',
     ];
 
     actingAs($admin)

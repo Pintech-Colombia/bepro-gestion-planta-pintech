@@ -25,8 +25,8 @@ use Tests\Support\CommitsTestData;
 use Tests\Support\Concurrency;
 
 /*
- * Escrituras simultáneas sobre una misma OP en planta: completar dos veces, cancelar o agregar un ajuste mientras se
- * completa. Lo que se comprueba es que el estado final sea uno de los posibles y coherente con el inventario.
+ * Escrituras simultáneas sobre una misma OP en planta: completar dos veces, devolverla a planta o agregar un ajuste mientras
+ * se completa. Lo que se comprueba es que el estado final sea uno de los posibles y coherente con el inventario.
  */
 
 uses(CommitsTestData::class);
@@ -109,6 +109,8 @@ beforeEach(function (): void {
 
     $this->actingAs($this->admin)->post(route('production-orders.start', $this->order))->assertSessionHasNoErrors();
     expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    // Solo se completa una orden en revisión. Aquí y no en cada petición: las simultáneas deben encontrarla ya así.
+    inReview($this->order);
 });
 
 /** @return Closure(): array<string, mixed> */
@@ -136,7 +138,7 @@ function raceCompleteSignalling(object $test, string $sqlPrefix): Closure
     return Concurrency::signalWhen('complete', fn (string $sql): bool => str_starts_with($sql, $sqlPrefix), raceCompleteOrder($test));
 }
 
-/** @return array{status: ProductionOrderStatus, notes: ?string, lots: int, exits: int, exited: string, remaining: string} */
+/** @return array{status: ProductionOrderStatus, rejection_reason: ?string, lots: int, exits: int, exited: string, remaining: string} */
 function raceOrderState(object $test): array
 {
     $order = $test->order->fresh();
@@ -144,7 +146,7 @@ function raceOrderState(object $test): array
 
     return [
         'status' => $order->status,
-        'notes' => $order->notes,
+        'rejection_reason' => $order->rejection_reason,
         'lots' => FinishedProductBatch::query()->where('production_order_id', $order->id)->count(),
         'exits' => (clone $exits)->count(),
         'exited' => (string) (clone $exits)->sum('quantity'),
@@ -166,30 +168,30 @@ it('completes an order only once when complete is sent twice at the same time', 
         ->and($state['remaining'])->toBe('948.0000');
 });
 
-it('ends either completed or cancelled, never a mix, when both arrive at the same time', function (): void {
-    $cancel = fn (): array => Concurrency::describe(
-        $this->actingAs($this->admin)->post(route('production-orders.cancel', $this->order), ['reason' => 'Cancelación simultánea de prueba']),
+it('ends either completed or back in plant, never a mix, when both arrive at the same time', function (): void {
+    $reject = fn (): array => Concurrency::describe(
+        $this->actingAs($this->admin)->post(route('production-orders.reject-review', $this->order), ['reason' => 'Devolución simultánea de prueba']),
     );
 
-    // Cancelar es corto y completar largo: si arrancaran juntos, cancelar terminaría antes de que completar leyera la orden.
+    // Devolver es corto y completar largo: si arrancaran juntos, devolver terminaría antes de que completar leyera la orden.
     // La señal: completar ya leyó la orden con la que va a trabajar.
     $results = Concurrency::run([
         raceCompleteSignalling($this, 'select * from "production_orders" where "production_orders"."id"'),
-        Concurrency::after('complete', $cancel),
+        Concurrency::after('complete', $reject),
     ]);
 
     expect($results)->each(fn ($result) => $result->exception->toBeNull());
 
     $state = raceOrderState($this);
-    expect($state['status'])->toBeIn([ProductionOrderStatus::Completed, ProductionOrderStatus::Cancelled]);
+    expect($state['status'])->toBeIn([ProductionOrderStatus::Completed, ProductionOrderStatus::InProgress]);
 
     if ($state['status'] === ProductionOrderStatus::Completed) {
-        // Ganó completar: la cancelación se rechazó sin dejar su motivo.
-        expect($state['notes'] ?? '')->not->toContain('Cancelación')
+        // Ganó completar: la devolución se rechazó sin dejar su motivo.
+        expect($state['rejection_reason'])->toBeNull()
             ->and($state['lots'])->toBe(1)
             ->and($state['remaining'])->toBe('948.0000');
     } else {
-        // Ganó cancelar: nada se produjo ni se descontó.
+        // Ganó devolver: nada se produjo ni se descontó.
         expect($state['lots'])->toBe(0)
             ->and($state['exits'])->toBe(0)
             ->and($state['remaining'])->toBe('1000.0000');
@@ -227,7 +229,7 @@ it('never leaves a line adjustment outside the consumption of a completed order'
             ->and($state['remaining'])->toBe(bcsub('1000', $expected, 4));
     } else {
         // Completar se rechazó porque la orden cambió mientras se enviaba: nada salió del inventario.
-        expect($state['status'])->toBe(ProductionOrderStatus::InProgress)
+        expect($state['status'])->toBe(ProductionOrderStatus::PendingReview)
             ->and($state['exits'])->toBe(0)
             ->and($state['remaining'])->toBe('1000.0000');
     }

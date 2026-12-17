@@ -48,6 +48,15 @@ class UserPolicy
         return $user->can(Permission::UsersEdit->value) && $this->canManageTarget($user, $target);
     }
 
+    /**
+     * Poner una contraseña nueva a otro usuario: quien puede editarlo. La propia no: sin pedir la actual, una sesión que
+     * quedó abierta bastaría para quedarse con la cuenta.
+     */
+    public function changePassword(User $user, User $target): bool
+    {
+        return $user->id !== $target->id && $this->update($user, $target);
+    }
+
     public function manageRoles(User $user): bool
     {
         return $user->can(Permission::UsersManageRoles->value);

@@ -94,6 +94,7 @@ it('keeps the existing lot number and flashes the standard message for an entry 
         'quantity' => '10',
         'cost_price' => '1500',
         'movement_date' => '2026-06-15',
+        'notes' => 'Conteo físico',
     ])
         ->assertRedirect(route('inventory-movements.index'))
         ->assertSessionHasNoErrors()
@@ -108,6 +109,7 @@ it('keeps the existing lot number and flashes the standard message for an entry 
         'type' => 'exit',
         'quantity' => '5',
         'movement_date' => '2026-06-15',
+        'notes' => 'Conteo físico',
     ])
         ->assertRedirect(route('inventory-movements.index'))
         ->assertSessionHasNoErrors()

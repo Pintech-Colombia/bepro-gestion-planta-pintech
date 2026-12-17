@@ -87,7 +87,7 @@ it('rejects an inactive or unknown supplier when an entry creates a new lot', fu
 it('does not ask for a supplier when an entry goes to an existing lot', function (): void {
     $batch = existingBatch();
 
-    $this->post(route('inventory-movements.store'), newLotEntry(['batch_id' => $batch->id, 'supplier_id' => null]))
+    $this->post(route('inventory-movements.store'), newLotEntry(['batch_id' => $batch->id, 'notes' => 'Conteo físico', 'supplier_id' => null]))
         ->assertSessionHasNoErrors();
 
     expect($batch->fresh()->remaining_quantity)->toBe('110.0000');
@@ -97,7 +97,7 @@ it('ignores the supplier sent with an entry to an existing lot, even an inactive
     $batch = existingBatch(['supplier_id' => $this->supplier->id]);
     $inactive = Supplier::factory()->inactive()->create();
 
-    $this->post(route('inventory-movements.store'), newLotEntry(['batch_id' => $batch->id, 'supplier_id' => $inactive->id]))
+    $this->post(route('inventory-movements.store'), newLotEntry(['batch_id' => $batch->id, 'notes' => 'Conteo físico', 'supplier_id' => $inactive->id]))
         ->assertSessionHasNoErrors();
 
     expect($batch->fresh()->supplier_id)->toBe($this->supplier->id);
@@ -109,6 +109,7 @@ it('does not ask for a supplier in an exit', function (): void {
     $this->post(route('inventory-movements.store'), newLotEntry([
         'batch_id' => $batch->id,
         'type' => 'exit',
+        'notes' => 'Conteo físico',
         'cost_price' => null,
         'supplier_id' => null,
     ]))->assertSessionHasNoErrors();

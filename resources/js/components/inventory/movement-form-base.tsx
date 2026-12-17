@@ -136,6 +136,9 @@ export function MovementFormBase({
         }));
     };
 
+    // Una salida a mano o una entrada a un lote que ya existe corrigen el saldo: el servidor exige el motivo.
+    const needsReason = type === 'exit' || form.data.batch_id !== '';
+
     // En dos columnas, por pares: bodega y MP, lote y cantidad, (precio y) fecha; lo que sigue lo pone la entrada.
     return (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -282,6 +285,7 @@ export function MovementFormBase({
             <FormField
                 id="notes"
                 label="Notas"
+                required={needsReason}
                 error={form.errors.notes}
                 className="md:col-span-2"
             >
@@ -293,7 +297,9 @@ export function MovementFormBase({
                     }
                     placeholder={
                         type === 'entry'
-                            ? 'Detalles adicionales de la entrada...'
+                            ? needsReason
+                                ? 'Motivo de sumarle a este lote (ej: conteo físico, sobrante...)'
+                                : 'Detalles adicionales de la entrada...'
                             : 'Motivo de la salida (ej: merma, consumo producción...)'
                     }
                     className="min-h-20"

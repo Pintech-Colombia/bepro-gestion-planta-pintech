@@ -291,7 +291,7 @@ function opsComplete(object $test, ProductionOrder $order, ?array $batchRows, st
     $detail = ProductionOrderDetail::query()->where('production_order_id', $order->id)->firstOrFail();
     $plan = ProductionOrderPackagingPlan::query()->where('production_order_id', $order->id)->firstOrFail();
 
-    return $test->post(route($route, $order), array_filter([
+    return $test->post(route($route, $route === 'production-orders.complete' ? inReview($order) : $order), array_filter([
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->user->id,
         'line_adjustment_ids' => [],
@@ -535,7 +535,7 @@ it('does not let two orders take the same units, nor a sale, adjustment or trans
     ]);
 
     $exit('sale', 6)->assertSessionHasErrors(['quantity']);
-    $exit('adjustment', 6)->assertSessionHasErrors(['quantity']);
+    $exit('adjustment', 6, ['notes' => 'Conteo físico'])->assertSessionHasErrors(['quantity']);
     $exit('transfer', 6, ['destination_warehouse_id' => $this->otherWarehouse->id])->assertSessionHasErrors(['quantity']);
     expect(session('errors')->first('quantity'))->toContain($first->order_number);
 
@@ -673,7 +673,7 @@ it('does not complete when the origin remnant is in another warehouse', function
             'lot' => 1682, 'origin' => 'OP-2026-0001', 'warehouse' => 'Almacén Norte',
         ])]);
 
-    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview)
         ->and($originRemnant->fresh()->available_quantity_kg)->toBe('10.0000')
         ->and(FinishedProductBatchStock::query()->where('finished_product_batch_id', $this->lot->id)->value('quantity'))->toBe(25);
 });
@@ -689,7 +689,7 @@ it('rejects a leftover heavier than one unit, or a leftover without its weight',
     opsComplete($this, $order, $rows)->assertSessionHasErrors(['batch_consumptions.0.leftover_kg']);
 
     // Lo gastado de cada producto es obligatorio, como lo real de una MP.
-    $response = $this->post(route('production-orders.complete', $order), [
+    $response = $this->post(route('production-orders.complete', inReview($order)), [
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],
@@ -701,7 +701,7 @@ it('rejects a leftover heavier than one unit, or a leftover without its weight',
     ]);
     $response->assertSessionHasErrors(['product_lines.0.actual_kg']);
 
-    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('does not submit or complete while a formula line has no source', function (string $route) {
@@ -711,7 +711,7 @@ it('does not submit or complete while a formula line has no source', function (s
     opsComplete($this, $order, [], $route)
         ->assertSessionHasErrors(['product_lines' => __('Falta de dónde sale :products: agrega un saldo o un lote a cada producto de la fórmula.', ['products' => 'ESMALTE BLANCO'])]);
 
-    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($order->fresh()->status)->toBe($route === 'production-orders.complete' ? ProductionOrderStatus::PendingReview : ProductionOrderStatus::InProgress);
 })->with(['completar' => 'production-orders.complete', 'enviar a revisión' => 'production-orders.submit-for-review']);
 
 it('saves what was spent and the leftover when submitting for review, and the reviewer completes with them', function () {
@@ -742,7 +742,7 @@ it('warns that the order changed when a lot was added after the screen loaded', 
     opsComplete($this, $order, null)
         ->assertSessionHasErrors(['batch_consumptions' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
-    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress);
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
 });
 
 it('warns that the order changed when the units of a lot changed after the screen loaded', function (string $route) {
@@ -755,7 +755,7 @@ it('warns that the order changed when the units of a lot changed after the scree
     opsComplete($this, $order, $rows, $route)
         ->assertSessionHasErrors(['batch_consumptions' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
-    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+    expect($order->fresh()->status)->toBe($route === 'production-orders.complete' ? ProductionOrderStatus::PendingReview : ProductionOrderStatus::InProgress)
         ->and($source->fresh()->isApplied())->toBeFalse();
 })->with(['completar' => 'production-orders.complete', 'enviar a revisión' => 'production-orders.submit-for-review']);
 
@@ -766,7 +766,7 @@ it('warns that the order changed when the screen did not send what was spent of 
     opsComplete($this, $order, opsRows($order), $route, actualKg: null)
         ->assertSessionHasErrors(['product_lines' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 
-    expect($order->fresh()->status)->toBe(ProductionOrderStatus::InProgress)
+    expect($order->fresh()->status)->toBe($route === 'production-orders.complete' ? ProductionOrderStatus::PendingReview : ProductionOrderStatus::InProgress)
         ->and(ProductionOrderProductLine::query()->where('production_order_id', $order->id)->value('actual_kg'))->toBeNull();
 })->with(['completar' => 'production-orders.complete', 'enviar a revisión' => 'production-orders.submit-for-review']);
 
@@ -824,7 +824,7 @@ it('answers on the line id when the screen sends a product line the order no lon
     $line = ProductionOrderProductLine::query()->where('production_order_id', $order->id)->sole();
 
     // La pantalla manda su línea y otra que ya se borró (le quitaron su última fuente): la tarjeta pinta esta llave.
-    $this->post(route('production-orders.complete', $order), [
+    $this->post(route('production-orders.complete', inReview($order)), [
         'product_lines' => [['id' => $line->id, 'actual_kg' => '462.3'], ['id' => $line->id + 1000, 'actual_kg' => '1']],
     ])->assertSessionHasErrors(['product_lines.1.id' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)]);
 });
@@ -1311,7 +1311,7 @@ it('runs the second plant case: matte black into 2-in-1 matte, 10 whole buckets 
     $details = ProductionOrderDetail::query()->where('production_order_id', $order->id)->orderBy('step_order')->get();
     $plan = ProductionOrderPackagingPlan::query()->where('production_order_id', $order->id)->sole();
 
-    $this->post(route('production-orders.complete', $order), [
+    $this->post(route('production-orders.complete', inReview($order)), [
         'kg_per_product_unit' => '4.1',
         'quality_responsible_user_id' => $this->user->id,
         'line_adjustment_ids' => [],

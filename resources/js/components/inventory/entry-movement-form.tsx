@@ -1,4 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { DecimalInput } from '@/components/decimal-input';
 import { FormActions } from '@/components/form-actions';
@@ -8,6 +9,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { SheetBody, SheetFooter } from '@/components/ui/sheet';
 import { NUMBER_TYPES } from '@/lib/number-types';
 import { idPayload, toDecimalPayload } from '@/lib/numeric-input';
+import { purchasePriceWarning } from '@/lib/purchase-price';
 import { store as inventoryMovementsStore } from '@/routes/inventory-movements';
 import type { InventoryOption, SupplierOption } from '@/types';
 import { MovementFormBase } from './movement-form-base';
@@ -20,6 +22,8 @@ type Props = {
     defaultWarehouseId?: number;
     /** Fecha más vieja que admite una entrada (D1b); la valida el servidor. */
     oldestEntryDate?: string;
+    /** Cuántas veces el precio del último lote (o qué parte) hace salir el aviso. */
+    priceWarningFactor?: number;
     onSuccess?: () => void;
     onCancel: () => void;
 };
@@ -31,6 +35,7 @@ export function EntryMovementForm({
     suppliers,
     defaultWarehouseId,
     oldestEntryDate,
+    priceWarningFactor,
     onSuccess,
     onCancel,
 }: Props) {
@@ -98,6 +103,19 @@ export function EntryMovementForm({
         selectedBatch.unit_price !== '';
     const isCostReadOnly = Boolean(form.data.batch_id !== '' && batchHasPrice);
 
+    const [isTypingPrice, setIsTypingPrice] = useState(false);
+    const priceWarning = isCostReadOnly
+        ? null
+        : purchasePriceWarning(
+              form.data.cost_price,
+              rawMaterials.find(
+                  (material) =>
+                      String(material.id) === form.data.raw_material_id,
+              )?.last_lot_price,
+              priceWarningFactor,
+              isTypingPrice,
+          );
+
     return (
         <form
             noValidate
@@ -118,9 +136,13 @@ export function EntryMovementForm({
                             label="Precio de costo (u)"
                             required={!isCostReadOnly}
                             help={
-                                isCostReadOnly
-                                    ? 'Costo fijado por el lote seleccionado.'
-                                    : undefined
+                                isCostReadOnly ? (
+                                    'Costo fijado por el lote seleccionado.'
+                                ) : priceWarning ? (
+                                    <span className="text-warning-text">
+                                        {priceWarning}
+                                    </span>
+                                ) : undefined
                             }
                             error={form.errors.cost_price}
                         >
@@ -132,6 +154,8 @@ export function EntryMovementForm({
                                         form.setData('cost_price', value);
                                     }
                                 }}
+                                onFocus={() => setIsTypingPrice(true)}
+                                onBlur={() => setIsTypingPrice(false)}
                                 readOnly={isCostReadOnly}
                                 className={
                                     isCostReadOnly

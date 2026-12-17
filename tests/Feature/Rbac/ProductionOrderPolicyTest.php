@@ -57,11 +57,11 @@ it('planea saldos con la orden pendiente o en curso; en revisión, solo quien pu
         ->and(orderAbility(SystemRole::Commercial, 'planRemnant', orderInStatus(ProductionOrderStatus::InProgress)))->toBeFalse();
 });
 
-it('completa desde en proceso o en revisión solo con el permiso', function () {
-    expect(orderAbility(SystemRole::Production, 'complete', orderInStatus(ProductionOrderStatus::InProgress)))->toBeTrue()
+it('completa solo desde revisión y con el permiso', function () {
+    expect(orderAbility(SystemRole::Production, 'complete', orderInStatus(ProductionOrderStatus::InProgress)))->toBeFalse()
         ->and(orderAbility(SystemRole::Production, 'complete', orderInStatus(ProductionOrderStatus::PendingReview)))->toBeTrue()
         ->and(orderAbility(SystemRole::Production, 'complete', orderInStatus(ProductionOrderStatus::Completed)))->toBeFalse()
-        ->and(orderAbility(SystemRole::Operator, 'complete', orderInStatus(ProductionOrderStatus::InProgress)))->toBeFalse();
+        ->and(orderAbility(SystemRole::Operator, 'complete', orderInStatus(ProductionOrderStatus::PendingReview)))->toBeFalse();
 });
 
 it('reserva costos y cancelación a Admin', function (string $ability) {

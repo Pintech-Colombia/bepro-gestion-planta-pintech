@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { Info } from 'lucide-react';
 import type { FormEvent } from 'react';
 
@@ -16,15 +16,20 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { PasswordForm } from '@/components/users/password-form';
 import UserIdentityFields from '@/components/users/user-identity-fields';
+import { edit as profileEdit } from '@/routes/profile';
 import type { Role, RoleOption, User } from '@/types';
 
 interface Props {
     user: User & { roles: Role[] };
     roles: RoleOption[];
+    /** Lo que exige la regla del servidor en este entorno (`DeploymentEnvironment::passwordRequirements`). */
+    passwordRequirements: string;
+    can: { changePassword: boolean };
 }
 
-const UsersEdit = ({ user, roles }: Props) => {
+const UsersEdit = ({ user, roles, passwordRequirements, can }: Props) => {
     const { data, setData, post, put, transform, processing, errors } = useForm(
         {
             name: user.name,
@@ -121,20 +126,35 @@ const UsersEdit = ({ user, roles }: Props) => {
                         </CardContent>
                     </Card>
 
-                    <Alert variant="info">
-                        <Info className="h-4 w-4" />
-                        <AlertDescription>
-                            Para cambiar la contraseña, el usuario debe usar la
-                            opción «¿Olvidaste tu contraseña?» en el login.
-                        </AlertDescription>
-                    </Alert>
-
                     <FormActions
                         submitLabel="Guardar cambios"
                         processing={processing}
                         cancelHref={UserController.index.url()}
                     />
                 </form>
+
+                {can.changePassword ? (
+                    <PasswordForm
+                        url={UserController.updatePassword.url(user.id)}
+                        description="Para quien no puede usar «¿Olvidaste tu contraseña?». Al guardarla se cierran sus sesiones abiertas."
+                        passwordRequirements={passwordRequirements}
+                    />
+                ) : (
+                    // La propia cuenta: aquí no se pide la contraseña actual.
+                    <Alert variant="info">
+                        <Info className="h-4 w-4" />
+                        <AlertDescription>
+                            Tu contraseña se cambia en{' '}
+                            <Link
+                                href={profileEdit()}
+                                className="underline underline-offset-4"
+                            >
+                                tu perfil
+                            </Link>
+                            .
+                        </AlertDescription>
+                    </Alert>
+                )}
             </FormPage>
         </>
     );

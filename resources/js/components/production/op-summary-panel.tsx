@@ -135,6 +135,18 @@ export function OpSummaryPanel({
                 </Alert>
             )}
 
+            {/* En curso y sin permiso de enviarla: los campos se ven, pero no hay botón que los guarde. */}
+            {!isReadOnly && !showSubmit && (
+                <Alert variant="info">
+                    <AlertTitle>No puedes enviar esta orden</AlertTitle>
+                    <AlertDescription>
+                        Lo que escribas en el formulario solo se guarda al
+                        enviar la orden a revisión, y tu usuario no tiene ese
+                        permiso.
+                    </AlertDescription>
+                </Alert>
+            )}
+
             <Card>
                 <CardHeader>
                     <CardTitle>Resumen</CardTitle>

@@ -348,7 +348,7 @@ test('it previews and completes a production order with normalized quantities', 
     // 2. Complete production order
     $this->post(route('production-orders.start', $order));
 
-    $completeResponse = $this->post(route('production-orders.complete', $order), [
+    $completeResponse = $this->post(route('production-orders.complete', inReview($order)), [
         'remnant_quantity_kg' => 50,
         'viscosity_ku' => 100,
         'grinding_hg' => 6,
@@ -490,7 +490,7 @@ test('it plans an order of a formula in grams in the unit of the raw material', 
 test('completing converts what was typed in grams to the unit of the raw material', function () {
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
 
-    $this->post(route('production-orders.complete', $line['order']), closingPayload($line, '37.5'))
+    $this->post(route('production-orders.complete', inReview($line['order'])), closingPayload($line, '37.5'))
         ->assertRedirect()->assertSessionHasNoErrors();
 
     $detail = $line['detail']->fresh();
@@ -539,7 +539,7 @@ test('completing after review does not convert twice', function () {
     // Quien aprueba abre la orden y confirma lo que la pantalla le muestra.
     $shown = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details']->first();
 
-    $this->post(route('production-orders.complete', $line['order']), closingPayload($line, $shown['actual_display_quantity']))
+    $this->post(route('production-orders.complete', inReview($line['order'])), closingPayload($line, $shown['actual_display_quantity']))
         ->assertRedirect()->assertSessionHasNoErrors();
 
     expect($line['order']->fresh()->status->value)->toBe('completed')
@@ -579,7 +579,7 @@ test('a line in kilos keeps what was typed', function () {
 test('it rejects a consumption that would round down to zero when saving', function (string $route, string $status) {
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
 
-    $this->post(route($route, $line['order']), closingPayload($line, '0.04'))
+    $this->post(route($route, $route === 'production-orders.complete' ? inReview($line['order']) : $line['order']), closingPayload($line, '0.04'))
         ->assertSessionHasErrors([
             'ingredients' => 'RM-UOM-GRAM: 0,04 g es menos de lo mínimo que se registra (0,1 g). Digita 0,1 g o, si no se usó, 0.',
         ]);
@@ -589,14 +589,14 @@ test('it rejects a consumption that would round down to zero when saving', funct
         ->and((float) $line['batch']->fresh()->remaining_quantity)->toBe(1.0)
         ->and(InventoryMovement::query()->where('production_order_id', $line['order']->id)->exists())->toBeFalse();
 })->with([
-    'al completar' => ['production-orders.complete', 'in_progress'],
+    'al completar' => ['production-orders.complete', 'pending_review'],
     'al enviar a revisión' => ['production-orders.submit-for-review', 'in_progress'],
 ]);
 
 test('it records zero when it is typed on purpose', function () {
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
 
-    $this->post(route('production-orders.complete', $line['order']), closingPayload($line, '0'))
+    $this->post(route('production-orders.complete', inReview($line['order'])), closingPayload($line, '0'))
         ->assertSessionHasNoErrors();
 
     expect($line['order']->fresh()->status->value)->toBe('completed')
@@ -607,7 +607,7 @@ test('it records zero when it is typed on purpose', function () {
 test('it records the smallest quantity that does not round down to zero', function () {
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
 
-    $this->post(route('production-orders.complete', $line['order']), closingPayload($line, '0.05'))
+    $this->post(route('production-orders.complete', inReview($line['order'])), closingPayload($line, '0.05'))
         ->assertSessionHasNoErrors();
 
     expect($line['detail']->fresh()->actual_quantity)->toBe('0.0001')
@@ -637,7 +637,7 @@ test('it warns about the minimum with a factor smaller than four decimals', func
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
     $line['detail']->update(['conversion_factor' => '0.000040']);
 
-    $this->post(route('production-orders.complete', $line['order']), closingPayload($line, '0.5'))
+    $this->post(route('production-orders.complete', inReview($line['order'])), closingPayload($line, '0.5'))
         ->assertSessionHasErrors([
             'ingredients' => 'RM-UOM-GRAM: 0,5 g es menos de lo mínimo que se registra (2,5 g). Digita 2,5 g o, si no se usó, 0.',
         ]);
@@ -653,7 +653,7 @@ test('it warns that the order changed before any quantity error', function (stri
         'created_by' => $this->user->id,
     ]);
 
-    $this->post(route($route, $line['order']), closingPayload($line, '0.04'))
+    $this->post(route($route, $route === 'production-orders.complete' ? inReview($line['order']) : $line['order']), closingPayload($line, '0.04'))
         ->assertSessionHasErrors(['line_adjustment_ids' => __(ProductionOrderCompletionLines::ORDER_CHANGED_MESSAGE)])
         ->assertSessionDoesntHaveErrors('ingredients');
 })->with(['production-orders.complete', 'production-orders.submit-for-review']);
