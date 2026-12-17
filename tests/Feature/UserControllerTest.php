@@ -968,6 +968,8 @@ test('an admin sets a new password for another user: the old sessions and reset 
 
     expect(Hash::check('Una-Clave-Nueva-2026', $target->fresh()->password))->toBeTrue()
         ->and(Password::broker()->tokenExists($target->fresh(), $token))->toBeFalse()
+        // El mismo módulo que el restablecimiento por correo: el filtro «Usuarios» muestra los dos.
+        ->and($log->log_name)->toBe('usuarios')
         ->and($log->causer_id)->toBe($admin->id)
         ->and($log->subject_id)->toBe($target->id)
         ->and($log->properties->all())->toHaveKeys(['ip', 'user_agent'])

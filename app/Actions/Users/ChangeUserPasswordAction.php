@@ -33,7 +33,7 @@ class ChangeUserPasswordAction
             $broker = Password::broker();
             $broker->deleteToken($user);
 
-            activity('security')
+            activity('usuarios')
                 ->performedOn($user)
                 ->event('password_changed')
                 ->withProperties([
