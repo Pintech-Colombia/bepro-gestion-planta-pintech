@@ -58,6 +58,18 @@ it('rejects a decrement larger than the stock row and leaves the row as it was',
     expect($this->service->getAvailableStock($batch->id, $warehouse->id))->toBe('5');
 });
 
+it('rejects a decrement that is not greater than zero and leaves the row as it was', function (string $quantity) {
+    $warehouse = Warehouse::factory()->create();
+    $batch = finishedBatchForStockTest();
+    $this->service->incrementStock($batch->id, $warehouse->id, '5');
+
+    // Restar una cantidad negativa sumaría saldo.
+    expect(fn () => $this->service->decrementStock($batch->id, $warehouse->id, $quantity))
+        ->toThrow(DomainException::class, 'La cantidad para operaciones de stock debe ser estrictamente mayor a 0.');
+
+    expect($this->service->getAvailableStock($batch->id, $warehouse->id))->toBe('5');
+})->with(['cero' => '0', 'negativa' => '-3']);
+
 it('decrements the whole stock row down to zero', function () {
     $warehouse = Warehouse::factory()->create();
     $batch = finishedBatchForStockTest();

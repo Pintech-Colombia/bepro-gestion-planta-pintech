@@ -129,3 +129,35 @@ it('sends the price of the last lot of each raw material, even an exhausted one,
         ->and($sent['priceWarningFactor'])->toBe(config('production.purchase_price_warning_factor'))
         ->and($props(userWithRole(SystemRole::Production))['rawMaterials'][0])->not->toHaveKey('last_lot_price');
 });
+
+// Los lotes llevan su precio de compra: sin este control, Producción vería costos.
+it('sends the lots of the current warehouse only, and only to whoever can register movements', function (): void {
+    $current = Warehouse::factory()->factory()->create();
+    $other = Warehouse::factory()->factory()->create();
+    $rawMaterial = RawMaterial::factory()->create();
+    foreach ([[$current, 'LOTE-PROPIO'], [$other, 'LOTE-AJENO']] as [$warehouse, $lotNumber]) {
+        InventoryBatch::factory()->create([
+            'raw_material_id' => $rawMaterial->id, 'warehouse_id' => $warehouse->id, 'lot_number' => $lotNumber, 'unit_price' => '9000',
+        ]);
+    }
+
+    $response = function (SystemRole $role) use ($current) {
+        $user = userWithRole($role);
+        $user->warehouses()->attach($current->id, ['is_default' => true]);
+
+        return actingAs($user)
+            ->withHeaders(drawerInertiaHeaders([
+                'X-Inertia-Partial-Component' => 'Inventory/Movements/Index',
+                'X-Inertia-Partial-Data' => 'batches,currentWarehouseId',
+            ]))
+            ->get(route('inventory-movements.index'))->assertOk();
+    };
+
+    $admin = $response(SystemRole::Admin)->json('props');
+    expect(array_column($admin['batches'], 'unit_price', 'lot_number'))->toBe(['LOTE-PROPIO' => '9000.0000']);
+
+    // Con la misma bodega activa: si no recibe lotes es por el permiso, no por falta de bodega.
+    $production = $response(SystemRole::Production)->json('props');
+    expect($production['currentWarehouseId'])->toBe($current->id)
+        ->and($production['batches'])->toBe([]);
+});

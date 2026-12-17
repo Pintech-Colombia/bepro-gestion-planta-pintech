@@ -10,6 +10,7 @@ use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
 /*
@@ -87,6 +88,37 @@ it('still validates the expiry date of an entry that creates a new lot', functio
         'expiry_date' => '2020-01-01',
     ]))->assertSessionHasErrors(['expiry_date']);
 });
+
+it('dates a new lot with its movement, so a purchase registered late keeps its FIFO place', function (): void {
+    $daysAgo = fn (int $days): string => Carbon::parse(plantToday())->subDays($days)->toDateString();
+    $this->batch->update(['entry_date' => $daysAgo(2)]);
+
+    $this->post(route('inventory-movements.store'), movementBody($this, [
+        'type' => 'entry',
+        'batch_id' => null,
+        'cost_price' => '10',
+        'supplier_id' => Supplier::factory()->create()->id,
+        'movement_date' => $daysAgo(5),
+    ]))->assertSessionHasNoErrors();
+
+    $newLot = InventoryBatch::query()->whereKeyNot($this->batch->id)->sole();
+
+    expect($newLot->entry_date->toDateString())->toBe($daysAgo(5))
+        ->and(InventoryBatch::query()->fifoOrder()->pluck('id')->all())->toBe([$newLot->id, $this->batch->id]);
+});
+
+it('rejects a movement of an inactive raw material', function (array $override): void {
+    $this->rawMaterial->update(['is_active' => false]);
+
+    $this->post(route('inventory-movements.store'), movementBody($this, $override))
+        ->assertSessionHasErrors(['raw_material_id']);
+
+    expect(InventoryMovement::query()->count())->toBe(0)
+        ->and((string) $this->batch->fresh()->remaining_quantity)->toBe('100.0000');
+})->with([
+    'salida' => [[]],
+    'entrada' => [['type' => 'entry', 'cost_price' => '10']],
+]);
 
 it('rejects an exit dated before its lot entered (INV-16)', function (): void {
     $this->post(route('inventory-movements.store'), movementBody($this, ['movement_date' => '2026-10-09']))

@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
 /*
@@ -65,6 +66,10 @@ it('accepts a second entry that differs in any field', function (array $override
     'otra nota' => [['notes' => 'Factura 124']],
     'sin nota' => [['notes' => null]],
     'otro vencimiento' => [['expiry_date' => '2027-12-31']],
+    'otra fecha' => [fn (): array => ['movement_date' => Carbon::parse(plantToday())->subDay()->toDateString()]],
+    'otro proveedor' => [fn (): array => ['supplier_id' => Supplier::factory()->create()->id]],
+    'otra bodega' => [fn (): array => ['warehouse_id' => Warehouse::factory()->factory()->create()->id]],
+    'otra materia prima' => [fn (): array => ['raw_material_id' => RawMaterial::factory()->create()->id]],
 ]);
 
 it('accepts the same entry once the window has passed, or from another user', function (): void {
