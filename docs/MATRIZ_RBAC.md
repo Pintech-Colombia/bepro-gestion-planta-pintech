@@ -68,7 +68,7 @@ combinación, se crea un rol nuevo.
 | **Dashboard** | `dashboard.view` | [x] | [x] | [x] | [x] | [x] | [x] | Las tarjetas se muestran según los permisos de cada módulo (ver §5, Dashboard). |
 | **Usuarios** | `users.view` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Listado de personal. |
 | | `users.create` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Crear empleado asignando rol. |
-| | `users.edit` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Datos, firma y activar/desactivar (`is_active`). |
+| | `users.edit` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Datos, firma, activar/desactivar (`is_active`) y poner una contraseña nueva a otro usuario (la propia, en el perfil). |
 | | `users.delete` | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | Borrado físico solo si el usuario está intacto; si tiene actividad → desactivar. ⚠️ hoy Admin puede borrar. |
 | | `users.manage_roles` | [x] | [x]\* | [ ] | [ ] | [ ] | [ ] | \*Admin asigna admin/producción/comercial/operador. `super-admin` nunca aparece para Admin (filtrado en servidor). |
 | **Roles** | `roles.view` | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | Exclusivo de SuperAdmin. |
@@ -180,7 +180,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 
 | Regla | Dónde vive hoy |
 | --- | --- |
-| Nadie edita, desactiva ni elimina a un usuario con permisos que él no tiene (así, Admin no toca a un SuperAdmin) | `UserPolicy` (`User::holdsAllPermissions`) |
+| Nadie edita, desactiva, elimina ni le cambia la contraseña a un usuario con permisos que él no tiene (así, Admin no toca a un SuperAdmin) | `UserPolicy` (`User::holdsAllPermissions`) |
 | Nadie asigna un rol con permisos que él no tiene | `AssignableRoleService` |
 | Nadie puede desactivarse, eliminarse ni quitarse el rol a sí mismo | `UserController::update/destroy` |
 | Siempre debe quedar al menos un SuperAdmin activo (única regla ligada a un rol) | `UserController::update/destroy` |
@@ -202,7 +202,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 
 ## 5. Accesos implícitos (sin permiso) y notas de implementación
 
-- **Perfil propio y apariencia:** todo usuario autenticado. **Se elimina la auto-eliminación de cuenta** ✅ (retirada en la 2.2, lote 4)
+- **Perfil propio (con su contraseña, que pide la actual) y apariencia:** todo usuario autenticado. **Se elimina la auto-eliminación de cuenta** ✅ (retirada en la 2.2, lote 4)
   (ruta `DELETE settings/profile`); una cuenta solo la desactiva un Admin.
 - **Cambio de bodega activa** (`warehouses.set-current`): todo usuario autenticado, pero solo entre sus bodegas asignadas
   (o todas, con `warehouses.view_all`).

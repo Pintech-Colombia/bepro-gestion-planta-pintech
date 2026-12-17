@@ -55,6 +55,7 @@ final class RoutePermissionMap
             'dashboard' => Permission::DashboardView,
             'profile.edit' => self::AUTHENTICATED,
             'profile.update' => self::AUTHENTICATED,
+            'profile.password.update' => self::AUTHENTICATED,
             'appearance.edit' => self::AUTHENTICATED,
             'warehouses.set-current' => self::AUTHENTICATED,
             // Avisos personales de la campana: cada usuario marca solo los suyos.
@@ -67,6 +68,7 @@ final class RoutePermissionMap
             'users.store' => Permission::UsersCreate,
             'users.edit' => Permission::UsersEdit,
             'users.update' => Permission::UsersEdit,
+            'users.password.update' => Permission::UsersEdit,
             'users.destroy' => Permission::UsersDelete,
             // Policy `viewSignature`: el propio usuario, users.edit o production_orders.complete.
             'users.signature' => self::AUTHENTICATED,

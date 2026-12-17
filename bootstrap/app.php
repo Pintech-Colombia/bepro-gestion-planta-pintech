@@ -56,7 +56,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        // Si cambia la contraseña de una cuenta (hoy, por «¿Olvidaste tu contraseña?»), sus otras sesiones abiertas y su
+        // Si cambia la contraseña de una cuenta (por «¿Olvidaste tu contraseña?», en el perfil o por un
+        // administrador), sus otras sesiones abiertas y su
         // cookie de «Recordarme» dejan de servir en la siguiente petición: quien robó la cuenta queda fuera.
         $middleware->authenticateSessions();
 

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Users\ChangeUserPasswordAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Http\Requests\Settings\UpdatePasswordRequest;
 use App\Models\User;
 use App\Services\SignatureOptimizerService;
+use App\Support\DeploymentEnvironment;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +29,7 @@ class ProfileController extends Controller
         return Inertia::render('Settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'passwordRequirements' => DeploymentEnvironment::passwordRequirements(),
         ]);
     }
 
@@ -70,6 +74,22 @@ class ProfileController extends Controller
         if ($oldSignatureToDelete) {
             Storage::disk(User::SIGNATURE_DISK)->delete($oldSignatureToDelete);
         }
+
+        return to_route('profile.edit');
+    }
+
+    /**
+     * Cambiar la propia contraseña, con la actual. La sesión que hace el cambio sigue abierta; las demás se cierran.
+     */
+    public function updatePassword(UpdatePasswordRequest $request, ChangeUserPasswordAction $changePassword): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $changePassword->execute($user, $request->validated('password'), $user);
+        // Identificador nuevo: una copia de la cookie de esta sesión tampoco sigue dentro.
+        $request->session()->regenerate(destroy: true);
+
+        Inertia::flash('success', 'Contraseña cambiada. Se cerraron tus sesiones en otros equipos.');
 
         return to_route('profile.edit');
     }

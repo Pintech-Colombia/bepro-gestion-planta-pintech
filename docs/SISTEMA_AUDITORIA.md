@@ -44,6 +44,7 @@ Además de los cambios en modelos, se registran eventos de seguridad:
 - **Inicios de sesión fallidos**: Capturados mediante listener `LogFailedLoginAttempt`. Registra IP y navegador.
 - **Roles**: `AssignUserRoleAction` asigna el rol y lo registra en la misma transacción (rol inicial y cambios, desde la pantalla de usuarios o la consola). Todo cambio de rol de un usuario pasa por ella.
 - **Contraseña restablecida**: Listener `LogPasswordReset`. Registra el usuario, la IP y el navegador, nunca la contraseña. El navegador se limpia con `AuditUserAgent`: una cabecera con bytes inválidos no se puede guardar como JSON.
+- **Contraseña cambiada** (por la persona en su perfil o por un administrador): `ChangeUserPasswordAction` la guarda y la registra en la misma transacción (quién, a quién, cuándo, la IP y el navegador), nunca la contraseña.
 - **Usuarios de una bodega**: `AssignWarehouseUsersAction` registra los agregados, los retirados y los cambios de bodega por defecto, también en la bodega que deja de serlo.
 
 ## 4. Visualización de Actividad

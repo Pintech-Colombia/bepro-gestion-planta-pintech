@@ -17,6 +17,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::match(['patch', 'post'], 'settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    // Con límite de intentos: pide la contraseña actual, y una sesión ajena abierta no debe poder adivinarla.
+    Route::put('settings/password', [ProfileController::class, 'updatePassword'])
+        ->middleware('throttle:6,1')
+        ->name('profile.password.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

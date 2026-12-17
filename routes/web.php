@@ -214,6 +214,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('users/{user}/signature', UserSignatureController::class)
         ->middleware('can:viewSignature,user')
         ->name('users.signature');
+    Route::put('users/{user}/password', [UserController::class, 'updatePassword'])
+        ->middleware('can:'.Permission::UsersEdit->value)
+        ->name('users.password.update');
     Route::resource('users', UserController::class)
         ->except(['show'])
         ->middlewareFor('index', 'can:'.Permission::UsersView->value)
