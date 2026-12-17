@@ -7,6 +7,7 @@ use App\Enums\AlertType;
 use App\Enums\InventoryMovementType;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
+use App\Jobs\RecalculateRawMaterialReferencePrice;
 use App\Models\Alert;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
@@ -16,7 +17,10 @@ use App\Models\ShrinkWrap;
 use App\Models\ShrinkWrapType;
 use App\Models\ShrinkWrapTypeItem;
 use App\Models\Warehouse;
+use App\Services\AlertService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Activitylog\Models\Activity;
@@ -225,6 +229,56 @@ it('avisa con una alerta cuando el termoencogido deja una materia prima bajo su 
     expect(Alert::query()->where('type', AlertType::LowStock)->where('raw_material_id', $this->bag->id)->where('is_resolved', false)->exists())
         ->toBeTrue();
 });
+
+it('cierra la alerta de vencimiento del lote que agota', function () {
+    actingAsRole(SystemRole::Operator);
+    $this->bag->update(['alert_days_before_expiry' => 30]);
+    $this->oldBags->update(['expiry_date' => '2026-10-20']);
+    app(AlertService::class)->evaluateBatchExpiry($this->oldBags->id);
+    $alert = Alert::query()->where('type', AlertType::UpcomingExpiration)->where('batch_id', $this->oldBags->id)->sole();
+    expect($alert->is_resolved)->toBeFalse();
+
+    $this->post(route('production.shrink-wraps.store'), shrinkWrapPayload())->assertSessionHasNoErrors();
+
+    expect($this->oldBags->fresh()->remaining_quantity)->toBe('0.0000')
+        ->and($alert->fresh()->is_resolved)->toBeTrue();
+});
+
+it('recalcula el precio de referencia de cada materia prima de la receta', function () {
+    Queue::fake([RecalculateRawMaterialReferencePrice::class]);
+    actingAsRole(SystemRole::Operator);
+
+    $this->post(route('production.shrink-wraps.store'), shrinkWrapPayload())->assertSessionHasNoErrors();
+
+    $recalculatedIds = Queue::pushed(RecalculateRawMaterialReferencePrice::class)->pluck('rawMaterialId')->sort()->values()->all();
+
+    expect($recalculatedIds)->toBe([$this->bag->id, $this->tray->id]);
+});
+
+it('no registra un tipo que se desactivó después de validar', function () {
+    $user = actingAsRole(SystemRole::Operator);
+    $this->type->update(['is_active' => false]);
+
+    expect(fn () => app(RegisterShrinkWrapAction::class)->execute(shrinkWrapPayload(), $user->id))
+        ->toThrow(ValidationException::class, 'El tipo de termoencogido no existe o está inactivo.');
+
+    expect(ShrinkWrap::query()->exists())->toBeFalse()
+        ->and($this->oldBags->fresh()->remaining_quantity)->toBe('5.0000');
+});
+
+it('bloquea el tipo mientras registra, para copiar la receta vigente', function () {
+    $user = actingAsRole(SystemRole::Operator);
+    $lockedTables = [];
+    DB::listen(function ($query) use (&$lockedTables): void {
+        if (str_contains(strtolower($query->sql), 'for update') && preg_match('/from "(\w+)"/', $query->sql, $match) === 1) {
+            $lockedTables[] = $match[1];
+        }
+    });
+
+    app(RegisterShrinkWrapAction::class)->execute(shrinkWrapPayload(), $user->id);
+
+    expect($lockedTables[0] ?? null)->toBe('shrink_wrap_types');
+})->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene FOR UPDATE.');
 
 it('valida el registro', function (Closure $overrides, string $field) {
     actingAsRole(SystemRole::Operator);

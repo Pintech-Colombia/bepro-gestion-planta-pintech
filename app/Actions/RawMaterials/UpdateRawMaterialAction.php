@@ -75,9 +75,9 @@ class UpdateRawMaterialAction
                 RecalculateRawMaterialDependentCosts::dispatchAfterCommit((int) $locked->id);
             }
 
-            // Sin control no hay alerta de stock bajo (la abierta se resuelve); con control, se evalúa ya y no en el
-            // próximo movimiento.
-            if ($startsTracking || $stopsTracking) {
+            // Sin control no hay alerta de stock bajo (la abierta se resuelve); con control, o con otro mínimo, se evalúa ya y
+            // no en el próximo movimiento.
+            if ($locked->wasChanged(['tracks_inventory', 'minimum_stock'])) {
                 $this->alertService->evaluateLowStock((int) $locked->id);
             }
 

@@ -8,6 +8,7 @@ use App\Models\InventoryBatch;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderDetail;
 use App\Models\RawMaterial;
+use App\Services\AlertService;
 use App\Services\DecimalCalculator;
 use App\Support\NumberFormat;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,8 @@ class FifoStockAllocatorService
     public function __construct(
         private readonly InventoryBatchService $inventoryBatchService,
         private readonly InventoryMovementService $inventoryMovementService,
-        private readonly DecimalCalculator $calculator
+        private readonly DecimalCalculator $calculator,
+        private readonly AlertService $alertService,
     ) {}
 
     public function estimateMaterialUnitCostForPlanning(int $rawMaterialId, int $warehouseId, float|string $requiredQuantity): string
@@ -287,6 +289,13 @@ class FifoStockAllocatorService
                 );
 
                 $this->inventoryBatchService->decrementRemainingQuantity($batch, $consumedQuantity);
+
+                // Un lote agotado ya no puede vencerse en bodega: se cierra su alerta. `alerts:check-expiry` no lo haría, solo
+                // recorre lotes con saldo.
+                if ($batch->expiry_date !== null && $this->calculator->isZero((string) $batch->remaining_quantity)) {
+                    $this->alertService->evaluateBatchExpiry((int) $batch->id);
+                }
+
                 $remainingToConsume = $this->calculator->sub($remainingToConsume, $consumedQuantity, 4);
                 $batchCost = $this->calculator->mul($consumedQuantity, $unitPrice, 4);
                 $totalConsumedCost = $this->calculator->add($totalConsumedCost, $batchCost, 4);
