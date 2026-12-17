@@ -46,12 +46,27 @@ function movementBody(object $test, array $override = []): array
         'type' => 'exit',
         'quantity' => '5',
         'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
     ], $override);
+}
+
+/** El movimiento quedó guardado en su lote, y el lote, con ese saldo. Sin error en un campo no basta: pudo rechazarlo otro. */
+function expectMovementSaved(object $test, string $type, string $date, string $remaining): void
+{
+    $movement = InventoryMovement::query()->sole();
+
+    expect($movement->type->value)->toBe($type)
+        ->and($movement->batch_id)->toBe($test->batch->id)
+        ->and((string) $movement->quantity)->toBe('5.0000')
+        ->and($movement->movement_date->toDateString())->toBe($date)
+        ->and((string) $test->batch->fresh()->remaining_quantity)->toBe($remaining);
 }
 
 it('does not validate the lot data of an exit, which it never uses (INV-13)', function (): void {
     $this->post(route('inventory-movements.store'), movementBody($this, ['expiry_date' => '2020-01-01']))
-        ->assertSessionDoesntHaveErrors(['expiry_date']);
+        ->assertSessionHasNoErrors();
+
+    expectMovementSaved($this, 'exit', plantToday(), '95.0000');
 });
 
 it('does not validate the lot data of an entry into an existing lot (INV-13)', function (): void {
@@ -59,7 +74,9 @@ it('does not validate the lot data of an entry into an existing lot (INV-13)', f
         'type' => 'entry',
         'cost_price' => '10',
         'expiry_date' => '2020-01-01',
-    ]))->assertSessionDoesntHaveErrors(['expiry_date']);
+    ]))->assertSessionHasNoErrors();
+
+    expectMovementSaved($this, 'entry', plantToday(), '105.0000');
 });
 
 it('still validates the expiry date of an entry that creates a new lot', function (): void {
@@ -81,7 +98,9 @@ it('rejects an exit dated before its lot entered (INV-16)', function (): void {
 
 it('accepts an exit on the day the lot entered and after it', function (string $date): void {
     $this->post(route('inventory-movements.store'), movementBody($this, ['movement_date' => $date]))
-        ->assertSessionDoesntHaveErrors(['movement_date']);
+        ->assertSessionHasNoErrors();
+
+    expectMovementSaved($this, 'exit', $date, '95.0000');
 })->with(['2026-10-10', '2026-10-11', 'today' => fn () => plantToday()]);
 
 it('does not run the lot date check when the date itself is invalid', function (): void {
@@ -108,7 +127,9 @@ it('rejects a raw material movement in a warehouse that is not a factory (D6)', 
 
 it('still accepts a movement in an active factory', function (): void {
     $this->post(route('inventory-movements.store'), movementBody($this))
-        ->assertSessionDoesntHaveErrors(['warehouse_id']);
+        ->assertSessionHasNoErrors();
+
+    expectMovementSaved($this, 'exit', plantToday(), '95.0000');
 });
 
 it('offers only the factories in the movement form and lists the lots from the oldest entry first (INV-04)', function (): void {

@@ -10,6 +10,7 @@ use App\Models\ProductionOrderDetail;
 use App\Models\RawMaterial;
 use App\Services\DecimalCalculator;
 use App\Support\NumberFormat;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class FifoStockAllocatorService
@@ -224,9 +225,6 @@ class FifoStockAllocatorService
             return '0';
         }
 
-        $remainingToConsume = $requiredQtyStr;
-        $totalConsumedCost = '0';
-
         /** @var RawMaterial|null $rawMaterial */
         $rawMaterial = RawMaterial::query()
             ->select(['id', 'code', 'current_price', 'tracks_inventory', 'unit_of_measure_id'])
@@ -251,54 +249,61 @@ class FifoStockAllocatorService
             return $this->calculator->mul($requiredQtyStr, $unitPrice, 4);
         }
 
-        $batches = $this->inventoryBatchService->availableForRawMaterial(
-            rawMaterialId: $rawMaterialId,
-            warehouseId: $warehouseId,
-            lockForUpdate: true
-        );
+        // Todo o nada, también si quien llama no abrió una transacción: sin ella, lo descontado antes de ver que falta stock
+        // quedaría guardado y el bloqueo de los lotes se soltaría enseguida.
+        return DB::transaction(function () use ($rawMaterialId, $warehouseId, $requiredQtyStr, $userId, $origin, $originLabel, $errorKey, $contextLabel, $shortageMoment, $movementDate, $rawMaterial, $materialCode): string {
+            $remainingToConsume = $requiredQtyStr;
+            $totalConsumedCost = '0';
 
-        foreach ($batches as $batch) {
-            if ($this->calculator->cmp($remainingToConsume, '0') <= 0) {
-                break;
-            }
-
-            $availableInBatch = (string) $batch->remaining_quantity;
-            if ($this->calculator->cmp($availableInBatch, '0') <= 0) {
-                continue;
-            }
-
-            $consumedQuantity = $this->calculator->min($availableInBatch, $remainingToConsume, 4);
-            $unitPrice = (string) $batch->unit_price;
-
-            $this->inventoryMovementService->recordConsumption(
+            $batches = $this->inventoryBatchService->availableForRawMaterial(
                 rawMaterialId: $rawMaterialId,
                 warehouseId: $warehouseId,
-                batchId: (int) $batch->id,
-                quantity: $consumedQuantity,
-                unitPrice: $unitPrice,
-                userId: $userId,
-                notes: "Consumo FIFO en {$originLabel}",
-                origin: $origin,
-                movementDate: $movementDate,
+                lockForUpdate: true
             );
 
-            $this->inventoryBatchService->decrementRemainingQuantity($batch, $consumedQuantity);
-            $remainingToConsume = $this->calculator->sub($remainingToConsume, $consumedQuantity, 4);
-            $batchCost = $this->calculator->mul($consumedQuantity, $unitPrice, 4);
-            $totalConsumedCost = $this->calculator->add($totalConsumedCost, $batchCost, 4);
-        }
+            foreach ($batches as $batch) {
+                if ($this->calculator->cmp($remainingToConsume, '0') <= 0) {
+                    break;
+                }
 
-        if ($this->calculator->cmp($remainingToConsume, '0') > 0) {
-            $unit = $rawMaterial?->unitOfMeasure?->symbol;
-            $required = trim(NumberFormat::quantity($requiredQtyStr)." {$unit}");
-            $missing = trim(NumberFormat::quantity($remainingToConsume)." {$unit}");
+                $availableInBatch = (string) $batch->remaining_quantity;
+                if ($this->calculator->cmp($availableInBatch, '0') <= 0) {
+                    continue;
+                }
 
-            throw ValidationException::withMessages([
-                $errorKey => "Stock insuficiente de {$contextLabel} '{$materialCode}' {$shortageMoment}. Requerido: {$required}, faltante: {$missing}.",
-            ]);
-        }
+                $consumedQuantity = $this->calculator->min($availableInBatch, $remainingToConsume, 4);
+                $unitPrice = (string) $batch->unit_price;
 
-        return $totalConsumedCost;
+                $this->inventoryMovementService->recordConsumption(
+                    rawMaterialId: $rawMaterialId,
+                    warehouseId: $warehouseId,
+                    batchId: (int) $batch->id,
+                    quantity: $consumedQuantity,
+                    unitPrice: $unitPrice,
+                    userId: $userId,
+                    notes: "Consumo FIFO en {$originLabel}",
+                    origin: $origin,
+                    movementDate: $movementDate,
+                );
+
+                $this->inventoryBatchService->decrementRemainingQuantity($batch, $consumedQuantity);
+                $remainingToConsume = $this->calculator->sub($remainingToConsume, $consumedQuantity, 4);
+                $batchCost = $this->calculator->mul($consumedQuantity, $unitPrice, 4);
+                $totalConsumedCost = $this->calculator->add($totalConsumedCost, $batchCost, 4);
+            }
+
+            if ($this->calculator->cmp($remainingToConsume, '0') > 0) {
+                $unit = $rawMaterial?->unitOfMeasure?->symbol;
+                $required = trim(NumberFormat::quantity($requiredQtyStr)." {$unit}");
+                $missing = trim(NumberFormat::quantity($remainingToConsume)." {$unit}");
+
+                throw ValidationException::withMessages([
+                    $errorKey => "Stock insuficiente de {$contextLabel} '{$materialCode}' {$shortageMoment}. Requerido: {$required}, faltante: {$missing}.",
+                ]);
+            }
+
+            return $totalConsumedCost;
+        });
     }
 
     /**
