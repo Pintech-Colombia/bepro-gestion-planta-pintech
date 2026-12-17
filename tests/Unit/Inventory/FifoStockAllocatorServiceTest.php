@@ -69,6 +69,29 @@ beforeEach(function () {
     ]);
 });
 
+test('it only consumes from the warehouse of the order, even if another factory has older stock', function () {
+    $rawMaterial = createFifoRawMaterial($this);
+    $otherFactory = Warehouse::create(['name' => 'Planta vecina', 'city' => 'Neiva', 'type' => 'factory', 'is_active' => true]);
+    $otherBatch = createFifoBatch($rawMaterial, $otherFactory, 100, 4, now()->subDays(10));
+    $ownBatch = createFifoBatch($rawMaterial, $this->warehouse, 20, 6, now()->subDay());
+    $consume = fn (int $quantity): string => app(FifoStockAllocatorService::class)->consumeRawMaterialForProduction(
+        order: $this->order,
+        rawMaterialId: $rawMaterial->id,
+        requiredQuantity: $quantity,
+        userId: $this->user->id,
+        errorKey: 'ingredients'
+    );
+
+    // 15 × 6, el precio del lote propio.
+    expect($consume(15))->toBe('90.0000')
+        ->and($ownBatch->refresh()->remaining_quantity)->toBe('5.0000')
+        ->and($otherBatch->refresh()->remaining_quantity)->toBe('100.0000');
+
+    // Lo que falta en la bodega de la orden no se completa con lo de la otra.
+    expect(fn () => $consume(6))->toThrow(ValidationException::class, 'faltante: 1 L');
+    expect($otherBatch->refresh()->remaining_quantity)->toBe('100.0000');
+});
+
 test('it consumes tracked raw material across fifo batches', function () {
     $rawMaterial = createFifoRawMaterial($this);
     $oldestBatch = createFifoBatch($rawMaterial, $this->warehouse, 50, 4, now()->subDays(2));
