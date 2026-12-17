@@ -67,6 +67,8 @@ function registerFinishedMovement(
             'movement_date' => plantToday(),
             'notes' => 'Conteo físico',
         ])
+        // Un movimiento rechazado también redirige: sin esto, un paso que no se guardó pasaría por bueno.
+        ->assertSessionHasNoErrors()
         ->assertRedirect();
 }
 
@@ -117,12 +119,12 @@ it('denies update and delete abilities even for admins', function () {
         ->and(Gate::forUser($admin)->allows('delete', $movement))->toBeFalse();
 });
 
-it('allows return up to the exited quantity of the batch in the same warehouse', function () {
+it('allows return up to the exited quantity of the batch in the same warehouse', function (string $exitReason) {
     [$admin, , $batch] = createFinishedMovementFixture('PROD-RETURN');
     $warehouse = Warehouse::factory()->create();
 
     registerFinishedMovement($admin, $batch, $warehouse, 'entry', 'adjustment', '10');
-    registerFinishedMovement($admin, $batch, $warehouse, 'exit', 'sale', '5');
+    registerFinishedMovement($admin, $batch, $warehouse, 'exit', $exitReason, '5');
     registerFinishedMovement($admin, $batch, $warehouse, 'entry', 'return', '5');
 
     actingAs($admin)
@@ -135,7 +137,7 @@ it('allows return up to the exited quantity of the batch in the same warehouse',
             'movement_date' => plantToday(),
         ])
         ->assertInvalid(['quantity']);
-});
+})->with(['venta' => 'sale', 'muestra' => 'sample', 'deterioro' => 'deterioration']);
 
 it('blocks return in a warehouse that never had exits for the batch', function () {
     [$admin, , $batch] = createFinishedMovementFixture('PROD-CROSS');
