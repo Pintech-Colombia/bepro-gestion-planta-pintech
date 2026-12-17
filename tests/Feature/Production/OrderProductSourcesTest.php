@@ -535,7 +535,7 @@ it('does not let two orders take the same units, nor a sale, adjustment or trans
     ]);
 
     $exit('sale', 6)->assertSessionHasErrors(['quantity']);
-    $exit('adjustment', 6)->assertSessionHasErrors(['quantity']);
+    $exit('adjustment', 6, ['notes' => 'Conteo físico'])->assertSessionHasErrors(['quantity']);
     $exit('transfer', 6, ['destination_warehouse_id' => $this->otherWarehouse->id])->assertSessionHasErrors(['quantity']);
     expect(session('errors')->first('quantity'))->toContain($first->order_number);
 

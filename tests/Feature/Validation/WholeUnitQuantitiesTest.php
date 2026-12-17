@@ -117,7 +117,7 @@ test('los movimientos de PT se registran en unidades enteras', function (): void
     $warehouse = Warehouse::factory()->create();
     $payload = fn (string $quantity): array => [
         'finished_product_batch_id' => $batch->id, 'warehouse_id' => $warehouse->id, 'type' => 'entry',
-        'reason' => 'adjustment', 'quantity' => $quantity, 'movement_date' => plantToday(),
+        'reason' => 'adjustment', 'quantity' => $quantity, 'movement_date' => plantToday(), 'notes' => 'Conteo físico',
     ];
 
     $this->actingAs($this->admin)->post(route('finished-inventory-movements.store'), $payload('1.5'))

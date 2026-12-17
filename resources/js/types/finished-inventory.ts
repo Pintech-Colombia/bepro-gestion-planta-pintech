@@ -7,6 +7,8 @@ import type { Paginated } from '@/types/ui';
 export type FinishedReasonOption = {
     value: FinishedInventoryMovementReason;
     label: string;
+    /** Si el servidor exige una nota con esta razón (`FinishedInventoryMovementReason::requiresNote`). */
+    requires_note: boolean;
 };
 
 export type FinishedProductOption = {

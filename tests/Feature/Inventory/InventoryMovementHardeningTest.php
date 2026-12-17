@@ -152,6 +152,7 @@ test('it rejects adding stock with a different cost to an existing batch', funct
             'quantity' => 30,
             'cost_price' => 30,
             'movement_date' => plantToday(),
+            'notes' => 'Conteo físico',
         ]);
 
     $response->assertRedirect(route('inventory-movements.index'));
@@ -182,6 +183,7 @@ test('it allows adding stock to an existing batch when cost matches', function (
             'quantity' => 30,
             'cost_price' => 10,
             'movement_date' => plantToday(),
+            'notes' => 'Conteo físico',
         ]);
 
     $response->assertRedirect(route('inventory-movements.index'));
@@ -212,6 +214,7 @@ test('it ignores submitted cost price for exits and stores the batch cost', func
             'quantity' => 5,
             'cost_price' => 999,
             'movement_date' => plantToday(),
+            'notes' => 'Conteo físico',
         ]);
 
     $response->assertRedirect(route('inventory-movements.index'));
@@ -372,6 +375,7 @@ test('it rejects an entry that would overflow the batch with a field error inste
         'quantity' => '1',
         'cost_price' => 10,
         'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
     ])->assertSessionHasErrors('quantity');
 
     expect($batch->fresh()->initial_quantity)->toBe('99999999.0000')
@@ -417,6 +421,7 @@ test('it accepts an entry to an existing batch with the batch cost as the form s
         'quantity' => '5',
         'cost_price' => $cost,
         'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
     ]);
 
     expect($batch->fresh()->unit_price)->toBe('1500.5000');
@@ -447,6 +452,7 @@ test('it rejects adding stock with a different cost to a depleted batch', functi
         'quantity' => '30',
         'cost_price' => '12',
         'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
     ])->assertSessionHasErrors('cost_price');
 
     $batch->refresh();

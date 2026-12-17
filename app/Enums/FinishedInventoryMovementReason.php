@@ -50,6 +50,24 @@ enum FinishedInventoryMovementReason: string implements HasTone
     }
 
     /**
+     * Si el movimiento exige una nota: la razón sola no dice qué pasó. Única fuente: la valida el servidor y el cajón la
+     * recibe con cada opción (`requires_note`). Sin `default` a propósito: una razón nueva tiene que decidirlo aquí.
+     */
+    public function requiresNote(): bool
+    {
+        return match ($this) {
+            self::Adjustment => true,
+            self::Production,
+            self::Return,
+            self::Sale,
+            self::Sample,
+            self::Transfer,
+            self::Transformation,
+            self::Deterioration => false,
+        };
+    }
+
+    /**
      * Razones que una persona puede elegir al registrar un movimiento a mano. «Producción» no está: solo la crea
      * `CompleteProductionOrderAction` al completar una orden, con su lote y su costo. «Traslado» tampoco: lo registra el
      * servicio de traslado, que crea la salida y la entrada juntas. Una entrada «Producción» a mano inflaba el

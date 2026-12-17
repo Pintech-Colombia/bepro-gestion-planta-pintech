@@ -17,6 +17,9 @@ class InventoryService
 {
     public const UNTRACKED_MATERIAL_MESSAGE = 'Esta materia prima no controla inventario: no se registran compras ni salidas de ella.';
 
+    /** Para los movimientos que corrigen el saldo, de materia prima y de producto terminado. */
+    public const REASON_REQUIRED_MESSAGE = 'Escribe el motivo: qué pasó y por qué cambia el inventario.';
+
     public const REPEATED_ENTRY_MESSAGE = 'Esta entrada ya se registró hace unos segundos en el lote :lot. Si es otra compra, revisa el listado antes de registrarla de nuevo.';
 
     public function __construct(

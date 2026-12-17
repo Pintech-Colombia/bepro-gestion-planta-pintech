@@ -121,8 +121,8 @@ class FinishedInventoryMovementController extends Controller
             'typeOptions' => EnumOptions::for(InventoryMovementType::cases()),
             'reasonOptions' => EnumOptions::for(FinishedInventoryMovementReason::cases()),
             // Razones del cajón: las que acepta `StoreFinishedInventoryMovementRequest` para cada tipo, sin copia en el front.
-            'entryReasonOptions' => EnumOptions::for(FinishedInventoryMovementReason::manualReasonsFor(InventoryMovementType::Entry)),
-            'exitReasonOptions' => EnumOptions::for(FinishedInventoryMovementReason::manualReasonsFor(InventoryMovementType::Exit)),
+            'entryReasonOptions' => $this->manualReasonOptions(InventoryMovementType::Entry),
+            'exitReasonOptions' => $this->manualReasonOptions(InventoryMovementType::Exit),
             'can' => [
                 'create' => Gate::allows('create', FinishedInventoryMovement::class),
             ],
@@ -201,6 +201,22 @@ class FinishedInventoryMovementController extends Controller
                 'viewCosts' => $canViewCosts,
             ],
         ]);
+    }
+
+    /**
+     * Las razones del cajón, cada una con si exige una nota: el front no repite esa regla.
+     *
+     * @return list<array{value: string, label: string, tone?: string, requires_note: bool}>
+     */
+    private function manualReasonOptions(InventoryMovementType $type): array
+    {
+        $reasons = FinishedInventoryMovementReason::manualReasonsFor($type);
+
+        return array_map(
+            fn (array $option, FinishedInventoryMovementReason $reason): array => [...$option, 'requires_note' => $reason->requiresNote()],
+            EnumOptions::for($reasons),
+            $reasons,
+        );
     }
 
     /**

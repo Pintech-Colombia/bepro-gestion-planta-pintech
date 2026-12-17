@@ -79,9 +79,30 @@ class StoreInventoryMovementRequest extends FormRequest
             // exige esta regla, no el servicio: la carga inicial de lotes puede no traerlo.
             'supplier_id' => [$this->excludeUnlessNewLot(), ...$this->activeOrCurrentRules('suppliers', 'supplier_id')],
             'expiry_date' => [$this->excludeUnlessNewLot(), 'bail', 'nullable', PlantDate::make(), 'after_or_equal:movement_date'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            // Una corrección sin motivo no se puede explicar después: ni revisarla ni deshacerla con el movimiento contrario.
+            'notes' => [Rule::requiredIf(fn (): bool => $this->needsReason()), 'nullable', 'string', 'max:2000'],
             'created_by' => ['prohibited'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'notes.required' => __(InventoryService::REASON_REQUIRED_MESSAGE),
+        ];
+    }
+
+    /**
+     * Toda salida a mano (la de producción la registra la orden) y toda entrada a un lote que ya existe corrigen el saldo.
+     * Una compra crea un lote nuevo y se explica sola: lleva proveedor y precio.
+     */
+    private function needsReason(): bool
+    {
+        return $this->input('type') === InventoryMovementType::Exit->value
+            || ($this->input('type') === InventoryMovementType::Entry->value && filled($this->input('batch_id')));
     }
 
     /** Una entrada sin lote elegido crea un lote nuevo, con número asignado por el sistema. */

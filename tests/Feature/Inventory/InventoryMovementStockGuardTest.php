@@ -47,6 +47,7 @@ function stockGuardMovementBody(object $test, array $override = []): array
         'type' => 'exit',
         'quantity' => '5',
         'movement_date' => plantToday(),
+        'notes' => 'Conteo físico',
     ], $override);
 }
 
@@ -104,3 +105,13 @@ it('rejects in the service an exit larger than the lot balance, even without the
 
     expectBatchUntouched($this->batch);
 });
+
+it('asks for the reason of a correction, an exit or an entry to a lot that already exists, and writes nothing', function (array $override): void {
+    $this->post(route('inventory-movements.store'), stockGuardMovementBody($this, ['notes' => '   ', ...$override]))
+        ->assertSessionHasErrors(['notes' => InventoryService::REASON_REQUIRED_MESSAGE]);
+
+    expectBatchUntouched($this->batch);
+})->with([
+    'salida' => [[]],
+    'entrada a un lote existente' => [['type' => 'entry', 'cost_price' => '10']],
+]);

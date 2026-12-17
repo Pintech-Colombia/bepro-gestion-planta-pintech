@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Enums\FinishedInventoryMovementReason;
 use App\Enums\InventoryMovementType;
 use App\Enums\SystemRole;
+use App\Services\InventoryService;
 use App\Support\EnumOptions;
+use Illuminate\Support\Arr;
 
 /*
  * Auditoría 3.6, PR 10 (PT-02): el servidor aceptaba una entrada manual con razón «Producción» (+50 unidades sin OP ni
@@ -69,7 +71,7 @@ it('offers in the drawer exactly the reasons the form request accepts', function
 
     $offered = $this->get(route('finished-inventory-movements.index'))->assertOk()->inertiaProps($prop);
 
-    expect($offered)->toBe(EnumOptions::for(
+    expect(array_map(fn (array $option): array => Arr::except($option, 'requires_note'), $offered))->toBe(EnumOptions::for(
         FinishedInventoryMovementReason::manualReasonsFor(InventoryMovementType::from($type)),
     ));
 
@@ -89,6 +91,31 @@ it('offers in the drawer exactly the reasons the form request accepts', function
         in_array($reason->value, $offeredValues, true)
             ? $response->assertJsonMissingValidationErrors(['reason'])
             : $response->assertJsonValidationErrors(['reason']);
+    }
+})->with([
+    'entrada' => ['entry', 'entryReasonOptions'],
+    'salida' => ['exit', 'exitReasonOptions'],
+]);
+
+it('asks for a note exactly with the reasons the drawer marks, and only an adjustment needs it', function (string $type, string $prop): void {
+    actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
+
+    $offered = $this->get(route('finished-inventory-movements.index'))->assertOk()->inertiaProps($prop);
+
+    foreach ($offered as $option) {
+        $post = fn (?string $notes) => $this->postJson(route('finished-inventory-movements.store'), [
+            'type' => $type,
+            'reason' => $option['value'],
+            'notes' => $notes,
+        ]);
+
+        expect($option['requires_note'])->toBe($option['value'] === 'adjustment');
+
+        $option['requires_note']
+            ? $post('   ')->assertJsonValidationErrors(['notes' => __(InventoryService::REASON_REQUIRED_MESSAGE)])
+            : $post(null)->assertJsonMissingValidationErrors(['notes']);
+
+        $post('Conteo')->assertJsonMissingValidationErrors(['notes']);
     }
 })->with([
     'entrada' => ['entry', 'entryReasonOptions'],
