@@ -22,6 +22,7 @@ use App\Models\Warehouse;
 use App\Services\DeactivationGuardService;
 use App\Services\Pricing\ProductLineTheoreticalCost;
 use App\Services\ProductionCostRecalculationService;
+use Carbon\CarbonInterface;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -230,10 +231,29 @@ it('costea el kilo a granel y con presentación con el ejemplo del alcance', fun
     ]);
     $presentation->id = 999;
 
-    $costs = app(ProductLineTheoreticalCost::class)->forLines([$bulk, $presentation]);
+    // Cuñete de 5 galones: granel 33.750 × 5 + envase 20.000 + etiqueta 1.000.
+    $pail = ProductVariant::create([
+        'product_id' => $this->white->id,
+        'code' => 'BL-CUN',
+        'unit_of_measure_id' => $this->liter->id,
+        'presentation_label' => 'Cuñete',
+        'presentation_value' => 5,
+        'is_active' => true,
+    ]);
+    DB::table('product_variants')->where('id', $pail->id)->update(['current_cost' => '189750']);
+    $pailLine = new FormulaDetail([
+        'product_id' => $this->white->id,
+        'costing_basis' => FormulaLineCostingBasis::Presentation,
+        'costing_variant_id' => $pail->id,
+    ]);
+    $pailLine->id = 1000;
+
+    $costs = app(ProductLineTheoreticalCost::class)->forLines([$bulk, $presentation, $pailLine]);
 
     expect($costs[$bulk->id])->toMatchArray(['cost_per_kg' => '9000.0000', 'bulk_per_kg' => '9000.0000', 'density' => '4.5000', 'density_source' => 'reference'])
-        ->and($costs[999])->toMatchArray(['cost_per_kg' => '11400.0000', 'bulk_per_kg' => '9000.0000', 'packaging_per_kg' => '2400.0000']);
+        ->and($costs[999])->toMatchArray(['cost_per_kg' => '11400.0000', 'bulk_per_kg' => '9000.0000', 'packaging_per_kg' => '2400.0000'])
+        // 189.750 × 1,20 ÷ (5 × 4,5 kg) = 10.120.
+        ->and($costs[1000])->toMatchArray(['cost_per_kg' => '10120.0000', 'bulk_per_kg' => '9000.0000', 'packaging_per_kg' => '1120.0000']);
 });
 
 it('sin peso de referencia usa la densidad de la última OP completada, y sin ninguna dice el motivo', function () {
@@ -243,13 +263,17 @@ it('sin peso de referencia usa la densidad de la última OP completada, y sin ni
     expect(app(ProductLineTheoreticalCost::class)->forLines([$line])[$line->id])
         ->toMatchArray(['cost_per_kg' => null, 'reason' => ProductLineTheoreticalCost::REASON_MISSING_DENSITY]);
 
-    $order = ProductionOrder::factory()->create([
+    $orderWeighing = fn (string $kilos, ProductionOrderStatus $status, ?CarbonInterface $completedAt): ProductionOrder => ProductionOrder::factory()->create([
         'product_id' => $this->white->id,
         'created_by' => $this->admin->id,
-        'status' => ProductionOrderStatus::Completed,
-        'kg_per_product_unit' => '4.0',
-        'completion_date' => now(),
+        'status' => $status,
+        'kg_per_product_unit' => $kilos,
+        'completion_date' => $completedAt,
     ]);
+    $order = $orderWeighing('4.0', ProductionOrderStatus::Completed, now());
+    // Ninguna de estas cuenta, aunque se crearon después: una se completó antes y la otra sigue en revisión.
+    $orderWeighing('5.0', ProductionOrderStatus::Completed, now()->subMonth());
+    $orderWeighing('6.0', ProductionOrderStatus::PendingReview, null);
 
     // 33.750 × 1,20 ÷ 4,0 = 10.125.
     expect(app(ProductLineTheoreticalCost::class)->forLines([$line->fresh()])[$line->id])
