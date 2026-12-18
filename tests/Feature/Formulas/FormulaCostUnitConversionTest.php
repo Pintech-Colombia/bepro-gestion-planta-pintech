@@ -126,6 +126,18 @@ it('al corregir la equivalencia de una unidad recalcula solo los productos cuya 
         ->and($other->fresh()->current_cost)->toBeNull();
 });
 
+it('al corregir la unidad en que se compra una materia prima recalcula aunque la línea esté en otra', function () {
+    $tinter = RawMaterial::factory()->create(['unit_of_measure_id' => $this->gallon->id, 'current_price' => 100000]);
+    ($this->formulaWith)([[$tinter, '1', $this->liter]]);
+    ($this->recalculate)();
+
+    $this->gallon->update(['to_liter_conversion' => 4]);
+
+    // 1 L = 0,25 gal a $100.000.
+    expect(app(ProductionCostRecalculationService::class)->recalculateForUnit((int) $this->gallon->id))->toBe(1)
+        ->and($this->product->fresh()->current_cost)->toBe('25000.0000');
+});
+
 // Un producto que no se puede costear (línea cargada sin validar, P-5) no frena el recorrido de los demás: queda en el
 // log (CodeRabbit y revisión final del PR 9; CL-07).
 it('un producto que no se puede costear no frena el recálculo de los demás y queda en el log', function () {

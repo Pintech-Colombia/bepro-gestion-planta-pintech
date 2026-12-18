@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\FormulaLineCostingBasis;
 use App\Enums\ProductionOrderStatus;
+use App\Jobs\RecalculateProductDependentCosts;
 use App\Models\FinishedInventoryMovement;
 use App\Models\FinishedProductBatch;
 use App\Models\Formula;
@@ -20,6 +22,7 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;
 
 // Costo de traslado del lote de PT: al completar la OP, el lote guarda su costo por unidad con el CIF del producto (la
@@ -221,3 +224,28 @@ it('si el costo por unidad con CIF no cabe, el aviso nombra la presentación y l
 
     expect(FinishedProductBatch::query()->where('production_order_id', $this->order->id)->exists())->toBeFalse();
 });
+
+// El lote completado pasa a ser el «último lote» del producto, y su peso por unidad mueve el costo de los que lo llevan en
+// su fórmula (P13). Con un peso de referencia, el lote no cambia nada.
+it('al completar encola el recálculo de los productos que llevan este en su fórmula, si no tiene peso de referencia', function (?string $referenceKg, int $jobs) {
+    $this->product->update(['reference_kg_per_product_unit' => $referenceKg]);
+    $kg = UnitOfMeasure::factory()->create(['to_kg_conversion' => 1]);
+    $formula = Formula::factory()->create(['is_price_reference' => true, 'created_by' => $this->admin->id]);
+    FormulaDetail::create([
+        'formula_id' => $formula->id,
+        'product_id' => $this->product->id,
+        'costing_basis' => FormulaLineCostingBasis::Bulk,
+        'quantity' => 1,
+        'unit_of_measure_id' => $kg->id,
+    ]);
+    $plan = transferCostPlanFor($this->order, $this->gallon);
+    Queue::fake();
+
+    completeWithPackaging($this->order, $this->detail, [['id' => $plan->id, 'actual_units' => 10]]);
+
+    expect(Queue::pushed(RecalculateProductDependentCosts::class, fn (RecalculateProductDependentCosts $job): bool => $job->productId === $this->product->id))
+        ->toHaveCount($jobs);
+})->with([
+    'sin peso de referencia' => [null, 1],
+    'con peso de referencia' => ['4.5', 0],
+]);

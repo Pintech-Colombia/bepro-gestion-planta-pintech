@@ -342,6 +342,35 @@ it('cambiar el peso de referencia del blanco recalcula RAL 7016', function () {
     expect($this->ral->fresh()->current_cost)->toBe('44300.0000');
 });
 
+it('un cambio en el envase de la presentación con que se costea el blanco llega a RAL 7016', function (Closure $change) {
+    $container = fn (string $price): RawMaterial => RawMaterial::factory()->create([
+        'category_id' => RawMaterialCategory::factory()->container(),
+        'current_price' => $price,
+    ]);
+    $can = $container('9000');
+    // Granel 33.750 + envase 9.000 = 42.750: el costo que ya tiene.
+    $this->whiteGallon->update(['package_raw_material_id' => $can->id]);
+    ralWithWhite('presentation', $this->whiteGallon->id);
+    expect($this->ral->fresh()->current_cost)->toBe('54200.0000');
+
+    $change->call($this, $can, $container);
+
+    // 33.750 + 11.250 = 45.000 → × 1,20 ÷ 4,5 = 12.000 por kg → 3 × 12.000 + 20.000.
+    expect($this->whiteGallon->fresh()->current_cost)->toBe('45000.0000')
+        ->and($this->ral->fresh()->current_cost)->toBe('56000.0000');
+})->with([
+    'cambia su precio' => [function (RawMaterial $can): void {
+        $can->update(['current_price' => '11250']);
+        app(ProductionCostRecalculationService::class)->recalculateForRawMaterial($can->id);
+    }],
+    'se edita la presentación y lleva otro' => [function (RawMaterial $can, Closure $container): void {
+        $this->patch(route('products.variants.update', [$this->white, $this->whiteGallon]), [
+            ...$this->whiteGallon->only(['code', 'presentation_label', 'presentation_value']),
+            'package_raw_material_id' => $container('11250')->id,
+        ])->assertSessionHasNoErrors();
+    }],
+]);
+
 it('si una línea no se puede costear, el producto conserva su costo', function () {
     ralWithWhite();
     $this->white->update(['reference_kg_per_product_unit' => null]);
