@@ -469,6 +469,18 @@ test('the order pdf shows formula instructions, density per gallon, solids and e
         ->toContain('ENVASES USADOS');
 });
 
+test('the order pdf and excel print each quality result in its own box', function () {
+    [$order, $user] = createExportTestDependencies();
+    $order->update(['grinding_hg' => '7.1', 'quality_solids' => '64.2', 'viscosity_ku' => '101.5']);
+
+    $this->actingAs($user);
+    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $boxes = ['MOLIENDA (HG)', '7,1', 'TIEMPO TOTAL MOLIENDA', 'SÓLIDOS (%)', '64,2', 'VISCOSIDAD A 25 °C (KU)', '101,5', 'AJUSTES PARA LA VISCOSIDAD'];
+
+    $this->view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->assertSeeTextInOrder($boxes);
+    $this->view('excel.production-order', ['order' => $payload])->assertSeeTextInOrder($boxes);
+});
+
 test('the order pdf in review answers spillage, totals the added quantity and lists used packaging without a trailing comma', function () {
     [$order, $user] = createExportTestDependencies();
 

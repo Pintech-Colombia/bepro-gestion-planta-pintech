@@ -17,6 +17,9 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\QualityInspectionCertificateService;
 use Database\Seeders\RolePermissionSeeder;
+use Endroid\QrCode\ErrorCorrectionLevel;
+use Endroid\QrCode\QrCode as QrCodeImage;
+use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -275,6 +278,34 @@ test('admin can download qr image for inactive qr code', function () {
         ->get(route('qr-codes.qr-image', $qrCode))
         ->assertSuccessful()
         ->assertHeader('Content-Type', 'image/png');
+});
+
+// El QR queda impreso y pegado en el envase: se dibuja aquí el de su dirección (`landingUrl()`, probada en
+// QrHostTest) y se compara con el descargado. Solo la franja de arriba, fuera del logo: cambiarlo no cambia a dónde lleva.
+test('the qr image leads to the public page of its lot', function () {
+    $user = adminUser();
+    $qrCode = createQrFixture(['created_by' => $user->id]);
+    $topStrip = function (string $png): string {
+        $image = imagecreatefromstring($png);
+        $strip = imagecrop($image, ['x' => 0, 'y' => 0, 'width' => imagesx($image), 'height' => 60]);
+        $pixels = '';
+        for ($y = 0; $y < 60; $y++) {
+            for ($x = 0; $x < imagesx($strip); $x++) {
+                $pixels .= imagecolorsforindex($strip, imagecolorat($strip, $x, $y))['red'] > 127 ? '1' : '0';
+            }
+        }
+
+        return $pixels;
+    };
+    $drawn = fn (string $url): string => $topStrip((new PngWriter)->write(
+        new QrCodeImage(data: $url, errorCorrectionLevel: ErrorCorrectionLevel::High, size: 300, margin: 10),
+    )->getString());
+
+    $downloaded = $topStrip($this->actingAs($user)->get(route('qr-codes.qr-image', $qrCode))->assertSuccessful()->getContent());
+
+    expect($downloaded === $drawn($qrCode->landingUrl()))->toBeTrue()
+        // La franja sí distingue una dirección de otra.
+        ->and($downloaded === $drawn(QrCode::landingUrlFor(QrCode::newToken())))->toBeFalse();
 });
 
 test('admin can download old document version', function () {
