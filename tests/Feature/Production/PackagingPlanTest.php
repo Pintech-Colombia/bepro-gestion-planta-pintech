@@ -185,6 +185,42 @@ test('admin can add a packaging plan to a pending review order', function () {
     ]);
 });
 
+test('rejects a presentation that cannot be packed in this order', function (Closure $payload, string $field) {
+    $this->productionOrder->update(['status' => ProductionOrderStatus::InProgress]);
+
+    $this->post(route('production-orders.packaging-plans.store', $this->productionOrder), [
+        'product_variant_id' => $this->variant->id,
+        'planned_units' => 10,
+        ...$payload->call($this),
+    ])->assertSessionHasErrors($field);
+
+    $this->assertDatabaseEmpty('production_order_packaging_plan');
+})->with([
+    'de otro producto' => [fn (): array => ['product_variant_id' => ProductVariant::factory()->create(['is_active' => true])->id], 'product_variant_id'],
+    'inactiva' => [function (): array {
+        $this->variant->update(['is_active' => false]);
+
+        return [];
+    }, 'product_variant_id'],
+    'sin unidades' => [fn (): array => ['planned_units' => 0], 'planned_units'],
+]);
+
+test('deletes only the chosen presentation, and never one of another order', function () {
+    $this->productionOrder->update(['status' => ProductionOrderStatus::InProgress]);
+    $otherOrder = $this->productionOrder->replicate(['order_number', 'lot_number'])
+        ->fill(['order_number' => 'OP-002', 'lot_number' => $this->productionOrder->lot_number + 1]);
+    $otherOrder->save();
+    $removed = ProductionOrderPackagingPlan::createForVariant($this->productionOrder->id, $this->variant->id, 10);
+    $kept = ProductionOrderPackagingPlan::createForVariant($this->productionOrder->id, $this->variantCunete->id, 2);
+    $foreign = ProductionOrderPackagingPlan::createForVariant($otherOrder->id, $this->variant->id, 10);
+
+    $this->delete(route('production-orders.packaging-plans.destroy', [$this->productionOrder, $foreign]))->assertNotFound();
+    $this->delete(route('production-orders.packaging-plans.destroy', [$this->productionOrder, $removed]))
+        ->assertRedirect(route('production-orders.show', $this->productionOrder));
+
+    expect(ProductionOrderPackagingPlan::query()->orderBy('id')->pluck('id')->all())->toBe([$kept->id, $foreign->id]);
+});
+
 test('cannot delete a packaging plan from a pending order', function () {
     $plan = ProductionOrderPackagingPlan::create([
         'production_order_id' => $this->productionOrder->id,

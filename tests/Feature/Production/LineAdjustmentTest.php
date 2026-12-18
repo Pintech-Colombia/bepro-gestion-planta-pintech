@@ -130,22 +130,60 @@ test('operator cannot add a line adjustment to a pending review order', function
     $this->assertDatabaseEmpty('production_order_line_adjustments');
 });
 
-test('admin can add a line adjustment to a pending review order', function () {
-    $this->productionOrder->update(['status' => ProductionOrderStatus::PendingReview]);
+test('a line adjustment keeps what was typed and who added it', function (ProductionOrderStatus $status) {
+    $this->productionOrder->update(['status' => $status]);
+    // No quien creó la orden.
+    $reviewer = User::factory()->create(['email_verified_at' => now()]);
+    $reviewer->assignRole('admin');
 
-    $data = [
+    $this->actingAs($reviewer)->post(route('production-orders.line-adjustments.store', $this->productionOrder), [
         'raw_material_id' => $this->rawMaterial->id,
-        'quantity' => 5.5,
+        'quantity' => '5.5',
         'reason' => 'Viscosity correction',
-    ];
+        'notes' => 'Some extra notes',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('production-orders.show', $this->productionOrder));
 
-    $response = $this->post(route('production-orders.line-adjustments.store', $this->productionOrder), $data);
+    expect(ProductionOrderLineAdjustment::query()->sole())
+        ->production_order_id->toBe($this->productionOrder->id)
+        ->raw_material_id->toBe($this->rawMaterial->id)
+        ->quantity->toBe('5.5000')
+        ->reason->toBe('Viscosity correction')
+        ->notes->toBe('Some extra notes')
+        ->created_by->toBe($reviewer->id);
+})->with([ProductionOrderStatus::InProgress, ProductionOrderStatus::PendingReview]);
 
-    $response->assertRedirect();
-    $this->assertDatabaseHas('production_order_line_adjustments', [
-        'production_order_id' => $this->productionOrder->id,
+test('rejects a line adjustment with an inactive raw material', function () {
+    $this->productionOrder->update(['status' => ProductionOrderStatus::InProgress]);
+    $this->rawMaterial->update(['is_active' => false]);
+
+    $this->post(route('production-orders.line-adjustments.store', $this->productionOrder), [
         'raw_material_id' => $this->rawMaterial->id,
+        'quantity' => '5.5',
+        'reason' => 'Viscosity correction',
+    ])->assertSessionHasErrors('raw_material_id');
+
+    $this->assertDatabaseEmpty('production_order_line_adjustments');
+});
+
+test('deletes only the chosen line adjustment, and never one of another order', function () {
+    $this->productionOrder->update(['status' => ProductionOrderStatus::InProgress]);
+    $otherOrder = $this->productionOrder->replicate(['order_number', 'lot_number'])
+        ->fill(['order_number' => 'OP-002', 'lot_number' => $this->productionOrder->lot_number + 1]);
+    $otherOrder->save();
+    $adjustmentOf = fn (ProductionOrder $order): ProductionOrderLineAdjustment => ProductionOrderLineAdjustment::create([
+        'production_order_id' => $order->id,
+        'raw_material_id' => $this->rawMaterial->id,
+        'quantity' => '5.5',
+        'reason' => 'Test',
+        'created_by' => $this->user->id,
     ]);
+    [$removed, $kept, $foreign] = [$adjustmentOf($this->productionOrder), $adjustmentOf($this->productionOrder), $adjustmentOf($otherOrder)];
+
+    $this->delete(route('production-orders.line-adjustments.destroy', [$this->productionOrder, $foreign]))->assertNotFound();
+    $this->delete(route('production-orders.line-adjustments.destroy', [$this->productionOrder, $removed]))
+        ->assertRedirect(route('production-orders.show', $this->productionOrder));
+
+    expect(ProductionOrderLineAdjustment::query()->orderBy('id')->pluck('id')->all())->toBe([$kept->id, $foreign->id]);
 });
 
 test('cannot delete a line adjustment from a pending order', function () {

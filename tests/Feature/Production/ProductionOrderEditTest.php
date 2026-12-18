@@ -182,6 +182,37 @@ it('saves nothing when the new plan lacks raw material until the shortage is acc
     expect($order->fresh()->formula_id)->toBe($this->real->id);
 });
 
+it('plans again with the stock of the new warehouse when only the warehouse changes', function () {
+    $order = editPendingOrder();
+    expect($order->details()->sole()->unit_cost)->toBe('500.0000');
+    $warehouse = fn (string $name): Warehouse => Warehouse::create(['name' => $name, 'city' => 'Neiva', 'type' => 'factory', 'is_active' => true]);
+    [$stocked, $empty] = [$warehouse('Planta Neiva'), $warehouse('Planta vacía')];
+    InventoryBatch::create([
+        'raw_material_id' => $this->pigment->id,
+        'warehouse_id' => $stocked->id,
+        'initial_quantity' => 100,
+        'remaining_quantity' => 100,
+        'unit_price' => 800,
+        'entry_date' => now(),
+    ]);
+
+    // Sin existencias allá: avisa y no guarda nada.
+    $this->from(route('production-orders.edit', $order))
+        ->put(route('production-orders.update', $order), editPayload($order, ['warehouse_id' => $empty->id]))
+        ->assertInertiaFlash('stockShortages.0.code', 'S-4');
+    expect($order->fresh()->warehouse_id)->toBe($this->factory->id);
+
+    $this->put(route('production-orders.update', $order), editPayload($order, ['warehouse_id' => $stocked->id]))
+        ->assertSessionHasNoErrors();
+
+    // 1 kg × 10 gal de S-4, al precio del lote de la bodega nueva.
+    expect($order->fresh()->warehouse_id)->toBe($stocked->id)
+        ->and($order->details()->sole())
+        ->planned_quantity->toBe('10.0000')
+        ->unit_cost->toBe('800.0000')
+        ->total_cost->toBe('8000.0000');
+});
+
 it('saves the date, color and notes without asking for the formula to be active when the plan does not change', function () {
     $order = editPendingOrder();
     $this->simulation->update(['is_active' => false]);
