@@ -124,6 +124,7 @@ class RegisterShrinkWrapAction
             $rawMaterialIds->each(fn (int $id) => $this->alertService->evaluateLowStock($id));
 
             return $shrinkWrap;
-        });
+            // Consume lotes como una OP y se puede cruzar con un movimiento manual igual que ella: también se repite solo.
+        }, attempts: 3);
     }
 }

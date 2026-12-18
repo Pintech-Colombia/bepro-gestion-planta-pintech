@@ -437,6 +437,17 @@ it('two open orders cannot plan together more kilos than the remnant has', funct
         ->and(RemnantConsumption::query()->planned()->sum('quantity_kg'))->toEqual(50);
 });
 
+it('an order in review keeps its planned kilos reserved', function () {
+    $other = otherOpenOrder($this, ProductionOrderStatus::InProgress);
+    planRemnant($this, $other, $this->remnant, 30)->assertSessionHasNoErrors();
+    inReview($other);
+
+    planRemnant($this, $this->targetOrder, $this->remnant, '20.0001')
+        ->assertSessionHasErrors(['quantity_kg' => 'No hay suficiente saldo libre. Libre: 20 kg.']);
+
+    expect(collect(offeredRemnants($this, $this->targetOrder))->pluck('available_quantity_kg', 'id')->get($this->remnant->id))->toBe('20.0000');
+});
+
 it('a cancelled order frees what it had planned', function () {
     $other = otherOpenOrder($this);
     planRemnant($this, $other, $this->remnant, 50)->assertSessionHasNoErrors();
@@ -457,6 +468,12 @@ it('offers the free kilos and leaves out the remnants with nothing free', functi
     expect($remnants)->toHaveCount(1)
         ->and($remnants[0]['id'])->toBe($this->remnant->id)
         ->and($remnants[0]['available_quantity_kg'])->toBe('30.0000');
+});
+
+it('does not offer remnants of another warehouse', function () {
+    $this->remnant2->update(['warehouse_id' => Warehouse::factory()->factory()->create()->id]);
+
+    expect(array_column(offeredRemnants($this, $this->targetOrder), 'id'))->toBe([$this->remnant->id]);
 });
 
 it('offers every remnant of the warehouse, oldest first, with no cut at 50', function () {

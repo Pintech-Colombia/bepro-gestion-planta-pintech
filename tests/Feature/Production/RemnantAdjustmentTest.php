@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Production\CorrectRemnantAction;
+use App\Actions\Production\PlanRemnantConsumptionAction;
 use App\Actions\Production\WriteOffRemnantAction;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
@@ -106,8 +107,8 @@ it('pide una nota de 10 a 1.000 caracteres para dar de baja', function (?string 
     'muy larga' => [str_repeat('a', 1001)],
 ]);
 
-it('no da de baja un saldo que una orden abierta tiene planeado, y nombra la orden', function () {
-    $line = adjustmentPlannedLine($this, '12');
+it('no da de baja un saldo que una orden abierta tiene planeado, y nombra la orden', function (ProductionOrderStatus $status) {
+    $line = adjustmentPlannedLine($this, '12', $status);
 
     $this->actingAs($this->admin)
         ->post(route('production.remnants.write-off', $this->remnant), ['notes' => 'Se dañó con agua'])
@@ -117,7 +118,7 @@ it('no da de baja un saldo que una orden abierta tiene planeado, y nombra la ord
 
     expect($this->remnant->fresh()->available_quantity_kg)->toBe('50.0000')
         ->and(ProductionRemnantMovement::count())->toBe(0);
-});
+})->with([ProductionOrderStatus::Pending, ProductionOrderStatus::InProgress, ProductionOrderStatus::PendingReview]);
 
 it('lo planeado en una orden cancelada o completada no impide la baja', function (ProductionOrderStatus $status) {
     adjustmentPlannedLine($this, '12', $status);
@@ -300,19 +301,22 @@ it('si la corrección llega primero, la orden que se completa después descuenta
         ->and($this->remnant->movements()->orderByDesc('id')->value('balance_after_kg'))->toBe('5.0000');
 });
 
-it('bloquea la fila del saldo al dar de baja y al corregir', function (string $action) {
+it('bloquea la fila del saldo al dar de baja, al corregir y al planearlo en una orden', function (string $action) {
+    $order = ProductionOrder::factory()->create(['status' => ProductionOrderStatus::InProgress, 'warehouse_id' => $this->remnant->warehouse_id]);
     $queries = [];
     DB::listen(function ($query) use (&$queries): void {
         $queries[] = strtolower($query->sql);
     });
 
-    $movement = $action === 'baja'
-        ? app(WriteOffRemnantAction::class)->execute($this->remnant, 'Se dañó con agua', $this->admin)
-        : app(CorrectRemnantAction::class)->execute($this->remnant, '40', 'Se pesó de nuevo', $this->admin);
+    $saved = match ($action) {
+        'baja' => app(WriteOffRemnantAction::class)->execute($this->remnant, 'Se dañó con agua', $this->admin),
+        'corrección' => app(CorrectRemnantAction::class)->execute($this->remnant, '40', 'Se pesó de nuevo', $this->admin),
+        'planear' => app(PlanRemnantConsumptionAction::class)->execute($this->remnant, $order, '10', $this->admin),
+    };
 
-    expect($movement->exists)->toBeTrue()
+    expect($saved->exists)->toBeTrue()
         ->and(collect($queries)->contains(fn (string $sql): bool => str_contains($sql, 'from "production_remnants"') && str_contains($sql, 'for update')))->toBeTrue();
-})->with(['baja', 'corrección'])
+})->with(['baja', 'corrección', 'planear'])
     ->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
 // --- Permisos ---

@@ -93,7 +93,9 @@ class InventoryService
             $this->evaluateAlertsAfterMovement($rawMaterialId, $batchId);
 
             return $movement;
-        });
+            // Este movimiento aparta la materia prima y después el lote; completar una OP, al revés. Si coinciden, PostgreSQL
+            // cancela uno de los dos: se repite solo, como ya hace la OP, en vez de mostrar un error 500.
+        }, attempts: 3);
     }
 
     /**
