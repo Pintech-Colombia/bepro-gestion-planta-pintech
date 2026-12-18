@@ -93,6 +93,49 @@ test('it creates a low stock alert when available stock is at or below minimum',
         ->and($alert->message)->toBe("{$rawMaterial->code}: stock bajo (1.200,5 / mínimo 2.000)");
 });
 
+test('it raises the low stock alert from the minimum down, and as high when nothing is left', function (string $minimum, string $stock, ?AlertSeverity $severity): void {
+    $rawMaterial = createRawMaterialForAlerts(['minimum_stock' => $minimum]);
+    InventoryBatch::factory()->create([
+        'raw_material_id' => $rawMaterial->id,
+        'initial_quantity' => '20',
+        'remaining_quantity' => $stock,
+    ]);
+
+    $this->alertService->evaluateLowStock((int) $rawMaterial->id);
+
+    expect(Alert::query()->first()?->severity)->toBe($severity);
+})->with([
+    'apenas por encima del mínimo' => ['10', '10.0001', null],
+    'justo en el mínimo' => ['10', '10', AlertSeverity::Medium],
+    'sin existencias' => ['10', '0', AlertSeverity::High],
+    'sin mínimo definido no avisa' => ['0', '0', null],
+]);
+
+test('a repeated alert is updated instead of duplicated, and a resolved one is not reopened', function (): void {
+    $rawMaterial = createRawMaterialForAlerts(['minimum_stock' => 10]);
+    $batch = InventoryBatch::factory()->create([
+        'raw_material_id' => $rawMaterial->id,
+        'initial_quantity' => '20',
+        'remaining_quantity' => '8',
+    ]);
+    $this->alertService->evaluateLowStock((int) $rawMaterial->id);
+
+    $batch->update(['remaining_quantity' => '0']);
+    $this->alertService->evaluateLowStock((int) $rawMaterial->id);
+
+    $alert = Alert::query()->sole();
+    expect($alert->severity)->toBe(AlertSeverity::High)
+        ->and($alert->message)->toBe("{$rawMaterial->code}: stock bajo (0 / mínimo 10)");
+
+    // Alguien la resolvió y el problema sigue: se avisa de nuevo y la resuelta queda como estaba.
+    $this->alertService->resolve($alert, (int) $this->admin->id);
+    $batch->update(['remaining_quantity' => '3']);
+    $this->alertService->evaluateLowStock((int) $rawMaterial->id);
+
+    expect($alert->fresh()->message)->toBe("{$rawMaterial->code}: stock bajo (0 / mínimo 10)")
+        ->and(Alert::query()->where('is_resolved', false)->sole()->message)->toBe("{$rawMaterial->code}: stock bajo (3 / mínimo 10)");
+});
+
 test('it auto resolves low stock alert when stock recovers', function (): void {
     $rawMaterial = createRawMaterialForAlerts(['minimum_stock' => 10]);
 
@@ -181,6 +224,24 @@ test('it measures the expiry window from the plant day', function (string $expir
     'un día después del umbral' => ['2026-10-29', null, null],
 ]);
 
+test('it closes the expiry alert when the reason is gone', function (Closure $change): void {
+    $rawMaterial = createRawMaterialForAlerts(['alert_days_before_expiry' => 30]);
+    $batch = InventoryBatch::factory()->create([
+        'raw_material_id' => $rawMaterial->id,
+        'expiry_date' => now()->addDays(10)->toDateString(),
+    ]);
+    $this->alertService->evaluateBatchExpiry((int) $batch->id);
+    expect(Alert::query()->sole()->is_resolved)->toBeFalse();
+
+    $change($rawMaterial, $batch);
+    $this->artisan('alerts:check-expiry')->assertSuccessful();
+
+    expect(Alert::query()->sole()->is_resolved)->toBeTrue();
+})->with([
+    'se corrige la fecha del lote' => [fn (RawMaterial $rawMaterial, InventoryBatch $batch) => $batch->update(['expiry_date' => now()->addDays(60)->toDateString()])],
+    'se desactiva la materia prima' => [fn (RawMaterial $rawMaterial, InventoryBatch $batch) => $rawMaterial->update(['is_active' => false])],
+]);
+
 test('it does not create price variation alert when threshold is not configured', function (): void {
     $rawMaterial = createRawMaterialForAlerts([
         'price_variation_threshold' => null,
@@ -206,6 +267,20 @@ test('it creates price variation alert only for materials with configured thresh
 })->with([
     'sube' => ['1500.6000', '+20% ($1.250,5 → $1.500,6)'],
     'baja' => ['1000.4000', '-20% ($1.250,5 → $1.000,4)'],
+]);
+
+test('it alerts of a price variation above the threshold, and as high from twice the threshold', function (string $newPrice, ?AlertSeverity $severity): void {
+    $rawMaterial = createRawMaterialForAlerts(['price_variation_threshold' => 5]);
+
+    $this->alertService->evaluatePriceVariation($rawMaterial, '100', $newPrice);
+
+    expect(Alert::query()->first()?->severity)->toBe($severity);
+})->with([
+    'justo en el umbral' => ['105', null],
+    'apenas por encima' => ['105.01', AlertSeverity::Medium],
+    'apenas por debajo del doble' => ['109.99', AlertSeverity::Medium],
+    'justo en el doble' => ['110', AlertSeverity::High],
+    'baja al doble' => ['90', AlertSeverity::High],
 ]);
 
 test('it creates price variation alert via async job when reference price changes', function (): void {
@@ -295,10 +370,20 @@ test('admin can view alerts index and resolve an alert', function (): void {
         ->patch(route('alerts.resolve', $alert))
         ->assertRedirect();
 
-    $alert->refresh();
+    $resolved = $alert->fresh();
 
-    expect($alert->is_resolved)->toBeTrue()
-        ->and($alert->resolved_by)->toBe($this->admin->id);
+    expect($resolved->is_resolved)->toBeTrue()
+        ->and($resolved->resolved_by)->toBe($this->admin->id)
+        ->and($resolved->resolved_at)->not->toBeNull();
+
+    // Otra persona con la pantalla sin actualizar: queda quien la resolvió primero, y cuándo.
+    $this->travel(1)->hours();
+    $this->actingAs($this->productionUser)
+        ->patch(route('alerts.resolve', $alert))
+        ->assertRedirect();
+
+    expect($alert->fresh()->resolved_by)->toBe($this->admin->id)
+        ->and($alert->fresh()->resolved_at->equalTo($resolved->resolved_at))->toBeTrue();
 });
 
 // Producción resuelve desde el 2026-12-01: marca como registrados los avisos de SICOQ.

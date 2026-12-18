@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
+use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\Alert;
 use App\Models\RawMaterial;
@@ -72,6 +73,21 @@ it('defaults to showing active unresolved alerts when no status filter is provid
             ->has('severityOptions', 3)
             ->where('filters.status', 'active')
     );
+});
+
+it('lists the newest first and offers to resolve only an active alert to who can resolve it', function (): void {
+    $newestFirst = [$this->alertResolvedPriceLow->id, $this->alertUnresolvedExpiryMed->id, $this->alertUnresolvedStockHigh->id];
+    $viewer = userWithPermissions([Permission::AlertsView, Permission::RawMaterialsView, Permission::CostsView]);
+
+    foreach ([[$this->admin, [false, true, true]], [$viewer, [false, false, false]]] as [$user, $canResolve]) {
+        actingAs($user);
+
+        get(route('alerts.index', ['status' => 'all']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('alerts.data', fn ($alerts) => collect($alerts)->pluck('id')->all() === $newestFirst
+                    && collect($alerts)->pluck('can.resolve')->all() === $canResolve));
+    }
 });
 
 it('filters alerts by status resolved', function (): void {
