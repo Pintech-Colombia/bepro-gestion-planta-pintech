@@ -122,8 +122,9 @@ test('admin can create user with is_active = true', function () {
             'name' => 'Usuario Activo',
             'email' => 'activo@test.com',
             'phone' => '3001234567',
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'job_title' => 'Operario de mezcla',
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
             'role' => SystemRole::Operator->value,
             'is_active' => true,
         ])
@@ -133,8 +134,10 @@ test('admin can create user with is_active = true', function () {
     $this->assertDatabaseHas('users', [
         'email' => 'activo@test.com',
         'phone' => '3001234567',
+        'job_title' => 'Operario de mezcla',
         'is_active' => true,
     ]);
+    expect(Hash::check('Una-Clave-Nueva-2026', User::query()->where('email', 'activo@test.com')->value('password')))->toBeTrue();
 
     $log = Activity::query()->where('event', 'role_changed')->sole();
 
@@ -142,6 +145,21 @@ test('admin can create user with is_active = true', function () {
         ->and($log->subject_id)->toBe(User::query()->where('email', 'activo@test.com')->value('id'))
         ->and($log->causer_id)->toBe($admin->id)
         ->and($log->properties->all())->toBe(['old_role' => null, 'new_role' => SystemRole::Operator->value, 'source' => null]);
+});
+
+test('a user is not created when the password confirmation does not match', function () {
+    $this->actingAs(userWithRole(SystemRole::Admin))
+        ->post(route('users.store'), [
+            'name' => 'Usuario Sin Confirmar',
+            'email' => 'sinconfirmar@test.com',
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Otra-Clave-2026',
+            'role' => SystemRole::Operator->value,
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('password');
+
+    $this->assertDatabaseMissing('users', ['email' => 'sinconfirmar@test.com']);
 });
 
 test('admin can create user with is_active = false', function () {
@@ -182,6 +200,7 @@ test('admin can update user is_active from true to false', function () {
             'name' => $target->name,
             'email' => $target->email,
             'phone' => '3001112222',
+            'job_title' => 'Jefe de bodega',
             'role' => SystemRole::Operator->value,
             'is_active' => false,
         ])
@@ -191,6 +210,7 @@ test('admin can update user is_active from true to false', function () {
     $this->assertDatabaseHas('users', [
         'id' => $target->id,
         'phone' => '3001112222',
+        'job_title' => 'Jefe de bodega',
         'is_active' => false,
     ]);
 });
@@ -769,9 +789,30 @@ test('the users index only offers the row actions the policy allows', function (
                 && $rowCan($users, $superAdmin) === ['update' => true, 'delete' => false]));
 });
 
+test('editing a user without users.manage_roles cannot change the role', function () {
+    $editor = userWithPermissions(array_filter(Permission::cases(), fn (Permission $permission): bool => $permission !== Permission::UsersManageRoles));
+    $target = userWithRole(SystemRole::Operator);
+    $update = fn (SystemRole $role) => $this->actingAs($editor)->put(route('users.update', $target), [
+        'name' => 'Nombre nuevo',
+        'email' => $target->email,
+        'role' => $role->value,
+        'is_active' => true,
+    ]);
+
+    $update(SystemRole::Production)->assertForbidden();
+    expect($target->fresh()->getRoleNames()->all())->toBe([SystemRole::Operator->value])
+        ->and($target->fresh()->name)->toBe($target->name);
+
+    // Con el mismo rol sí guarda lo demás.
+    $update(SystemRole::Operator)->assertRedirect(route('users.index'));
+    expect($target->fresh()->name)->toBe('Nombre nuevo');
+});
+
 test('the last active super-admin cannot be deactivated or demoted', function () {
     $activeSuperAdmin = User::factory()->create(['is_active' => true]);
     $activeSuperAdmin->assignRole('super-admin');
+    // Uno desactivado no cuenta: no puede entrar a recuperar el acceso.
+    User::factory()->create(['is_active' => false])->assignRole(SystemRole::SuperAdmin->value);
 
     $this->actingAs(holderOfEveryPermission())
         ->put(route('users.update', $activeSuperAdmin), [

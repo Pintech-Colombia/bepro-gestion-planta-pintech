@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Features;
 use Spatie\Activitylog\Models\Activity;
 
@@ -64,8 +66,8 @@ test('password can be reset with valid token', function () {
         $response = $this->post(route('password.update'), [
             'token' => $notification->token,
             'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
         ]);
 
         $response
@@ -75,6 +77,8 @@ test('password can be reset with valid token', function () {
         return true;
     });
 
+    expect(Hash::check('Una-Clave-Nueva-2026', $user->fresh()->password))->toBeTrue();
+
     $log = Activity::query()->where('event', 'password_reset')->sole();
 
     // Queda que se restableció y de quién, nunca la contraseña ni su hash.
@@ -82,6 +86,19 @@ test('password can be reset with valid token', function () {
         ->and($log->log_name)->toBe('usuarios')
         ->and($log->properties->keys()->all())->toBe(['email', 'ip', 'user_agent'])
         ->and($log->properties->toJson())->not->toContain($user->fresh()->password);
+});
+
+test('password is not reset when the confirmation does not match', function () {
+    $user = User::factory()->create();
+
+    $this->post(route('password.update'), [
+        'token' => Password::broker()->createToken($user),
+        'email' => $user->email,
+        'password' => 'Una-Clave-Nueva-2026',
+        'password_confirmation' => 'Otra-Clave-2026',
+    ])->assertSessionHasErrors('password');
+
+    expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
 });
 
 test('password cannot be reset with invalid token', function () {
