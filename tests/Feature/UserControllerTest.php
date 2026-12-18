@@ -137,7 +137,10 @@ test('admin can create user with is_active = true', function () {
         'job_title' => 'Operario de mezcla',
         'is_active' => true,
     ]);
-    expect(Hash::check('Una-Clave-Nueva-2026', User::query()->where('email', 'activo@test.com')->value('password')))->toBeTrue();
+    $created = User::query()->where('email', 'activo@test.com')->sole();
+    expect(Hash::check('Una-Clave-Nueva-2026', $created->password))->toBeTrue()
+        // Lo crea un administrador, que responde por el correo.
+        ->and($created->email_verified_at)->not->toBeNull();
 
     $log = Activity::query()->where('event', 'role_changed')->sole();
 
