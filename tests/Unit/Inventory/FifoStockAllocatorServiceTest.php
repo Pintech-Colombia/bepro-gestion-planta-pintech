@@ -105,9 +105,9 @@ test('it consumes tracked raw material across fifo batches', function () {
         errorKey: 'ingredients'
     );
 
-    expect((float) $cost)->toBe(350.0)
-        ->and((float) $oldestBatch->refresh()->remaining_quantity)->toBe(0.0)
-        ->and((float) $newestBatch->refresh()->remaining_quantity)->toBe(25.0);
+    expect($cost)->toBe('350.0000')
+        ->and($oldestBatch->refresh()->remaining_quantity)->toBe('0.0000')
+        ->and($newestBatch->refresh()->remaining_quantity)->toBe('25.0000');
 
     expect(InventoryMovement::query()->where('raw_material_id', $rawMaterial->id)->count())->toBe(2);
 });
@@ -146,13 +146,13 @@ test('it consumes untracked raw material without requiring batches', function ()
         errorKey: 'ingredients'
     );
 
-    expect((float) $cost)->toBe(100.0);
+    expect($cost)->toBe('100.0000');
 
     $movement = InventoryMovement::query()->where('raw_material_id', $rawMaterial->id)->sole();
 
     expect($movement->batch_id)->toBeNull()
-        ->and((float) $movement->quantity)->toBe(12.5)
-        ->and((float) $movement->cost_price)->toBe(8.0);
+        ->and($movement->quantity)->toBe('12.5000')
+        ->and($movement->cost_price)->toBe('8.0000');
 });
 
 // Sin una transacción de quien llama: los lotes que sí alcanzaban no pueden quedar descontados.
@@ -185,7 +185,8 @@ test('it estimates weighted average unit cost from available fifo batches', func
         requiredQuantity: 75
     );
 
-    expect((float) $cost)->toEqualWithDelta(4.6667, 0.0001);
+    // (50 × 4 + 25 × 6) ÷ 75 = 4,66666…: redondea, no trunca.
+    expect($cost)->toBe('4.6667');
 });
 
 /**

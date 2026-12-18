@@ -12,6 +12,7 @@ use App\Models\FormulaDetail;
 use App\Models\InventoryBatch;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductionCost;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderDetail;
 use App\Models\ProductionOrderPackagingPlan;
@@ -148,6 +149,35 @@ it('guarda en el lote el costo por unidad con CIF, fijo y no estimado, sin cambi
     expect($activity->properties['attributes'])
         ->toHaveKey('transfer_unit_cost', '1248.9000')
         ->toHaveKey('transfer_cost_estimated', false);
+});
+
+it('redondea el costo por unidad de la línea, del histórico y del empaque, no lo trunca', function () {
+    // Dos lotes: 30 a $4 y, lo que falta para 52, a $6 = 252.
+    InventoryBatch::query()->where('raw_material_id', $this->detail->raw_material_id)->sole()
+        ->update(['initial_quantity' => '30', 'remaining_quantity' => '30', 'unit_price' => '4', 'entry_date' => now()->subDays(10)]);
+    InventoryBatch::factory()->create([
+        'raw_material_id' => $this->detail->raw_material_id,
+        'warehouse_id' => $this->warehouse->id,
+        'initial_quantity' => '50',
+        'remaining_quantity' => '50',
+        'unit_price' => '6',
+        'entry_date' => now()->subDay(),
+    ]);
+    $plan = transferCostPlanFor($this->order, $this->gallon, 11);
+
+    completeWithPackaging($this->order, $this->detail, [[
+        'id' => $plan->id,
+        'actual_units' => 11,
+        'new_containers_used' => 7,
+        'label_raw_material_id' => $this->label->id,
+        'labels_used' => 12,
+    ]]);
+
+    // Línea: 252 / 52 = 4,84615…; histórico: 252 / 11 = 22,90909…
+    expect($this->detail->fresh())->total_cost->toBe('252.0000')->unit_cost->toBe('4.8462')
+        ->and(ProductionCost::query()->where('production_order_id', $this->order->id)->sole()->unit_cost)->toBe('22.9091')
+        // Empaque: (7 × 1.000 + 12 × 300) / 11 = 963,63636…; con el granel, 22,9091 + 963,6364.
+        ->and(FinishedInventoryMovement::query()->where('production_order_id', $this->order->id)->sole()->cost_price)->toBe('986.5455');
 });
 
 it('sin CIF el costo de traslado es el mismo costo, y baja en lo que no se compró de envases', function (?string $cif) {

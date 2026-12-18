@@ -312,6 +312,14 @@ it('con presentación suma el envase y la etiqueta: 3 kg × 11.400 + 20.000 = 54
     expect($this->ral->fresh()->current_cost)->toBe('54200.0000');
 });
 
+it('redondea el costo de la línea de producto, no lo trunca', function () {
+    $this->white->update(['reference_kg_per_product_unit' => '4.7']);
+    formulaWith($this->third, [['product_id' => $this->white->id, 'costing_basis' => 'bulk', 'quantity' => '0.3333', 'unit_of_measure_id' => $this->kg->id]]);
+
+    // 33.750 × 1,20 ÷ 4,7 = 8.617,0213 por kg; × 0,3333 = 2.872,05319929.
+    expect($this->third->fresh()->current_cost)->toBe('2872.0532');
+});
+
 it('un cambio de precio de la MP del blanco llega a RAL 7016 y al que lleva RAL 7016 (cadena)', function () {
     ralWithWhite();
     $this->ral->update(['reference_kg_per_product_unit' => '4.5']);

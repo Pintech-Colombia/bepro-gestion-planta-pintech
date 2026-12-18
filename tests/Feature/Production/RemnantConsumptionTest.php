@@ -623,7 +623,7 @@ it('completing the order draws down the remnant and records the real gallons and
         ->and($line->consumed_cost)->toBe('22.0000')
         ->and($line->applied_at)->not->toBeNull()
         // Costo a granel: 150 de ingredientes + 22 del saldo.
-        ->and(round((float) ProductionCost::where('production_order_id', $this->targetOrder->id)->value('cost'), 2))->toBe(172.0);
+        ->and(ProductionCost::where('production_order_id', $this->targetOrder->id)->value('cost'))->toBe('172.0000');
 });
 
 it('completar escribe un movimiento de consumo por línea y los kilos que quedan cuadran con el saldo', function () {
@@ -667,6 +667,16 @@ it('completing with the whole remnant leaves it consumed', function () {
     expect($this->remnant->available_quantity_kg)->toBe('0.0000')
         ->and($this->remnant->available_quantity)->toBe('0.0000')
         ->and($this->remnant->status)->toBe(RemnantStatus::Consumed);
+});
+
+it('rounds the cost of the remnant it used, it does not truncate it', function () {
+    $this->remnant->update(['unit_cost' => '5.3337']);
+    planRemnant($this, $this->targetOrder, $this->remnant, '18.5')->assertSessionHasNoErrors();
+
+    completeTargetOrder($this)->assertSessionHasNoErrors();
+
+    // 18,5 kg a 5 kg/gal = 3,7 gal; × $5,3337 = 19,73469.
+    expect($this->remnant->consumptions()->firstOrFail()->consumed_cost)->toBe('19.7347');
 });
 
 it('stores null consumed_cost when remnant has no unit_cost', function () {
@@ -768,7 +778,7 @@ it('a line drawn down before planning existed only adds its cost when completing
     completeTargetOrder($this)->assertSessionHasNoErrors();
 
     expect($this->remnant->fresh()->available_quantity_kg)->toBe('30.0000')
-        ->and(round((float) ProductionCost::where('production_order_id', $this->targetOrder->id)->value('cost'), 2))->toBe(172.0);
+        ->and(ProductionCost::where('production_order_id', $this->targetOrder->id)->value('cost'))->toBe('172.0000');
 });
 
 // --- Vista previa, detalle, PDF y Excel ---
