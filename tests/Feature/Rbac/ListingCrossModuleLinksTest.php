@@ -72,17 +72,18 @@ it('enlaza la orden de origen de un saldo solo con permiso de ver órdenes', fun
     'admin' => [fn () => test()->admin, true],
 ]);
 
-it('enlaza la materia prima de una alerta solo con permiso de ver materias primas', function (User $user, bool $expected): void {
+it('enlaza la materia prima y la OP de una alerta solo con permiso de verlas', function (User $user, bool $expected): void {
     $this->actingAs($user)
         ->get(route('alerts.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Alerts/Index')
             ->where('can.viewRawMaterials', $expected)
+            ->where('can.viewProductionOrders', $expected)
         );
 })->with([
-    // Las alertas de variación de precio se ven con el permiso de costos, que no incluye el de materias primas.
-    'sin permiso de materias primas' => [fn () => userWithPermissions([Permission::AlertsView, Permission::CostsView]), false],
+    // Las alertas de precio y de sobreconsumo se ven con el permiso de costos, que no incluye ninguno de los dos.
+    'solo con permiso de costos' => [fn () => userWithPermissions([Permission::AlertsView, Permission::CostsView]), false],
     'admin' => [fn () => test()->admin, true],
 ]);
 
