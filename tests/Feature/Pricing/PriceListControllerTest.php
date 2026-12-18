@@ -112,12 +112,21 @@ it('allows comercial to view price list without cost data', function () {
             ->where('can.view_costs', false)
             ->where('can.view_prices', true)
             ->where('can.update_margin', false)
-            ->where('products.data.0.id', $this->product->id)
-            ->where('products.data.0.sales_price', 123)
-            // Con precio de venta y margen se despeja el precio interno: el margen es costo.
-            ->missing('products.data.0.sales_margin')
-            ->has('products.data.0.variants', 1)
-            ->where('products.data.0.variants.0.sales_price', 613)
+            // Solo estos campos: uno de más hace fallar la prueba. Con el precio de venta y el margen se despeja el precio
+            // interno, y al revés: el margen, el precio interno y el CIF también son costo.
+            ->has('products.data.0', fn (AssertableInertia $product) => $product
+                ->where('id', $this->product->id)
+                ->where('name', 'PRODUCTO TEST')
+                ->where('sales_price', 123)
+                ->has('variants', 1, fn (AssertableInertia $variant) => $variant
+                    ->where('id', $this->variant->id)
+                    ->where('code', 'VAR-001')
+                    ->where('presentation_label', 'Cubeta')
+                    ->where('presentation_value', '5.0000')
+                    ->where('sales_price', 613)
+                    ->where('available_stock', 0)
+                )
+            )
         );
 });
 

@@ -13,6 +13,7 @@ use App\Models\ProductionOrderPackagingPlan;
 use App\Models\ProductVariant;
 use App\Models\QrCode;
 use App\Services\ProductionOrderQrCodeService;
+use App\Services\QrImageService;
 use Barryvdh\DomPDF\PDF;
 use Carbon\CarbonImmutable;
 use Dompdf\Dompdf;
@@ -195,8 +196,9 @@ test('con el QR desactivado no imprime ni lo reactiva, y lo explica en la pesta�
 });
 
 test('la estampita lleva el nombre con color, la presentación y el lote', function () {
+    $qrCode = QrCode::factory()->create(['production_order_id' => $this->order->id]);
     $label = app(PrintProductionLabelsAction::class)
-        ->buildLabel($this->order, $this->plan, LabelFormat::Dymo57x32, QrCode::factory()->create(['production_order_id' => $this->order->id]), app(Dompdf::class)->getFontMetrics());
+        ->buildLabel($this->order, $this->plan, LabelFormat::Dymo57x32, $qrCode, app(Dompdf::class)->getFontMetrics());
 
     expect($label)->toMatchArray([
         'name' => 'ESMALTE SINTÉTICO RAL 3020',
@@ -205,7 +207,8 @@ test('la estampita lleva el nombre con color, la presentación y el lote', funct
         'presentation_size' => 7,
         'lot' => 1692,
     ])
-        ->and($label['qr'])->toStartWith('data:image/png;base64,');
+        // El mismo QR que se descarga de su lote.
+        ->and($label['qr'] === 'data:image/png;base64,'.base64_encode(app(QrImageService::class)->generatePng($qrCode)))->toBeTrue();
 });
 
 test('las fechas salen en hora de planta, como el certificado', function () {
