@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Production\UpdateProductionOrderAction;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
 use App\Models\Formula;
@@ -15,6 +16,7 @@ use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -199,6 +201,22 @@ it('saves the date, color and notes without asking for the formula to be active 
     $this->put(route('production-orders.update', $order), editPayload($order->fresh(), ['quantity' => '11']))
         ->assertSessionHasErrors(['formula_id' => 'La fórmula de la orden ya no está activa: elige otra para cambiar la cantidad o la bodega.']);
 });
+
+// Carrera: el formulario pasó la validación y alguien desactivó el producto o la bodega antes de guardar.
+it('does not plan again if the product or the warehouse was deactivated while saving', function (string $deactivated, string $message) {
+    $order = editPendingOrder();
+    $payload = editPayload($order, ['quantity' => '12']);
+    $this->{$deactivated}->newQuery()->whereKey($this->{$deactivated}->id)->update(['is_active' => false]);
+
+    expect(fn () => app(UpdateProductionOrderAction::class)->execute($order, $payload, $this->user))
+        ->toThrow(ValidationException::class, $message);
+
+    expect($order->fresh()->quantity)->toBe('10.0000')
+        ->and(ProductionOrderDetail::query()->where('production_order_id', $order->id)->sole()->planned_quantity)->toBe('10.0000');
+})->with([
+    'el producto' => ['product', 'El producto se desactivó mientras se guardaba la orden.'],
+    'la bodega' => ['factory', 'La bodega se desactivó mientras se guardaba la orden.'],
+]);
 
 it('accepts the saved planned date even if it already passed', function () {
     $order = editPendingOrder();

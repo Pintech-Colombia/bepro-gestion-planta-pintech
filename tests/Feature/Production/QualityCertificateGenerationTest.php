@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProductionOrderStatus;
 use App\Enums\QrDocumentType;
 use App\Enums\SystemRole;
 use App\Jobs\GenerateQualityInspectionCertificateJob;
@@ -18,6 +19,7 @@ use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\ProductionOrderQrCodeService;
 use App\Services\QualityInspectionCertificateService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,7 +146,7 @@ test('completing order generates qr code and quality certificate', function () {
     $order->refresh();
 
     // quality_solids se guarda en la orden
-    expect((float) $order->quality_solids)->toBe(52.50);
+    expect($order->quality_solids)->toBe('52.5');
 
     Queue::assertPushed(GenerateQualityInspectionCertificateJob::class, function ($job) use ($order) {
         return $job->order->id === $order->id;
@@ -201,9 +203,9 @@ test('completing order saves quality solids alongside viscosity and grinding', f
     ])->assertRedirect();
 
     $order->refresh();
-    expect((float) $order->viscosity_ku)->toBe(110.00)
-        ->and((float) $order->grinding_hg)->toBe(6.50)
-        ->and((float) $order->quality_solids)->toBe(48.30);
+    expect($order->viscosity_ku)->toBe('110.0')
+        ->and($order->grinding_hg)->toBe('6.5')
+        ->and($order->quality_solids)->toBe('48.3');
 });
 
 test('regenerating certificate does not duplicate current document', function () {
@@ -332,11 +334,8 @@ test('quality signer is required on complete', function () {
     $response->assertSessionHasErrors('quality_responsible_user_id');
 });
 
-test('quality signer must have job_title and signature', function () {
-    $incompleteUser = User::factory()->create([
-        'job_title' => null,
-        'signature_path' => null,
-    ]);
+test('quality signer must have job_title and signature', function (array $profile, string $message) {
+    $incompleteUser = User::factory()->create($profile);
     $incompleteUser->assignRole(SystemRole::Production->value);
 
     $batch = InventoryBatch::create([
@@ -387,8 +386,12 @@ test('quality signer must have job_title and signature', function () {
         'packaging' => [],
     ]);
 
-    $response->assertSessionHasErrors('quality_responsible_user_id');
-});
+    $response->assertSessionHasErrors(['quality_responsible_user_id' => $message]);
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
+})->with([
+    'sin cargo' => [['job_title' => null, 'signature_path' => 'signatures/test.png'], 'El usuario seleccionado no tiene un cargo configurado.'],
+    'sin firma' => [['job_title' => 'Analista de Calidad', 'signature_path' => null], 'El usuario seleccionado no tiene una firma cargada.'],
+]);
 
 test('quality signer must have admin or produccion role', function () {
     $operatorUser = User::factory()->create([
@@ -579,6 +582,21 @@ function completedCertificateOrder(object $context, string $productName): Produc
 
     return $order->fresh();
 }
+
+// La estampita se imprime con la orden abierta, y su QR ya existe: lo que no sale antes de completar es el certificado.
+test('an order that is not completed gets no certificate, and the qr of its printed label stays the same', function () {
+    $order = completedCertificateOrder($this, 'BP PRIMER EPOXICO');
+    $order->update(['status' => ProductionOrderStatus::PendingReview]);
+    $qrCode = app(ProductionOrderQrCodeService::class)->ensureForLabels($order, $this->user->id);
+
+    expect(fn () => app(QualityInspectionCertificateService::class)->generateForCompletedOrder($order->fresh(), $this->user->id))
+        ->toThrow(DomainException::class, 'Solo se puede generar certificado para órdenes completadas.');
+
+    expect(QrDocument::query()->exists())->toBeFalse()
+        ->and(QrCode::query()->where('production_order_id', $order->id)->sole())
+        ->token->toBe($qrCode->token)
+        ->is_active->toBeTrue();
+});
 
 test('the certificate is named with the product, the lot and its manufacturing date', function () {
     $order = completedCertificateOrder($this, 'BP PRIMER EPOXICO HS 2K GRIS');
