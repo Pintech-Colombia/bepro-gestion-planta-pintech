@@ -76,8 +76,8 @@ it('un saldo con dos consumos aplicados y uno planeado queda con 3 movimientos q
         ->and($movements->last()->balance_after_kg)->toBe($this->remnant->fresh()->available_quantity_kg)
         ->and($movements->pluck('production_order_id')->all())->toBe([$this->sourceOrder->id, $first->target_order_id, $second->target_order_id])
         ->and($movements->pluck('remnant_consumption_id')->all())->toBe([null, $first->id, $second->id])
-        // El nacimiento, de quien completó la OP de origen; cada consumo, de quien lo planeó (no se guardó quién completó).
-        // Los consumos rellenados no tienen usuario: no se sabe quién completó la orden (no es quien planeó la línea).
+        // El nacimiento, de quien completó la OP de origen. Los consumos rellenados no tienen usuario: no se sabe quién
+        // completó la orden (no es quien planeó la línea).
         ->and($movements->pluck('user_id')->all())->toBe([$this->admin->id, null, null])
         ->and($movements->map(fn (ProductionRemnantMovement $movement) => $movement->created_at->toDateTimeString())->all())
         ->toBe(['2026-10-01 14:00:00', '2026-10-05 10:00:00', '2026-10-09 10:00:00'])

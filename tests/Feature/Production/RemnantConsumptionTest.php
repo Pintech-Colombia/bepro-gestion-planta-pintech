@@ -556,6 +556,8 @@ it('removes a planned line while the order is open, without touching the remnant
         ->assertInertiaFlash('success', 'Saldo quitado de la orden.');
 
     expect(RemnantConsumption::query()->count())->toBe(0)
+        // Era la única fuente de una línea agregada: la línea también se va.
+        ->and(ProductionOrderProductLine::query()->count())->toBe(0)
         ->and($this->remnant->fresh()->available_quantity_kg)->toBe('50.0000');
 })->with([
     'pendiente' => [ProductionOrderStatus::Pending],
@@ -630,6 +632,10 @@ it('completar escribe un movimiento de consumo por línea y los kilos que quedan
     planRemnant($this, $this->targetOrder, $this->remnant, 20)->assertSessionHasNoErrors();
     planRemnant($this, $this->targetOrder, $this->remnant, '12.5')->assertSessionHasNoErrors();
 
+    // La completa otra persona, no quien planeó los saldos.
+    $completer = User::factory()->create(['email_verified_at' => now()]);
+    $completer->assignRole(SystemRole::Admin->value);
+    $this->actingAs($completer);
     completeTargetOrder($this)->assertSessionHasNoErrors();
 
     $this->remnant->refresh();
@@ -644,7 +650,7 @@ it('completar escribe un movimiento de consumo por línea y los kilos que quedan
         ->and($movements->pluck('remnant_consumption_id')->all())->toBe($lines->pluck('id')->all())
         ->and($movements->pluck('production_order_id')->unique()->all())->toBe([$this->targetOrder->id])
         // A nombre de quien completa la orden.
-        ->and($movements->pluck('user_id')->unique()->all())->toBe([$this->user->id]);
+        ->and($movements->pluck('user_id')->unique()->all())->toBe([$completer->id]);
 });
 
 it('un saldo que no alcanza al completar no deja movimientos', function () {
@@ -718,6 +724,8 @@ it('dos líneas hasta agotarlo dejan el saldo en 0 exacto y suman los galones or
 it('un resto de menos de 0,0001 gal deja el saldo consumido con todos los kilos que había', function () {
     $remnant = weighedRemnant($this, '2.5', '0.5319');
     planRemnant($this, $this->targetOrder, $remnant, '2.4999')->assertSessionHasNoErrors();
+    // Al planear quedan los kilos digitados; se ajustan al completar.
+    expect($remnant->consumptions()->sole()->quantity_kg)->toBe('2.4999');
 
     completeTargetOrder($this)->assertSessionHasNoErrors();
 
@@ -908,7 +916,7 @@ it('gives no estimated cost to a planned line when the remnant has fewer kilos l
 it('ofrece en la ficha los saldos del más antiguo al más nuevo, desempatados por id', function () {
     // Con la misma fecha y sin desempate, el orden sería arbitrario.
     // En PostgreSQL un UPDATE reubica la fila al final de la tabla, así que tocar el saldo más antiguo lo devolvería
-    // último sin el desempate. En SQLite el caso no se reproduce; el CI corre los dos motores.
+    // último sin el desempate. En SQLite el caso no se reproduce; el CI corre en PostgreSQL.
     $sameMoment = now()->subDay();
     ProductionRemnant::whereKey([$this->remnant->id, $this->remnant2->id])->update(['created_at' => $sameMoment]);
     ProductionRemnant::whereKey($this->remnant->id)->update(['notes' => 'reubicado al final de la tabla']);

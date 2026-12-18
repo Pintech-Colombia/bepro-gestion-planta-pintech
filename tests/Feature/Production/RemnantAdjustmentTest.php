@@ -246,6 +246,18 @@ it('no corrige a los mismos kilos ni a tan pocos que no alcanzan 0,0001 gal', fu
     'casi nada' => ['0.0002', 'Son tan pocos kilos que el saldo no se podría usar. Si ya no queda nada, dalo de baja.'],
 ]);
 
+it('no corrige a unos kilos cuyos galones no caben en el registro', function () {
+    // 60.000.000 kg sí caben; a 0,5 kg/gal son 120.000.000 gal, y la columna llega a 99.999.999,9999.
+    $this->remnant->update(['kg_per_product_unit' => '0.5']);
+
+    $this->actingAs($this->admin)
+        ->post(route('production.remnants.correct', $this->remnant), ['quantity_kg' => '60000000', 'notes' => 'Se pesó de nuevo'])
+        ->assertSessionHasErrors([CorrectRemnantAction::ERROR_KEY => 'Los kilos son demasiados para este saldo.']);
+
+    expect($this->remnant->fresh()->available_quantity_kg)->toBe('50.0000')
+        ->and(ProductionRemnantMovement::count())->toBe(0);
+});
+
 it('no corrige por debajo de lo planeado en órdenes abiertas, y nombra las órdenes', function () {
     $first = adjustmentPlannedLine($this, '20');
     $second = adjustmentPlannedLine($this, '5.5', ProductionOrderStatus::Pending);
@@ -262,7 +274,10 @@ it('no corrige por debajo de lo planeado en órdenes abiertas, y nombra las órd
         ->post(route('production.remnants.correct', $this->remnant), ['quantity_kg' => '25.5', 'notes' => 'Se pesó de nuevo'])
         ->assertSessionHasNoErrors();
 
-    expect($this->remnant->fresh()->available_quantity_kg)->toBe('25.5000');
+    // Planeado no es usado: sigue disponible.
+    expect($this->remnant->fresh())
+        ->available_quantity_kg->toBe('25.5000')
+        ->status->toBe(RemnantStatus::Available);
 });
 
 // --- Concurrencia: el saldo se bloquea ---
@@ -321,7 +336,7 @@ it('bloquea la fila del saldo al dar de baja, al corregir y al planearlo en una 
 
 // --- Permisos ---
 
-it('Admin y Producción ajustan saldos; el operario no', function (SystemRole $role, bool $allowed) {
+it('Admin, Producción y el operario ajustan saldos; Comercial no', function (SystemRole $role, bool $allowed) {
     $user = userWithRole($role);
 
     expect($user->can(Permission::ProductionRemnantsAdjust->value))->toBe($allowed);
@@ -335,6 +350,7 @@ it('Admin y Producción ajustan saldos; el operario no', function (SystemRole $r
     'producción' => [SystemRole::Production, true],
     // Decisión del 2026-11-18: el operario maneja los saldos en planta.
     'operador' => [SystemRole::Operator, true],
+    'comercial' => [SystemRole::Commercial, false],
 ]);
 
 it('el operario también da de baja, y queda a su nombre en el historial', function () {
