@@ -101,6 +101,30 @@ test('password is not reset when the confirmation does not match', function () {
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
 });
 
+// La contraseña, su registro y el borrado del enlace van juntos: antes la contraseña quedaba cambiada, sin rastro.
+test('a password reset that cannot be audited changes nothing and the link still works', function () {
+    $user = User::factory()->create();
+    $token = Password::broker()->createToken($user);
+    $auditFails = true;
+    Activity::creating(function (Activity $activity) use (&$auditFails) {
+        return $auditFails && $activity->event === 'password_reset' ? throw new RuntimeException('auditoría caída') : true;
+    });
+    $reset = fn () => $this->post(route('password.update'), [
+        'token' => $token,
+        'email' => $user->email,
+        'password' => 'Una-Clave-Nueva-2026',
+        'password_confirmation' => 'Una-Clave-Nueva-2026',
+    ]);
+
+    $reset()->assertServerError();
+    expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
+
+    $auditFails = false;
+    $reset()->assertSessionHasNoErrors()->assertRedirect(route('login'));
+    expect(Hash::check('Una-Clave-Nueva-2026', $user->fresh()->password))->toBeTrue()
+        ->and(Activity::query()->where('event', 'password_reset')->count())->toBe(1);
+});
+
 test('password cannot be reset with invalid token', function () {
     $user = User::factory()->create();
 
@@ -114,6 +138,24 @@ test('password cannot be reset with invalid token', function () {
     $response->assertSessionHasErrors('email');
 
     expect(Activity::query()->where('event', 'password_reset')->exists())->toBeFalse();
+});
+
+// Con textos distintos, un enlace inventado servía para saber qué correos tienen cuenta.
+test('an invalid link answers the same for an existing email as for an unknown one', function () {
+    $errorFor = function (string $email): string {
+        $this->post(route('password.update'), [
+            'token' => 'invalid-token',
+            'email' => $email,
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+        ])->assertSessionHasErrors('email');
+
+        return session('errors')->first('email');
+    };
+
+    expect($errorFor(User::factory()->create()->email))
+        ->toBe('Este token para restablecer contraseña no es válido.')
+        ->toBe($errorFor('unknown@example.com'));
 });
 
 // Un byte que no es UTF-8 en la cabecera impedía guardar el registro: la contraseña quedaba cambiada, sin rastro y con el
