@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Controllers\Auth\NewPasswordController as CustomNewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController as CustomPasswordResetLinkController;
 use App\Models\User;
 use App\Support\DeploymentEnvironment;
@@ -19,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Symfony\Component\HttpFoundation\IpUtils;
 
@@ -30,6 +32,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(PasswordResetLinkController::class, CustomPasswordResetLinkController::class);
+        $this->app->singleton(NewPasswordController::class, CustomNewPasswordController::class);
     }
 
     /**
