@@ -107,15 +107,21 @@ class PaintDevelopmentRequestController extends Controller
 
         $paintDevelopmentRequest->load(['creator', 'reviewer']);
 
+        $canSubmit = $request->user()?->can('submit', $paintDevelopmentRequest) ?? false;
+
         return Inertia::render('PaintDevelopmentRequests/Show', [
             'request' => $this->buildRequestData($paintDevelopmentRequest),
             'can' => [
                 'update' => $request->user()?->can('update', $paintDevelopmentRequest) ?? false,
                 'exportPdf' => $request->user()?->can('exportPdf', $paintDevelopmentRequest) ?? false,
                 'updateStatus' => $request->user()?->can('updateStatus', $paintDevelopmentRequest) ?? false,
-                'submit' => $request->user()?->can('submit', $paintDevelopmentRequest) ?? false,
+                'submit' => $canSubmit,
             ],
-            'nextStatusOptions' => EnumOptions::for($paintDevelopmentRequest->status->nextTransitions()),
+            // «Enviada» solo se ofrece a quien puede enviar: el servidor la rechaza a los demás.
+            'nextStatusOptions' => EnumOptions::for(array_values(array_filter(
+                $paintDevelopmentRequest->status->nextTransitions(),
+                fn (PaintDevelopmentRequestStatus $status): bool => $canSubmit || $status !== PaintDevelopmentRequestStatus::Submitted,
+            ))),
             'options' => PaintDevelopmentOptions::forFrontend(),
         ]);
     }

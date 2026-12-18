@@ -110,16 +110,17 @@ class UserController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $signaturePath) {
-                $user = User::create([
+                $user = new User([
                     'name' => $validated['name'],
                     'email' => $validated['email'],
                     'phone' => ! empty($validated['phone']) ? $validated['phone'] : null,
                     'job_title' => ! empty($validated['job_title']) ? $validated['job_title'] : null,
                     'password' => $validated['password'],
-                    'email_verified_at' => now(),
                     'is_active' => $validated['is_active'],
                     'signature_path' => $signaturePath,
                 ]);
+                // No es asignable en masa: junto con los demás se descartaría sin avisar.
+                $user->forceFill(['email_verified_at' => now()])->save();
 
                 $this->assignUserRole->execute($user, $validated['role']);
             });

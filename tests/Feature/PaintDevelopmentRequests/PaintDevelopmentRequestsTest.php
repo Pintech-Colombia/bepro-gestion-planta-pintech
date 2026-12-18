@@ -6,8 +6,10 @@ use App\Enums\AlertType;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
+use App\Models\Alert;
 use App\Models\PaintDevelopmentRequest;
 use App\Models\User;
+use App\Services\PaintDevelopmentRequestService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -226,6 +228,67 @@ it('creates an alert when a request is submitted', function () {
         'type' => AlertType::PaintDevelopmentRequest->value,
         'is_resolved' => false,
     ]);
+});
+
+// Las dos formas de enviar un borrador (el botón y «Cambiar estado») hacen lo mismo: antes, la segunda no avisaba a I+D.
+it('sends a draft from the status change like the submit button: creates the alert', function () {
+    $request = PaintDevelopmentRequest::factory()->create(['created_by' => $this->comercialUser->id]);
+
+    $this->actingAs($this->adminUser)
+        ->patch(route('paint-development-requests.update-status', $request), ['status' => PaintDevelopmentRequestStatus::Submitted->value])
+        ->assertSessionHasNoErrors();
+
+    expect($request->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Submitted)
+        ->and(Alert::query()->where('type', AlertType::PaintDevelopmentRequest)->where('is_resolved', false)->count())->toBe(1);
+});
+
+it('does not send a draft from the status change when its sample date already passed', function () {
+    $request = PaintDevelopmentRequest::factory()->create([
+        'created_by' => $this->comercialUser->id,
+        'sample_due_date' => now()->subDays(3)->toDateString(),
+    ]);
+
+    // En `status`: es el campo que muestra la ventana de «Cambiar estado».
+    $this->actingAs($this->adminUser)
+        ->patch(route('paint-development-requests.update-status', $request), ['status' => PaintDevelopmentRequestStatus::Submitted->value])
+        ->assertSessionHasErrors(['status' => 'La fecha de entrega de muestra ya pasó; actualízala antes de enviar.']);
+
+    expect($request->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Draft)
+        ->and(Alert::query()->where('type', AlertType::PaintDevelopmentRequest)->exists())->toBeFalse();
+});
+
+it('neither offers nor accepts sending a draft from the status change without the submit permission', function () {
+    $reviewer = userWithPermissions([Permission::PaintDevelopmentRequestsViewAll, Permission::PaintDevelopmentRequestsUpdateStatus]);
+    $request = PaintDevelopmentRequest::factory()->create();
+    $change = fn (PaintDevelopmentRequestStatus $status) => $this->actingAs($reviewer)
+        ->patch(route('paint-development-requests.update-status', $request), ['status' => $status->value]);
+
+    $this->actingAs($reviewer)
+        ->get(route('paint-development-requests.show', $request))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('nextStatusOptions', 1)
+            ->where('nextStatusOptions.0.value', PaintDevelopmentRequestStatus::Rejected->value));
+
+    $change(PaintDevelopmentRequestStatus::Submitted)->assertForbidden();
+    expect($request->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Draft);
+
+    // Rechazar sí es de quien revisa.
+    $change(PaintDevelopmentRequestStatus::Rejected)->assertSessionHasNoErrors();
+    expect($request->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Rejected);
+});
+
+// La segunda persona abrió el borrador antes de que la primera guardara: queda entero lo de la segunda, no una mezcla.
+it('keeps the whole second edit when two people edit the same draft', function () {
+    $request = PaintDevelopmentRequest::factory()->create(['city' => 'Bogotá', 'project_name' => 'Original']);
+    $second = $request->fresh();
+    $service = app(PaintDevelopmentRequestService::class);
+
+    $service->update($request->fresh(), paintDevPayload(['city' => 'Cali', 'project_name' => 'De la primera']));
+    $service->update($second, paintDevPayload(['city' => 'Bogotá', 'project_name' => 'De la segunda']));
+
+    expect($request->fresh())
+        ->city->toBe('Bogotá')
+        ->project_name->toBe('De la segunda');
 });
 
 it('allows admin to export pdf', function () {

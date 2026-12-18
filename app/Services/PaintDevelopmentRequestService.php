@@ -34,7 +34,7 @@ class PaintDevelopmentRequestService
             $request->save();
 
             if (! $draft) {
-                $this->submit($request);
+                $request = $this->submit($request);
             }
 
             return $request->load(['creator']);
@@ -58,13 +58,15 @@ class PaintDevelopmentRequestService
                 ]);
             }
 
-            $paintRequest->update($this->fillData($data));
+            // Sobre la copia bloqueada: la del controlador se leyó antes de esperar el bloqueo, y con ella dos ediciones
+            // simultáneas dejaban una solicitud con campos de una y de la otra.
+            $locked->update($this->fillData($data));
 
             if (! $draft) {
-                $this->submit($paintRequest);
+                $this->sendToReview($locked);
             }
 
-            return $paintRequest->fresh(['creator']);
+            return $locked->fresh(['creator']);
         });
     }
 
@@ -82,28 +84,9 @@ class PaintDevelopmentRequestService
                 ]);
             }
 
-            // I+D no debe recibir un compromiso que ya venció: un borrador olvidado pudo quedar con la fecha pasada (D-PDR2).
-            $sampleDueDate = $locked->sample_due_date?->toDateString();
+            $this->sendToReview($locked);
 
-            if ($sampleDueDate !== null && $sampleDueDate < $this->timezone->todayInPlant()) {
-                throw ValidationException::withMessages([
-                    'sample_due_date' => __('La fecha de entrega de muestra ya pasó; actualízala antes de enviar.'),
-                ]);
-            }
-
-            $paintRequest->update(['status' => PaintDevelopmentRequestStatus::Submitted]);
-
-            $this->alertService->createPaintDevelopmentAlert(
-                requestId: $paintRequest->id,
-                severity: AlertSeverity::Medium,
-                message: sprintf(
-                    'Nueva solicitud de desarrollo %s — %s',
-                    $paintRequest->request_number,
-                    $paintRequest->client_name,
-                ),
-            );
-
-            return $paintRequest->fresh();
+            return $locked->fresh();
         });
     }
 
@@ -116,12 +99,12 @@ class PaintDevelopmentRequestService
             $locked = PaintDevelopmentRequest::query()
                 ->where('id', $paintRequest->id)
                 ->lockForUpdate()
-                ->first();
+                ->firstOrFail();
 
             // Ya validado por el Form Request contra las transiciones del estado que vio el usuario.
             $newStatus = PaintDevelopmentRequestStatus::from($data['status']);
 
-            $currentStatus = $locked?->status ?? $paintRequest->status;
+            $currentStatus = $locked->status;
 
             if (! $currentStatus->canTransitionTo($newStatus)) {
                 throw ValidationException::withMessages([
@@ -136,6 +119,13 @@ class PaintDevelopmentRequestService
                 ]);
             }
 
+            // Enviar un borrador es lo mismo desde aquí que con el botón «Enviar». El error va en el campo de esta ventana.
+            if ($newStatus === PaintDevelopmentRequestStatus::Submitted) {
+                $this->sendToReview($locked, dateErrorKey: 'status');
+
+                return $locked->fresh();
+            }
+
             $updateData = ['status' => $newStatus];
 
             if ($newStatus === PaintDevelopmentRequestStatus::InReview
@@ -147,15 +137,42 @@ class PaintDevelopmentRequestService
                 $updateData['review_notes'] = $data['review_notes'] ?? null;
             }
 
-            $paintRequest->update($updateData);
+            $locked->update($updateData);
 
             // La alerta «Nueva solicitud» avisaba que había algo por atender: al salir de «Enviada» ya se atendió.
             if ($currentStatus === PaintDevelopmentRequestStatus::Submitted) {
-                $this->alertService->resolvePaintDevelopmentAlerts($paintRequest->id, auth()->id());
+                $this->alertService->resolvePaintDevelopmentAlerts($locked->id, auth()->id());
             }
 
-            return $paintRequest->fresh();
+            return $locked->fresh();
         });
+    }
+
+    /**
+     * Pasa a «Enviada» un borrador ya bloqueado por quien llama, y avisa a I+D. La única forma de enviar una solicitud.
+     */
+    private function sendToReview(PaintDevelopmentRequest $locked, string $dateErrorKey = 'sample_due_date'): void
+    {
+        // I+D no debe recibir un compromiso que ya venció: un borrador olvidado pudo quedar con la fecha pasada (D-PDR2).
+        $sampleDueDate = $locked->sample_due_date?->toDateString();
+
+        if ($sampleDueDate !== null && $sampleDueDate < $this->timezone->todayInPlant()) {
+            throw ValidationException::withMessages([
+                $dateErrorKey => __('La fecha de entrega de muestra ya pasó; actualízala antes de enviar.'),
+            ]);
+        }
+
+        $locked->update(['status' => PaintDevelopmentRequestStatus::Submitted]);
+
+        $this->alertService->createPaintDevelopmentAlert(
+            requestId: $locked->id,
+            severity: AlertSeverity::Medium,
+            message: sprintf(
+                'Nueva solicitud de desarrollo %s — %s',
+                $locked->request_number,
+                $locked->client_name,
+            ),
+        );
     }
 
     /**
