@@ -140,6 +140,24 @@ test('password cannot be reset with invalid token', function () {
     expect(Activity::query()->where('event', 'password_reset')->exists())->toBeFalse();
 });
 
+// Con textos distintos, un enlace inventado servía para saber qué correos tienen cuenta.
+test('an invalid link answers the same for an existing email as for an unknown one', function () {
+    $errorFor = function (string $email): string {
+        $this->post(route('password.update'), [
+            'token' => 'invalid-token',
+            'email' => $email,
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+        ])->assertSessionHasErrors('email');
+
+        return session('errors')->first('email');
+    };
+
+    expect($errorFor(User::factory()->create()->email))
+        ->toBe('Este token para restablecer contraseña no es válido.')
+        ->toBe($errorFor('unknown@example.com'));
+});
+
 // Un byte que no es UTF-8 en la cabecera impedía guardar el registro: la contraseña quedaba cambiada, sin rastro y con el
 // enlace todavía válido.
 test('a reset with an invalid user agent is audited and uses up the link', function () {
