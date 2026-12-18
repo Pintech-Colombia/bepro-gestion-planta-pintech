@@ -211,6 +211,37 @@ test('commercial sees its quotations and orders, not production', function () {
             ->missing('sales_approval'));
 });
 
+test('whoever only sees their own records gets no figures from another seller', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    // Con `sales_orders.approve`, que Comercial no tiene, para medir también la cola de aprobación.
+    $user = userWithPermissions([
+        Permission::DashboardView,
+        Permission::QuotationsViewOwn,
+        Permission::SalesOrdersViewOwn,
+        Permission::SalesOrdersApprove,
+    ]);
+    $seller = User::factory()->create();
+
+    // Una enviada que vence el 24 de noviembre, una aceptada este mes, un pedido en curso y otro por aprobar: de otra persona.
+    Quotation::factory()->create(['created_by' => $seller->id, 'status' => QuotationStatus::Sent, 'quotation_date' => '2026-10-25']);
+    Quotation::factory()->create(['created_by' => $seller->id, 'status' => QuotationStatus::Accepted, 'quotation_date' => '2026-11-05']);
+    SalesOrder::factory()->create(['created_by' => $seller->id, 'status' => SalesOrderStatus::Pending]);
+    SalesOrder::factory()->create(['created_by' => $seller->id, 'status' => SalesOrderStatus::PendingApproval]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('quotes.active', 0)
+            ->where('quotes.accepted', 0)
+            ->where('quotes.quoted_value.value', '0')
+            ->has('quotes.expiring', 0)
+            ->where('quotes_trend.5', ['period' => '2026-11', 'quoted' => '0', 'accepted' => '0'])
+            ->where('sales_orders.open', 0)
+            ->has('sales_orders.orders', 0)
+            ->where('sales_approval.awaiting', 0)
+            ->has('sales_approval.orders', 0));
+});
+
 test('a role with permissions from two areas sees the blocks of both', function () {
     $this->seed(RolePermissionSeeder::class);
     Role::create(['name' => 'coordinador-operaciones', 'guard_name' => 'web'])->givePermissionTo([
