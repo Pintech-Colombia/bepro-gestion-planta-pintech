@@ -257,11 +257,6 @@ class FifoStockAllocatorService
             $remainingToConsume = $requiredQtyStr;
             $totalConsumedCost = '0';
 
-            // Primero la materia prima y después sus lotes, como un movimiento manual (`InventoryService`): así no se traban, y
-            // quien revisa la alerta de stock bajo ya ve lo que hizo el otro. Bloquear solo los lotes no basta: un lote nuevo
-            // sin confirmar no se ve.
-            RawMaterial::query()->whereKey($rawMaterialId)->lockForNoKeyUpdate()->first(['id']);
-
             $batches = $this->inventoryBatchService->availableForRawMaterial(
                 rawMaterialId: $rawMaterialId,
                 warehouseId: $warehouseId,

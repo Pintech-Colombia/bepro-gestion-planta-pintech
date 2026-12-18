@@ -93,21 +93,18 @@ class InventoryService
             $this->evaluateAlertsAfterMovement($rawMaterialId, $batchId);
 
             return $movement;
-        });
+            // Este movimiento aparta la materia prima y después el lote; completar una OP, al revés. Si coinciden, PostgreSQL
+            // cancela uno de los dos: se repite solo, como ya hace la OP, en vez de mostrar un error 500.
+        }, attempts: 3);
     }
 
     /**
      * El request ya lo rechaza, pero sin bloqueo. Bloquear la materia prima ordena este movimiento con un cambio de su
-     * control de inventario (UpdateRawMaterialAction, que también la bloquea): ninguno ve el estado de antes del otro.
-     *
-     * Primero la materia prima y después sus lotes, en el mismo orden que el consumo por FIFO
-     * (`FifoStockAllocatorService::consumeFromWarehouse`): en otro orden, uno espera al otro y PostgreSQL cancela uno de los
-     * dos con un error 500. `lockForNoKeyUpdate` ordena igual que `lockForUpdate`, pero no frena a quien solo guarda una fila
-     * que apunta a esta (la clave foránea).
+     * control de inventario (UpdateRawMaterialAction, que la bloquea igual): ninguno ve el estado de antes del otro.
      */
     private function rejectUntrackedMaterial(int $rawMaterialId): void
     {
-        $rawMaterial = RawMaterial::query()->select(['id', 'tracks_inventory'])->lockForNoKeyUpdate()->find($rawMaterialId);
+        $rawMaterial = RawMaterial::query()->select(['id', 'tracks_inventory'])->lockForUpdate()->find($rawMaterialId);
 
         if ($rawMaterial !== null && ! $rawMaterial->tracks_inventory) {
             throw ValidationException::withMessages([

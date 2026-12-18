@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\ShrinkWraps\RegisterShrinkWrapAction;
 use App\Enums\AlertType;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
@@ -19,6 +20,9 @@ use App\Models\ProductionOrderLineAdjustment;
 use App\Models\ProductionOrderPackagingPlan;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
+use App\Models\ShrinkWrap;
+use App\Models\ShrinkWrapType;
+use App\Models\ShrinkWrapTypeItem;
 use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
@@ -120,10 +124,10 @@ beforeEach(function (): void {
     inReview($this->order);
 });
 
-/** @return Closure(): array<string, mixed> */
-function raceCompleteOrder(object $test): Closure
+/** @return array<string, mixed> */
+function raceCompletionPayload(object $test): array
 {
-    return fn (): array => Concurrency::describe($test->actingAs($test->admin)->post(route('production-orders.complete', $test->order), [
+    return [
         'responsible_name' => 'Operario Juan',
         'kg_per_product_unit' => 5,
         'quality_responsible_user_id' => $test->admin->id,
@@ -131,7 +135,15 @@ function raceCompleteOrder(object $test): Closure
         'remnant_consumption_ids' => [],
         'ingredients' => [['id' => $test->detail->id, 'actual_quantity' => 52]],
         'packaging' => [['id' => $test->plan->id, 'actual_units' => 19]],
-    ]));
+    ];
+}
+
+/** @return Closure(): array<string, mixed> */
+function raceCompleteOrder(object $test): Closure
+{
+    return fn (): array => Concurrency::describe(
+        $test->actingAs($test->admin)->post(route('production-orders.complete', $test->order), raceCompletionPayload($test)),
+    );
 }
 
 /**
@@ -268,24 +280,30 @@ it('never leaves a line adjustment outside the consumption of a completed order'
     }
 });
 
-it('discounts both a manual exit and the order that consumes the same lot, whichever reaches it first', function (bool $orderFirst): void {
-    $complete = raceCompleteOrder($this);
-    $exit = fn (): array => Concurrency::describe($this->actingAs($this->admin)->post(route('inventory-movements.store'), [
-        'raw_material_id' => $this->material->id,
-        'warehouse_id' => $this->order->warehouse_id,
-        'batch_id' => $this->batch->id,
+/** @return Closure(): array<string, mixed> */
+function raceManualExit(object $test): Closure
+{
+    return fn (): array => Concurrency::describe($test->actingAs($test->admin)->post(route('inventory-movements.store'), [
+        'raw_material_id' => $test->material->id,
+        'warehouse_id' => $test->order->warehouse_id,
+        'batch_id' => $test->batch->id,
         'type' => 'exit',
         'quantity' => '3',
         'movement_date' => plantToday(),
         'notes' => 'Conteo físico',
     ]));
+}
+
+it('discounts both a manual exit and the order that consumes the same lot, whichever reaches it first', function (bool $orderFirst): void {
+    $complete = raceCompleteOrder($this);
+    $exit = raceManualExit($this);
 
     // La señal de cada una: ya leyó el lote que va a descontar. Se reconoce por el filtro y no por su bloqueo, para que el
     // caso también falle si los bloqueos se pierden.
     $results = Concurrency::run($orderFirst
         ? [
-            // Menos de 1 s, lo que PostgreSQL espera antes de buscar un abrazo mortal: así cancela a la salida. Con más,
-            // cancelaría a la OP, que se reintenta sola y lo taparía.
+            // Menos de 1 s, lo que PostgreSQL espera antes de buscar un abrazo mortal: así cancela a la salida, que
+            // es la que se prueba. Con más, cancelaría a la OP.
             raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'select * from "inventory_batches" where "raw_material_id"'), $complete, 700_000),
             Concurrency::after('holding', $exit),
         ]
@@ -294,7 +312,7 @@ it('discounts both a manual exit and the order that consumes the same lot, which
             raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'select * from "inventory_batches" where "inventory_batches"."id"'), $exit),
         ]);
 
-    // Ninguna se cancela por esperar a la otra, y ninguna pisa el saldo de la otra: 1000 − 52 − 3.
+    // Si se traban, la cancelada se repite sola; y ninguna pisa el saldo de la otra: 1000 − 52 − 3.
     expect($results)->each(fn ($result) => $result->exception->toBeNull()->status->toBe(302)->errors->toBe([]));
 
     $state = raceOrderState($this);
@@ -346,3 +364,51 @@ it('leaves the low stock alert right when a purchase and an order move the same 
     // 1000 + 20 − 52: por debajo. Sin la OP, la compra vería 1020 y cerraría la alerta que ya estaba abierta.
     'no cierra la que corresponde' => ['1010', '20', true, '968.0000', 1],
 ]);
+
+it('registers both a shrink wrap and a manual exit of the same lot', function (): void {
+    ProductionOrder::query()->whereKey($this->order->id)->update(['status' => ProductionOrderStatus::Completed, 'completion_date' => plantToday()]);
+    $type = ShrinkWrapType::factory()->create();
+    ShrinkWrapTypeItem::factory()->create(['shrink_wrap_type_id' => $type->id, 'raw_material_id' => $this->material->id, 'quantity' => '1']);
+    $wrap = fn (): array => ['id' => app(RegisterShrinkWrapAction::class)->execute([
+        'production_order_id' => $this->order->id,
+        'shrink_wrap_type_id' => $type->id,
+        'applications' => 8,
+        'wrapped_at' => plantToday(),
+    ], $this->admin->id)->id];
+
+    // Más de 1 s: aquí PostgreSQL cancela al termoencogido, que es el que se prueba.
+    [$wrapped, $exit] = Concurrency::run([
+        raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'select * from "inventory_batches" where "raw_material_id"'), $wrap),
+        Concurrency::after('holding', raceManualExit($this)),
+    ]);
+
+    expect($wrapped)->toHaveKey('id')
+        ->and($exit['exception'])->toBeNull()
+        ->and($exit['errors'])->toBe([])
+        ->and(ShrinkWrap::query()->count())->toBe(1)
+        ->and((string) $this->batch->fresh()->remaining_quantity)->toBe('989.0000');
+});
+
+// Guardar una fórmula aparta el producto y después sus materias primas; completar llega al producto al final, al crear el
+// lote de PT. Si completar apartara la materia prima en un modo que frene a la fórmula, se trabarían.
+it('saves a formula of the product while its order is being completed', function (): void {
+    // Como en planta: quien revisa aprueba lo enviado sin cambiarlo. Con cambios, la OP aparta el producto desde antes.
+    ProductionOrder::query()->whereKey($this->order->id)->update(['status' => ProductionOrderStatus::InProgress]);
+    $this->actingAs($this->admin)->post(route('production-orders.submit-for-review', $this->order), raceCompletionPayload($this))->assertSessionHasNoErrors();
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::PendingReview);
+
+    $formula = fn (): array => Concurrency::describe($this->actingAs($this->admin)->post(route('formulas.store'), [
+        'product_id' => $this->order->product_id,
+        'name' => 'Versión nueva',
+        'details' => [['raw_material_id' => $this->material->id, 'quantity' => '0.5', 'unit_of_measure_id' => $this->material->unit_of_measure_id]],
+    ]));
+
+    $results = Concurrency::run([
+        raceHoldingAfter(fn (string $sql): bool => str_starts_with($sql, 'select * from "inventory_batches" where "raw_material_id"'), raceCompleteOrder($this), 700_000),
+        Concurrency::after('holding', $formula),
+    ]);
+
+    expect($results)->each(fn ($result) => $result->exception->toBeNull()->status->toBe(302)->errors->toBe([]));
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::Completed)
+        ->and(Formula::query()->where('product_id', $this->order->product_id)->count())->toBe(2);
+});
