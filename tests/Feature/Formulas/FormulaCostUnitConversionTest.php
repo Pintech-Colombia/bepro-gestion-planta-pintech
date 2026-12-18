@@ -82,6 +82,14 @@ it('no cambia el costo cuando la línea ya está en la unidad de la materia prim
     expect(($this->recalculate)()->cost)->toBe('3642.0000');
 });
 
+it('redondea el costo de la línea, no lo trunca', function () {
+    $this->resin->update(['current_price' => '10.0002']);
+    ($this->formulaWith)([[$this->resin, '0.3333', $this->kg]]);
+
+    // 0,3333 × 10,0002 = 3,33306666.
+    expect(($this->recalculate)()->cost)->toBe('3.3331');
+});
+
 it('costea con la fórmula de referencia aunque haya otras activas', function () {
     $reference = ($this->formulaWith)([[$this->resin, '1', $this->kg]]);
     ($this->formulaWith)([[$this->resin, '2', $this->kg]]);
@@ -124,6 +132,18 @@ it('al corregir la equivalencia de una unidad recalcula solo los productos cuya 
     expect(app(ProductionCostRecalculationService::class)->recalculateForUnit((int) $this->gram->id))->toBe(1)
         ->and($this->product->fresh()->current_cost)->toBe('10000.0000')
         ->and($other->fresh()->current_cost)->toBeNull();
+});
+
+it('al corregir la unidad en que se compra una materia prima recalcula aunque la línea esté en otra', function () {
+    $tinter = RawMaterial::factory()->create(['unit_of_measure_id' => $this->gallon->id, 'current_price' => 100000]);
+    ($this->formulaWith)([[$tinter, '1', $this->liter]]);
+    ($this->recalculate)();
+
+    $this->gallon->update(['to_liter_conversion' => 4]);
+
+    // 1 L = 0,25 gal a $100.000.
+    expect(app(ProductionCostRecalculationService::class)->recalculateForUnit((int) $this->gallon->id))->toBe(1)
+        ->and($this->product->fresh()->current_cost)->toBe('25000.0000');
 });
 
 // Un producto que no se puede costear (línea cargada sin validar, P-5) no frena el recorrido de los demás: queda en el

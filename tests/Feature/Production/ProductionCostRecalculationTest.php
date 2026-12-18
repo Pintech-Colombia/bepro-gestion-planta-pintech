@@ -137,15 +137,15 @@ test('it recalculates and stores production cost when a formula is created', fun
     ]);
 
     $this->product->refresh();
-    expect((float) $this->product->current_cost)->toBe(35.0);
-    expect((float) $this->product->current_price)->toBe(43.75);
+    expect($this->product->current_cost)->toBe('35.0000');
+    expect($this->product->current_price)->toBe('43.7500');
 
     $variantOne->refresh();
     $variantFive->refresh();
-    expect((float) $variantOne->current_cost)->toBe(35.0);
-    expect((float) $variantFive->current_cost)->toBe(175.0);
-    expect((float) $variantOne->current_price)->toBe(43.75);
-    expect((float) $variantFive->current_price)->toBe(218.75);
+    expect($variantOne->current_cost)->toBe('35.0000');
+    expect($variantFive->current_cost)->toBe('175.0000');
+    expect($variantOne->current_price)->toBe('43.7500');
+    expect($variantFive->current_price)->toBe('218.7500');
 });
 
 test('it refreshes product price when current price is zero and there is no previous cost', function () {
@@ -172,8 +172,8 @@ test('it refreshes product price when current price is zero and there is no prev
 
     $this->product->refresh();
 
-    expect((float) $this->product->current_cost)->toBe(35.0);
-    expect((float) $this->product->current_price)->toBe(43.75);
+    expect($this->product->current_cost)->toBe('35.0000');
+    expect($this->product->current_price)->toBe('43.7500');
 });
 
 test('it refreshes product price when current price is negative', function () {
@@ -200,8 +200,8 @@ test('it refreshes product price when current price is negative', function () {
 
     $this->product->refresh();
 
-    expect((float) $this->product->current_cost)->toBe(35.0);
-    expect((float) $this->product->current_price)->toBe(43.75);
+    expect($this->product->current_cost)->toBe('35.0000');
+    expect($this->product->current_price)->toBe('43.7500');
 });
 
 test('it recalculates production costs when a raw material price changes', function () {
@@ -243,18 +243,18 @@ test('it recalculates production costs when a raw material price changes', funct
         ->first();
 
     expect($latestCost)->not->toBeNull();
-    expect((float) $latestCost->cost)->toBe(39.0);
-    expect((float) $latestCost->unit_cost)->toBe(39.0);
+    expect($latestCost->cost)->toBe('39.0000');
+    expect($latestCost->unit_cost)->toBe('39.0000');
     // Float precision tolerance: variation_percentage should be ~11.4286
-    expect(abs(round((float) $latestCost->variation_percentage, 4) - 11.4286))->toBeLessThan(0.0001);
+    expect($latestCost->variation_percentage)->toBe('11.4286');
 
     $this->product->refresh();
-    expect((float) $this->product->current_cost)->toBe(39.0);
-    expect((float) $this->product->current_price)->toBe(48.75);
+    expect($this->product->current_cost)->toBe('39.0000');
+    expect($this->product->current_price)->toBe('48.7500');
 
     $variant->refresh();
-    expect((float) $variant->current_cost)->toBe(39.0);
-    expect((float) $variant->current_price)->toBe(48.75);
+    expect($variant->current_cost)->toBe('39.0000');
+    expect($variant->current_price)->toBe('48.7500');
 });
 
 test('it keeps current price when cost variation is below threshold', function () {
@@ -285,9 +285,9 @@ test('it keeps current price when cost variation is below threshold', function (
     ])->assertRedirect(route('formulas.index'));
 
     $this->product->refresh();
-    expect((float) $this->product->current_price)->toBe(43.75);
+    expect($this->product->current_price)->toBe('43.7500');
     $variant->refresh();
-    expect((float) $variant->current_price)->toBe(43.75);
+    expect($variant->current_price)->toBe('43.7500');
 
     $this->rawMaterialOne->update(['current_price' => 10.1]);
     $recalculated = app(ProductionCostRecalculationService::class)
@@ -295,12 +295,12 @@ test('it keeps current price when cost variation is below threshold', function (
     expect($recalculated)->toBe(1);
 
     $this->product->refresh();
-    expect((float) $this->product->current_cost)->toBe(35.2);
-    expect((float) $this->product->current_price)->toBe(43.75);
+    expect($this->product->current_cost)->toBe('35.2000');
+    expect($this->product->current_price)->toBe('43.7500');
 
     $variant->refresh();
-    expect((float) $variant->current_cost)->toBe(35.2);
-    expect((float) $variant->current_price)->toBe(43.75);
+    expect($variant->current_cost)->toBe('35.2000');
+    expect($variant->current_price)->toBe('43.7500');
 });
 
 test('a formula with an unpriced raw material keeps the product cost until it has a price', function () {
@@ -395,7 +395,28 @@ test('several cost rises below the threshold move the price once they add up to 
     expect($priceAt('100'))->toBe(['125.0000', '125.0000'])
         ->and($priceAt('102'))->toBe(['125.0000', '125.0000'])
         ->and($priceAt('104'))->toBe(['130.0000', '130.0000'])
-        ->and($priceAt('106'))->toBe(['130.0000', '130.0000']);
+        ->and($priceAt('106'))->toBe(['130.0000', '130.0000'])
+        // 133,90 frente a 130: justo 3 %. En el umbral también cambia.
+        ->and($priceAt('107.12'))->toBe(['133.9000', '133.9000']);
+});
+
+test('a CIF with decimals enters whole in the price of the product and its presentations', function () {
+    $this->product->update(['cif_percentage' => '12.75']);
+    $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true]);
+    FormulaDetail::create(['formula_id' => $formula->id, 'raw_material_id' => $this->rawMaterialOne->id, 'quantity' => 10, 'unit_of_measure_id' => $this->unit->id, 'step_order' => 1]);
+    $variant = ProductVariant::create([
+        'product_id' => $this->product->id,
+        'code' => 'P-RECALC-CIF',
+        'presentation_label' => 'Cuñete',
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 5,
+    ]);
+
+    app(ProductionCostRecalculationService::class)->recalculateForProduct((int) $this->product->id);
+
+    // 10 × 10 = 100 de granel: 100 × 1,1275, y 500 × 1,1275.
+    expect($this->product->fresh()->current_price)->toBe('112.7500')
+        ->and($variant->fresh()->current_price)->toBe('563.7500');
 });
 
 test('it includes package cost in variant cost and auto price on recalculation', function () {
@@ -431,8 +452,8 @@ test('it includes package cost in variant cost and auto price on recalculation',
         ->first();
 
     expect($variant)->not->toBeNull();
-    expect((float) $variant->current_cost)->toBe(43.0); // 35 bulk + 8 envase
-    expect((float) $variant->current_price)->toBe(53.75); // +25%
+    expect($variant->current_cost)->toBe('43.0000'); // 35 bulk + 8 envase
+    expect($variant->current_price)->toBe('53.7500'); // +25%
 });
 
 test('it refreshes product and variant prices when profit margin is updated', function () {
@@ -464,9 +485,9 @@ test('it refreshes product and variant prices when profit margin is updated', fu
 
     $this->product->refresh();
     $variant->refresh();
-    expect((float) $this->product->current_cost)->toBe(35.0);
-    expect((float) $this->product->current_price)->toBe(43.75);
-    expect((float) $variant->current_price)->toBe(43.75);
+    expect($this->product->current_cost)->toBe('35.0000');
+    expect($this->product->current_price)->toBe('43.7500');
+    expect($variant->current_price)->toBe('43.7500');
 
     $this->patch(route('products.update', $this->product), [
         'code' => $this->product->code,
@@ -480,10 +501,10 @@ test('it refreshes product and variant prices when profit margin is updated', fu
 
     $this->product->refresh();
     $variant->refresh();
-    expect((float) $this->product->current_cost)->toBe(35.0);
-    expect((float) $this->product->current_price)->toBe(49.0);
-    expect((float) $variant->current_cost)->toBe(35.0);
-    expect((float) $variant->current_price)->toBe(49.0);
+    expect($this->product->current_cost)->toBe('35.0000');
+    expect($this->product->current_price)->toBe('49.0000');
+    expect($variant->current_cost)->toBe('35.0000');
+    expect($variant->current_price)->toBe('49.0000');
 });
 
 /**

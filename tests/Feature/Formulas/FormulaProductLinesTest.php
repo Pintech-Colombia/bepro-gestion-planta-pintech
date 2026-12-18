@@ -22,6 +22,7 @@ use App\Models\Warehouse;
 use App\Services\DeactivationGuardService;
 use App\Services\Pricing\ProductLineTheoreticalCost;
 use App\Services\ProductionCostRecalculationService;
+use Carbon\CarbonInterface;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -230,10 +231,29 @@ it('costea el kilo a granel y con presentación con el ejemplo del alcance', fun
     ]);
     $presentation->id = 999;
 
-    $costs = app(ProductLineTheoreticalCost::class)->forLines([$bulk, $presentation]);
+    // Cuñete de 5 galones: granel 33.750 × 5 + envase 20.000 + etiqueta 1.000.
+    $pail = ProductVariant::create([
+        'product_id' => $this->white->id,
+        'code' => 'BL-CUN',
+        'unit_of_measure_id' => $this->liter->id,
+        'presentation_label' => 'Cuñete',
+        'presentation_value' => 5,
+        'is_active' => true,
+    ]);
+    DB::table('product_variants')->where('id', $pail->id)->update(['current_cost' => '189750']);
+    $pailLine = new FormulaDetail([
+        'product_id' => $this->white->id,
+        'costing_basis' => FormulaLineCostingBasis::Presentation,
+        'costing_variant_id' => $pail->id,
+    ]);
+    $pailLine->id = 1000;
+
+    $costs = app(ProductLineTheoreticalCost::class)->forLines([$bulk, $presentation, $pailLine]);
 
     expect($costs[$bulk->id])->toMatchArray(['cost_per_kg' => '9000.0000', 'bulk_per_kg' => '9000.0000', 'density' => '4.5000', 'density_source' => 'reference'])
-        ->and($costs[999])->toMatchArray(['cost_per_kg' => '11400.0000', 'bulk_per_kg' => '9000.0000', 'packaging_per_kg' => '2400.0000']);
+        ->and($costs[999])->toMatchArray(['cost_per_kg' => '11400.0000', 'bulk_per_kg' => '9000.0000', 'packaging_per_kg' => '2400.0000'])
+        // 189.750 × 1,20 ÷ (5 × 4,5 kg) = 10.120.
+        ->and($costs[1000])->toMatchArray(['cost_per_kg' => '10120.0000', 'bulk_per_kg' => '9000.0000', 'packaging_per_kg' => '1120.0000']);
 });
 
 it('sin peso de referencia usa la densidad de la última OP completada, y sin ninguna dice el motivo', function () {
@@ -243,13 +263,17 @@ it('sin peso de referencia usa la densidad de la última OP completada, y sin ni
     expect(app(ProductLineTheoreticalCost::class)->forLines([$line])[$line->id])
         ->toMatchArray(['cost_per_kg' => null, 'reason' => ProductLineTheoreticalCost::REASON_MISSING_DENSITY]);
 
-    $order = ProductionOrder::factory()->create([
+    $orderWeighing = fn (string $kilos, ProductionOrderStatus $status, ?CarbonInterface $completedAt): ProductionOrder => ProductionOrder::factory()->create([
         'product_id' => $this->white->id,
         'created_by' => $this->admin->id,
-        'status' => ProductionOrderStatus::Completed,
-        'kg_per_product_unit' => '4.0',
-        'completion_date' => now(),
+        'status' => $status,
+        'kg_per_product_unit' => $kilos,
+        'completion_date' => $completedAt,
     ]);
+    $order = $orderWeighing('4.0', ProductionOrderStatus::Completed, now());
+    // Ninguna de estas cuenta, aunque se crearon después: una se completó antes y la otra sigue en revisión.
+    $orderWeighing('5.0', ProductionOrderStatus::Completed, now()->subMonth());
+    $orderWeighing('6.0', ProductionOrderStatus::PendingReview, null);
 
     // 33.750 × 1,20 ÷ 4,0 = 10.125.
     expect(app(ProductLineTheoreticalCost::class)->forLines([$line->fresh()])[$line->id])
@@ -288,6 +312,14 @@ it('con presentación suma el envase y la etiqueta: 3 kg × 11.400 + 20.000 = 54
     expect($this->ral->fresh()->current_cost)->toBe('54200.0000');
 });
 
+it('redondea el costo de la línea de producto, no lo trunca', function () {
+    $this->white->update(['reference_kg_per_product_unit' => '4.7']);
+    formulaWith($this->third, [['product_id' => $this->white->id, 'costing_basis' => 'bulk', 'quantity' => '0.3333', 'unit_of_measure_id' => $this->kg->id]]);
+
+    // 33.750 × 1,20 ÷ 4,7 = 8.617,0213 por kg; × 0,3333 = 2.872,05319929.
+    expect($this->third->fresh()->current_cost)->toBe('2872.0532');
+});
+
 it('un cambio de precio de la MP del blanco llega a RAL 7016 y al que lleva RAL 7016 (cadena)', function () {
     ralWithWhite();
     $this->ral->update(['reference_kg_per_product_unit' => '4.5']);
@@ -317,6 +349,35 @@ it('cambiar el peso de referencia del blanco recalcula RAL 7016', function () {
     // 33.750 × 1,20 ÷ 5 = 8.100 → 3 × 8.100 + 20.000 = 44.300.
     expect($this->ral->fresh()->current_cost)->toBe('44300.0000');
 });
+
+it('un cambio en el envase de la presentación con que se costea el blanco llega a RAL 7016', function (Closure $change) {
+    $container = fn (string $price): RawMaterial => RawMaterial::factory()->create([
+        'category_id' => RawMaterialCategory::factory()->container(),
+        'current_price' => $price,
+    ]);
+    $can = $container('9000');
+    // Granel 33.750 + envase 9.000 = 42.750: el costo que ya tiene.
+    $this->whiteGallon->update(['package_raw_material_id' => $can->id]);
+    ralWithWhite('presentation', $this->whiteGallon->id);
+    expect($this->ral->fresh()->current_cost)->toBe('54200.0000');
+
+    $change->call($this, $can, $container);
+
+    // 33.750 + 11.250 = 45.000 → × 1,20 ÷ 4,5 = 12.000 por kg → 3 × 12.000 + 20.000.
+    expect($this->whiteGallon->fresh()->current_cost)->toBe('45000.0000')
+        ->and($this->ral->fresh()->current_cost)->toBe('56000.0000');
+})->with([
+    'cambia su precio' => [function (RawMaterial $can): void {
+        $can->update(['current_price' => '11250']);
+        app(ProductionCostRecalculationService::class)->recalculateForRawMaterial($can->id);
+    }],
+    'se edita la presentación y lleva otro' => [function (RawMaterial $can, Closure $container): void {
+        $this->patch(route('products.variants.update', [$this->white, $this->whiteGallon]), [
+            ...$this->whiteGallon->only(['code', 'presentation_label', 'presentation_value']),
+            'package_raw_material_id' => $container('11250')->id,
+        ])->assertSessionHasNoErrors();
+    }],
+]);
 
 it('si una línea no se puede costear, el producto conserva su costo', function () {
     ralWithWhite();
