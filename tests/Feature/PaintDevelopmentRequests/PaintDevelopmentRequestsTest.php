@@ -167,10 +167,27 @@ it('prevents comercial from updating submitted request', function () {
     $response->assertForbidden();
 });
 
-it('allows admin to update status with valid transition', function () {
-    $request = PaintDevelopmentRequest::factory()->submitted()->create([
-        'created_by' => $this->comercialUser->id,
-    ]);
+it('sends the request with «Guardar y enviar», when creating and when editing a draft', function (Closure $save) {
+    $save($this->actingAs($this->comercialUser), paintDevPayload(['_draft' => false]))->assertSessionHasNoErrors();
+
+    $request = PaintDevelopmentRequest::query()->sole();
+
+    expect($request->status)->toBe(PaintDevelopmentRequestStatus::Submitted)
+        ->and($request->project_name)->toBe('Proyecto de prueba')
+        ->and(Alert::query()->where('type', AlertType::PaintDevelopmentRequest)->where('is_resolved', false)->count())->toBe(1);
+})->with([
+    'al crear' => [fn ($test, array $payload) => $test->post(route('paint-development-requests.store'), $payload)],
+    'al editar un borrador' => [fn ($test, array $payload) => $test->put(
+        route('paint-development-requests.update', PaintDevelopmentRequest::factory()->create(['created_by' => $test->comercialUser->id])),
+        $payload,
+    )],
+]);
+
+it('allows admin to update status with valid transition: records who reviewed it and closes its alert', function () {
+    $request = PaintDevelopmentRequest::factory()->create(['created_by' => $this->comercialUser->id]);
+    $this->actingAs($this->comercialUser)->patch(route('paint-development-requests.submit', $request));
+    $alert = Alert::query()->where('type', AlertType::PaintDevelopmentRequest)->sole();
+    expect($alert->is_resolved)->toBeFalse();
 
     $response = $this->actingAs($this->adminUser)
         ->patch(route('paint-development-requests.update-status', $request), [
@@ -183,7 +200,11 @@ it('allows admin to update status with valid transition', function () {
         'id' => $request->id,
         'status' => PaintDevelopmentRequestStatus::InReview->value,
         'review_notes' => 'En revisión técnica',
+        'reviewed_by' => $this->adminUser->id,
     ]);
+    expect($request->fresh()->reviewed_at)->not->toBeNull()
+        ->and($alert->fresh()->is_resolved)->toBeTrue()
+        ->and($alert->fresh()->resolved_by)->toBe($this->adminUser->id);
 });
 
 it('blocks invalid status transition', function () {
@@ -344,15 +365,17 @@ it('accepts only the codes of each option list', function (string $field, mixed 
     '«Sí» en vez de yes' => ['context_payload.pintura_existente', 'Sí'],
 ]);
 
-it('stores codes and shows their labels in the detail', function () {
+it('stores the four sections with their codes and shows their labels in the detail', function () {
     $this->actingAs($this->comercialUser)
         ->post(route('paint-development-requests.store'), paintDevPayload())
         ->assertRedirect();
 
     $request = PaintDevelopmentRequest::query()->sole();
 
-    expect($request->context_payload['sustrato'])->toBe('carbon_steel')
-        ->and($request->specifications_payload['presentacion'])->toBe(['gallon', 'five_gallons']);
+    // `toEqual`: PostgreSQL no conserva el orden de las claves de un JSON.
+    foreach (['context_payload', 'performance_payload', 'application_payload', 'specifications_payload'] as $section) {
+        expect($request->{$section})->toEqual(paintDevPayload()[$section]);
+    }
 
     $this->actingAs($this->comercialUser)
         ->get(route('paint-development-requests.show', $request))
