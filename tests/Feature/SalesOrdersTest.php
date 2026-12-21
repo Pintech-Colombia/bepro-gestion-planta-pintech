@@ -77,6 +77,9 @@ it('allows comercial to create a sales order', function () {
     expect($order)->not->toBeNull();
     expect($order->client_id)->toBe($client->id);
     expect($order->created_by)->toBe($user->id);
+    expect($order->notes)->toBe('Pedido urgente');
+    // La fecha estimada la pone quien responde al cliente, después: aquí se ignora.
+    expect($order->estimated_delivery_date)->toBeNull();
     expect($order->items)->toHaveCount(1);
 });
 
@@ -257,20 +260,45 @@ it('hides the linked quotation from a user who cannot view it', function () {
         );
 });
 
-it('allows produccion to update sales order status', function () {
+it('allows produccion to update sales order status', function (SalesOrderStatus $from, SalesOrderStatus $to) {
     $user = User::factory()->create();
     $user->assignRole(SystemRole::Production->value);
 
-    $order = SalesOrder::factory()->create(['status' => 'pending']);
+    $order = SalesOrder::factory()->create(['status' => $from]);
 
     $this->actingAs($user)
         ->patch(route('sales-orders.update-status', $order), [
-            'status' => 'in_progress',
+            'status' => $to->value,
         ])
+        ->assertSessionHasNoErrors()
         ->assertRedirect();
 
-    $order->refresh();
-    expect($order->status->value)->toBe('in_progress');
+    expect($order->fresh()->status)->toBe($to);
+})->with([
+    'arranca' => [SalesOrderStatus::Pending, SalesOrderStatus::InProgress],
+    'queda lista' => [SalesOrderStatus::InProgress, SalesOrderStatus::Ready],
+    'se entrega' => [SalesOrderStatus::Ready, SalesOrderStatus::Delivered],
+    'se cancela en progreso' => [SalesOrderStatus::InProgress, SalesOrderStatus::Cancelled],
+]);
+
+it('lets comercial edit an own order but not set its estimated delivery date', function () {
+    $user = userWithRole(SystemRole::Commercial);
+    $order = SalesOrder::factory()->create([
+        'created_by' => $user->id,
+        'status' => SalesOrderStatus::PendingApproval,
+        'estimated_delivery_date' => null,
+        'notes' => null,
+    ]);
+
+    $this->actingAs($user)
+        ->patch(route('sales-orders.update', $order), ['estimated_delivery_date' => now()->addDays(10)->format('Y-m-d')])
+        ->assertSessionHasErrors('estimated_delivery_date');
+    expect($order->fresh()->estimated_delivery_date)->toBeNull();
+
+    $this->actingAs($user)
+        ->patch(route('sales-orders.update', $order), ['notes' => 'Llamar antes de entregar'])
+        ->assertSessionHasNoErrors();
+    expect($order->fresh()->notes)->toBe('Llamar antes de entregar');
 });
 
 it('prevents produccion from editing order data', function () {
@@ -447,13 +475,13 @@ it('rejects orders for inactive clients', function () {
         ->assertSessionHasErrors(['client_id']);
 });
 
-it('rejects orders with inactive products', function () {
+it('rejects orders with an inactive product or presentation', function (string $inactive, string $errorKey) {
     $user = User::factory()->create();
     $user->assignRole(SystemRole::Commercial->value);
 
     $client = Client::factory()->create();
     [$product, $variant] = createTestProduct();
-    $product->update(['is_active' => false]);
+    ($inactive === 'product' ? $product : $variant)->update(['is_active' => false]);
 
     $this->actingAs($user)
         ->post(route('sales-orders.store'), [
@@ -468,8 +496,13 @@ it('rejects orders with inactive products', function () {
                 ],
             ],
         ])
-        ->assertSessionHasErrors(['items.0.product_id']);
-});
+        ->assertSessionHasErrors([$errorKey]);
+
+    expect(SalesOrder::query()->count())->toBe(0);
+})->with([
+    'producto' => ['product', 'items.0.product_id'],
+    'presentación' => ['variant', 'items.0.product_variant_id'],
+]);
 
 it('prevents comercial from updating sales order status', function () {
     $user = User::factory()->create();

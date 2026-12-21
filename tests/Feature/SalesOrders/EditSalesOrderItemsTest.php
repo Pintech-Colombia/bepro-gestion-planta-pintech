@@ -344,9 +344,11 @@ it('muestra la página de edición con las líneas y el aviso de volver a aproba
     [SalesOrderStatus::Pending, true],
 ]);
 
-it('avisa en el detalle cuando las líneas ya no son las de la cotización', function () {
-    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
-    $quotation = Quotation::factory()->create(['created_by' => $this->commercial->id]);
+/** Enlaza el pedido con una cotización que tiene sus mismas líneas. */
+function linkMatchingQuotation(SalesOrder $order): void
+{
+    $quotation = Quotation::factory()->create(['created_by' => $order->created_by]);
+
     foreach ($order->items()->get() as $line) {
         QuotationItem::factory()->create([
             'quotation_id' => $quotation->id,
@@ -356,7 +358,13 @@ it('avisa en el detalle cuando las líneas ya no son las de la cotización', fun
             'color' => $line->color,
         ]);
     }
+
     $order->update(['quotation_id' => $quotation->id]);
+}
+
+it('avisa en el detalle cuando las líneas ya no son las de la cotización', function (string $field, int|string $value) {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    linkMatchingQuotation($order);
 
     $showDiffers = fn (bool $expected) => $this->actingAs($this->admin)
         ->get(route('sales-orders.show', $order))
@@ -365,10 +373,32 @@ it('avisa en el detalle cuando las líneas ya no son las de la cotización', fun
     $showDiffers(false);
 
     $payload = editItemsPayload($order);
-    $payload[0]['color'] = 'RAL 1015';
+    $payload[0][$field] = $value;
     $this->actingAs($this->admin)->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload]);
 
     $showDiffers(true);
+})->with([
+    'otro color' => ['color', 'RAL 1015'],
+    'otra cantidad' => ['quantity', 11],
+]);
+
+it('no compara con la cotización un pedido aprobado parcial: lo demás está en su resto', function () {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    linkMatchingQuotation($order);
+    $lines = $order->items()->get();
+
+    $this->actingAs($this->coordinator)->post(route('sales-orders.approve', $order), [
+        'lines_version' => $order->linesVersion(),
+        'is_partial' => true,
+        'note' => 'Falta cupo',
+        'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => $line->id === $lines[0]->id ? 4 : 2])->all(),
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)
+        ->get(route('sales-orders.show', $order))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('order.items.0.quantity', 4)
+            ->where('differsFromQuotation', false));
 });
 
 it('rechaza editar un pedido que otra petición hizo arrancar mientras tanto', function () {
@@ -466,12 +496,14 @@ it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a a
         'note' => 'Falta cupo',
         'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => $line->id === $lines[0]->id ? 5 : 2])->all(),
     ])->assertSessionHasNoErrors();
-    expect($order->fresh()->status)->toBe(SalesOrderStatus::Pending);
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::Pending)
+        ->and($order->fresh()->is_partial_approval)->toBeTrue();
 
     $payload = editItemsPayload($order);
     $payload[0]['quantity'] = 8;
     $this->actingAs($this->coordinator)->put(route('sales-orders.items.update', $order), ['lines_version' => $order->linesVersion(), 'items' => $payload]);
-    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval);
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
+        ->and($order->fresh()->is_partial_approval)->toBeFalse();
 
     // Sin aprobación vigente, el detalle sigue enlazando el resto (la tarjeta «Aprobación» se muestra por él).
     $remainderId = SalesOrder::query()->where('parent_sales_order_id', $order->id)->value('id');
