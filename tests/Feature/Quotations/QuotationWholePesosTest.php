@@ -118,6 +118,18 @@ test('una línea que no cabe en su columna da un error de validación y no un 50
     expect(Quotation::query()->count())->toBe(0);
 });
 
+test('un total que no cabe en su columna se rechaza aunque cada línea quepa', function (): void {
+    // Dos líneas de 600.000 millones: cada una cabe (tope: un billón) y la suma no.
+    $payload = wholePesosPayload($this, ['quantity' => 1, 'unit_price' => '600000000000'], '0');
+    $payload['items'][] = $payload['items'][0];
+
+    $this->actingAs($this->commercial)
+        ->post(route('quotations.store'), $payload)
+        ->assertSessionHasErrors(['items' => 'El total de la cotización es demasiado grande. Revisa las cantidades y los precios.']);
+
+    expect(Quotation::query()->count())->toBe(0);
+});
+
 test('la vista previa devuelve lo mismo que se guarda', function (): void {
     $payload = wholePesosPayload($this, ['price_adjustment_pct' => '15']);
 

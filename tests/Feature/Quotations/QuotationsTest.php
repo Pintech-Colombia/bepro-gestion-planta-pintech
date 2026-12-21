@@ -27,6 +27,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -135,9 +136,6 @@ function quotationWithFixedPdfTexts(int $clientId, User $advisor, array $overrid
 }
 
 it('allows comercial to create a quotation using sales list price', function () {
-    $salesPriceService = app(VariantSalesPriceService::class);
-    $expectedListPrice = (float) $salesPriceService->resolveForVariant($this->variant);
-
     $this->actingAs($this->comercialUser)
         ->post(route('quotations.store'), quotationPayload(
             $this->client->id,
@@ -151,13 +149,14 @@ it('allows comercial to create a quotation using sales list price', function () 
     expect($quotation)->not->toBeNull();
     expect($quotation->quotation_number)->toBe(1);
     expect($quotation->created_by)->toBe($this->comercialUser->id);
+    expect($quotation->technology)->toBe('Alquídico');
     expect($quotation->items)->toHaveCount(1);
 
     $item = $quotation->items->first();
-    // El precio de lista conserva sus decimales; el precio de la cotización va en pesos enteros (PR 4b).
-    expect((float) $item->list_unit_price)->toEqual($expectedListPrice);
-    expect((float) $item->unit_price)->toEqual(round($expectedListPrice));
-    expect((float) $item->subtotal)->toEqual(round($expectedListPrice) * 3);
+    // 67.192 / (1 − 25 %) = 89.589,33 → 89.589: el precio de venta va en pesos enteros.
+    expect($item->list_unit_price)->toBe('89589.0000');
+    expect($item->unit_price)->toBe('89589.0000');
+    expect($item->subtotal)->toBe('268767.0000');
 });
 
 it('numbers the quotation from the configured start even when lower numbers exist', function (int $existing, int $expected) {
@@ -194,11 +193,26 @@ it('applies negative price adjustment percentage on quotation items', function (
         ->assertRedirect();
 
     $item = Quotation::query()->latest()->first()?->items->first();
-    $listPrice = (float) $item->list_unit_price;
 
-    expect((float) $item->price_adjustment_pct)->toEqual(-10.0);
-    expect((float) $item->unit_price)->toEqual(round($listPrice / 1.1));
+    // 89.589 / 1,10 = 81.444,55 → 81.445.
+    expect($item->price_adjustment_pct)->toBe('-10.00');
+    expect($item->unit_price)->toBe('81445.0000');
 });
+
+it('accepts a price adjustment down to -100 % and no further', function (string $adjustment, bool $valid) {
+    $payload = quotationPayload($this->client->id, $this->product->id, $this->variant->id);
+    $payload['items'][0]['price_adjustment_pct'] = $adjustment;
+
+    $response = $this->actingAs($this->comercialUser)->post(route('quotations.store'), $payload);
+
+    $valid
+        ? $response->assertSessionHasNoErrors()
+        : $response->assertSessionHasErrors('items.0.price_adjustment_pct');
+    expect(Quotation::query()->count())->toBe($valid ? 1 : 0);
+})->with([
+    'justo en −100 %' => ['-100', true],
+    'por debajo de −100 %' => ['-100.01', false],
+]);
 
 it('prevents comercial from viewing another users quotation', function () {
     $quotation = Quotation::factory()->create([
@@ -623,11 +637,12 @@ it('validates quotation update requires draft status', function () {
         ->assertForbidden();
 });
 
-it('allows quotation update in draft status', function () {
+it('allows quotation update in draft status, with the data and the totals of the new lines', function () {
     $quotation = Quotation::factory()->create([
         'client_id' => $this->client->id,
         'created_by' => $this->comercialUser->id,
         'status' => QuotationStatus::Draft,
+        'technology' => 'Epóxico',
     ]);
 
     $this->actingAs($this->comercialUser)
@@ -639,7 +654,32 @@ it('allows quotation update in draft status', function () {
         ))
         ->assertRedirect();
 
-    expect($quotation->fresh()->notes)->toBe('Updated notes');
+    // 3 × 89.589 = 268.767; el IVA del 19 % es 51.065,73 → 51.066.
+    expect($quotation->fresh())
+        ->notes->toBe('Updated notes')
+        ->technology->toBe('Alquídico')
+        ->subtotal->toBe('268767.0000')
+        ->iva_amount->toBe('51066.0000')
+        ->total->toBe('319833.0000');
+});
+
+it('does not save an edit over a quotation that someone else sent meanwhile', function () {
+    $quotation = Quotation::factory()->create([
+        'client_id' => $this->client->id,
+        'created_by' => $this->comercialUser->id,
+        'status' => QuotationStatus::Draft,
+        'notes' => 'Lo que se envió',
+    ]);
+    // Quien edita la leyó en borrador; antes del bloqueo, otra persona la envió.
+    $stale = Quotation::query()->findOrFail($quotation->id);
+    DB::table('quotations')->where('id', $quotation->id)->update(['status' => QuotationStatus::Sent->value]);
+
+    expect(fn () => app(QuotationService::class)->update(
+        $stale,
+        quotationPayload($this->client->id, $this->product->id, $this->variant->id, ['notes' => 'Edición tardía']),
+    ))->toThrow(ValidationException::class, 'Solo se pueden editar cotizaciones en borrador.');
+
+    expect($quotation->fresh()->notes)->toBe('Lo que se envió');
 });
 
 it('fails validation when items array is empty', function () {
@@ -797,6 +837,7 @@ it('allows comercial to convert accepted quotation to order', function () {
         'client_id' => $this->client->id,
         'created_by' => $this->comercialUser->id,
         'status' => QuotationStatus::Accepted,
+        'client_nit' => '901674872',
     ]);
 
     $quotation->items()->create([
@@ -825,6 +866,7 @@ it('allows comercial to convert accepted quotation to order', function () {
 
     expect($order)->not->toBeNull();
     expect($order->client_id)->toBe($this->client->id);
+    expect($order->client_nit)->toBe('901674872');
     expect($order->status->value)->toBe('pending_approval');
     expect($order->priority->value)->toBe('high');
     expect($order->required_date->format('Y-m-d'))->toBe(now()->addDays(5)->format('Y-m-d'));
@@ -837,7 +879,7 @@ it('allows comercial to convert accepted quotation to order', function () {
     $item = $order->items->first();
     expect($item->product_id)->toBe($this->product->id);
     expect($item->product_variant_id)->toBe($this->variant->id);
-    expect((float) $item->quantity)->toEqual(3.0);
+    expect($item->quantity)->toBe(3);
 
     $quotation->refresh();
     expect($quotation->convert_to_order_id)->toBe($order->id);
