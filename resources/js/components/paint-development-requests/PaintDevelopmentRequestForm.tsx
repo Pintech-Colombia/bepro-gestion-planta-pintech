@@ -694,7 +694,7 @@ export default function PaintDevelopmentRequestForm({
         }
 
         if (target > step) {
-            for (let i = 1; i <= target; i++) {
+            for (let i = 1; i < target; i++) {
                 const stepErrors = validateStep(i);
 
                 if (Object.keys(stepErrors).length > 0) {
