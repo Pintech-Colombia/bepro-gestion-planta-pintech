@@ -28,28 +28,6 @@ beforeEach(function (): void {
     ]);
 });
 
-test('product update rejects solids range when lower exceeds upper', function (): void {
-    actingAs($this->user)
-        ->put(route('products.update', $this->product), [
-            'name' => 'Producto prueba calidad',
-            'description' => null,
-            'category_id' => $this->category->id,
-            'unit_of_measure_id' => $this->uom->id,
-            'current_cost' => '',
-            'cif_percentage' => '10',
-            'current_price' => '',
-            'price_threshold' => '3',
-            'quality_viscosity_lower' => '',
-            'quality_viscosity_upper' => '',
-            'quality_fineness_lower' => '',
-            'quality_fineness_upper' => '',
-            'quality_solids_lower' => '60',
-            'quality_solids_upper' => '50',
-            'is_active' => true,
-        ])
-        ->assertSessionHasErrors('quality_solids_upper');
-});
-
 test('product update persists quality reference ranges', function (): void {
     actingAs($this->user)
         ->put(route('products.update', $this->product), [
@@ -74,12 +52,12 @@ test('product update persists quality reference ranges', function (): void {
     $this->product->refresh();
 
     expect($this->product->description)->toBe('Texto de descripción')
-        ->and((float) $this->product->quality_viscosity_lower)->toBe(90.0)
-        ->and((float) $this->product->quality_viscosity_upper)->toBe(110.0)
-        ->and((float) $this->product->quality_fineness_lower)->toBe(5.0)
-        ->and((float) $this->product->quality_fineness_upper)->toBe(8.0)
-        ->and((float) $this->product->quality_solids_lower)->toBe(45.0)
-        ->and((float) $this->product->quality_solids_upper)->toBe(55.0);
+        ->and($this->product->quality_viscosity_lower)->toBe('90.0')
+        ->and($this->product->quality_viscosity_upper)->toBe('110.0')
+        ->and($this->product->quality_fineness_lower)->toBe('5.0')
+        ->and($this->product->quality_fineness_upper)->toBe('8.0')
+        ->and($this->product->quality_solids_lower)->toBe('45.0')
+        ->and($this->product->quality_solids_upper)->toBe('55.0');
 });
 
 /**
@@ -105,6 +83,19 @@ function qualityRangePayload(object $t, array $override = []): array
         'is_active' => true,
     ], $override);
 }
+
+test('product update rejects a quality range when lower exceeds upper', function (string $measurement, string $lower, string $upper): void {
+    actingAs($this->user)
+        ->put(route('products.update', $this->product), qualityRangePayload($this, [
+            "quality_{$measurement}_lower" => $lower,
+            "quality_{$measurement}_upper" => $upper,
+        ]))
+        ->assertSessionHasErrors("quality_{$measurement}_upper");
+})->with([
+    'viscosidad' => ['viscosity', '110', '90'],
+    'molienda' => ['fineness', '8', '5'],
+    'sólidos' => ['solids', '60', '50'],
+]);
 
 // PRD-01: la columna es numeric(4,1). Con dos decimales la base redondeaba sin avisar (99,99 → 100,0).
 test('los rangos de calidad llevan un decimal y el tope de cada medición', function (string $field, string $value, bool $valid): void {
