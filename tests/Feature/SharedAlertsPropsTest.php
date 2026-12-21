@@ -64,6 +64,23 @@ it('muestra las cinco más nuevas y cuenta solo las pendientes que el usuario ve
             ->where('alerts.price_variation', 0));
 });
 
+it('cuenta en el tablero las alertas pendientes de cada tipo', function () {
+    // Cada tipo con un conteo distinto: uno en 0, o puesto en la casilla de otro, se nota.
+    $this->alert->delete();
+    $expected = [];
+
+    foreach (AlertType::cases() as $index => $type) {
+        Alert::factory()->count($index + 1)->create(['type' => $type]);
+        $expected[$type->value] = $index + 1;
+    }
+
+    actingAsRole(SystemRole::Admin);
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('alerts', $expected));
+});
+
 it('avisa en pantalla una sola vez de la alerta que se acaba de crear', function () {
     $batch = InventoryBatch::factory()->create([
         'raw_material_id' => RawMaterial::factory()->create(['code' => 'MP-NEW-01', 'minimum_stock' => '5'])->id,
