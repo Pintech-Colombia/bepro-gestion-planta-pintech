@@ -88,8 +88,8 @@ test('product update ignores manual current_cost and current_price sent in reque
 
     $this->product->refresh();
     expect($this->product->name)->toBe('NOMBRE ACTUALIZADO');
-    expect((float) $this->product->current_cost)->toBe(10.0);
-    expect((float) $this->product->current_price)->toBe(12.5);
+    expect($this->product->current_cost)->toBe('10.0000');
+    expect($this->product->current_price)->toBe('12.5000');
 });
 
 test('product variant update ignores manual current_cost and current_price sent in request', function (): void {
@@ -119,8 +119,8 @@ test('product variant update ignores manual current_cost and current_price sent 
     // Ni 555,55 ni 999,99: se recalcula con el granel del producto (10 × 1 galón, sin envase) y su CIF del 25 %.
     $variant->refresh();
     expect($variant->presentation_label)->toBe('Galón actualizado');
-    expect((float) $variant->current_cost)->toBe(10.0);
-    expect((float) $variant->current_price)->toBe(12.5);
+    expect($variant->current_cost)->toBe('10.0000');
+    expect($variant->current_price)->toBe('12.5000');
 });
 
 /**
@@ -166,7 +166,7 @@ test('a product editor without costs.update cannot modify cif_percentage or pric
         ->assertForbidden();
 
     $this->product->refresh();
-    expect((float) $this->product->cif_percentage)->toBe(25.0);
+    expect($this->product->cif_percentage)->toBe('25.00');
 });
 
 test('admin role user can modify cif_percentage and price_threshold', function (): void {
@@ -182,8 +182,8 @@ test('admin role user can modify cif_percentage and price_threshold', function (
         ->assertRedirect(route('products.index'));
 
     $this->product->refresh();
-    expect((float) $this->product->cif_percentage)->toBe(35.0);
-    expect((float) $this->product->price_threshold)->toBe(5.0);
+    expect($this->product->cif_percentage)->toBe('35.00');
+    expect($this->product->price_threshold)->toBe('5.00');
 });
 
 test('a product editor without costs.update can update product when cif_percentage matches numerically with different formatting', function (): void {
@@ -215,8 +215,8 @@ test('a product editor without costs.view can save without sending cif_percentag
 
     $this->product->refresh();
     expect($this->product->name)->toBe('NOMBRE SIN COSTOS')
-        ->and((float) $this->product->cif_percentage)->toBe(25.0)
-        ->and((float) $this->product->price_threshold)->toBe(3.0);
+        ->and($this->product->cif_percentage)->toBe('25.00')
+        ->and($this->product->price_threshold)->toBe('3.00');
 });
 
 test('creating a product still requires cif_percentage and price_threshold', function (): void {
@@ -228,6 +228,33 @@ test('creating a product still requires cif_percentage and price_threshold', fun
             'unit_of_measure_id' => $this->uom->id,
         ])
         ->assertSessionHasErrors(['cif_percentage', 'price_threshold']);
+});
+
+test('without costs.update a new product is created with CIF and threshold at 0', function (): void {
+    actingAs(userWithPermissions([Permission::ProductsView, Permission::ProductsCreate]))
+        ->post(route('products.store'), [
+            'name' => 'Producto sin costos',
+            'category_id' => $this->category->id,
+            'unit_of_measure_id' => $this->uom->id,
+            'cif_percentage' => '45',
+            'price_threshold' => '10',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(Product::query()->where('name', 'PRODUCTO SIN COSTOS')->sole())
+        ->cif_percentage->toBe('0.00')
+        ->price_threshold->toBe('0.00');
+});
+
+test('the list offers to edit a product only to who can edit it', function (): void {
+    foreach ([[$this->admin, true], [userWithPermissions([Permission::ProductsView]), false]] as [$user, $canUpdate]) {
+        actingAs($user)
+            ->get(route('products.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('products.data', 1)
+                ->where('products.data.0.can.update', $canUpdate));
+    }
 });
 
 test('a product editor without products.deactivate cannot change is_active', function (): void {

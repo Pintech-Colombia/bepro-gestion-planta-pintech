@@ -38,7 +38,34 @@ it('allows admin to create a client', function () {
         ])
         ->assertRedirect();
 
-    expect(Client::where('business_name', 'Test Client')->exists())->toBeTrue();
+    expect(Client::query()->sole())
+        ->business_name->toBe('Test Client')
+        ->nit->toBe('12345678901')
+        ->contact_name->toBe('John Doe')
+        ->phone->toBe('555-1234');
+});
+
+it('rejects an invalid phone when creating a client', function () {
+    $this->actingAs(userWithRole(SystemRole::Admin))
+        ->post(route('clients.store'), ['business_name' => 'Test Client', 'phone' => 'sin teléfono'])
+        ->assertSessionHasErrors('phone');
+
+    expect(Client::query()->count())->toBe(0);
+});
+
+it('rejects the nit of another client when editing, but keeps its own', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    Client::factory()->create(['nit' => '900111222']);
+    $client = Client::factory()->create(['nit' => '900333444']);
+
+    $this->actingAs($admin)
+        ->put(route('clients.update', $client), ['business_name' => 'Updated Name', 'nit' => '900111222'])
+        ->assertSessionHasErrors('nit');
+    expect($client->fresh()->nit)->toBe('900333444');
+
+    $this->actingAs($admin)
+        ->put(route('clients.update', $client), ['business_name' => 'Updated Name', 'nit' => '900333444'])
+        ->assertSessionHasNoErrors();
 });
 
 it('allows comercial to create a client', function () {

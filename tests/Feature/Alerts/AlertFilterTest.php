@@ -75,7 +75,7 @@ it('defaults to showing active unresolved alerts when no status filter is provid
     );
 });
 
-it('lists the newest first and offers to resolve only an active alert to who can resolve it', function (): void {
+it('lists the newest first with its raw material and offers to resolve only an active alert to who can resolve it', function (): void {
     $newestFirst = [$this->alertResolvedPriceLow->id, $this->alertUnresolvedExpiryMed->id, $this->alertUnresolvedStockHigh->id];
     $viewer = userWithPermissions([Permission::AlertsView, Permission::RawMaterialsView, Permission::CostsView]);
 
@@ -86,6 +86,7 @@ it('lists the newest first and offers to resolve only an active alert to who can
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('alerts.data', fn ($alerts) => collect($alerts)->pluck('id')->all() === $newestFirst
+                    && collect($alerts)->pluck('raw_material.code')->all() === ['RM-ALERTA-01', 'RM-ALERTA-02', 'RM-ALERTA-01']
                     && collect($alerts)->pluck('can.resolve')->all() === $canResolve));
     }
 });
