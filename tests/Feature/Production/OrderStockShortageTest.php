@@ -201,6 +201,13 @@ describe('al enviar sin aceptar los faltantes', function () {
         $this->assertDatabaseCount('production_orders', 1);
     });
 
+    it('avisa de lo que falta aunque antes vaya una materia prima sin control de inventario', function () {
+        shortageFormulaLine(shortageMaterial('AGUA', ['tracks_inventory' => false]), 5);
+        shortageFormulaLine(shortageMaterial('S-7'), 1);
+
+        postOrderExpectingShortages([expectedShortage('S-7', '10.0000', '0.0000', '10.0000')]);
+    });
+
     it('da los números en la unidad de la materia prima aunque la fórmula esté en otra', function () {
         $resin = shortageMaterial('S-7');
         shortageFormulaLine($resin, 250, $this->gram);
@@ -326,6 +333,19 @@ describe('costo estimado', function () {
             ->and($detail->total_cost)->toBe('1000.0000');
     });
 
+    it('una materia prima sin control de inventario no deja sin costo a las que siguen', function () {
+        $water = shortageMaterial('AGUA', ['tracks_inventory' => false, 'current_price' => 2]);
+        $resin = shortageMaterial('S-7');
+        shortageFormulaLine($water, 5);
+        shortageFormulaLine($resin, 2);
+        shortageBatch($resin, 20, unitPrice: 500);
+
+        $this->post(route('production-orders.store'), shortageOrderPayload())->assertSessionHasNoErrors();
+
+        expect(ProductionOrderDetail::query()->orderBy('step_order')->pluck('total_cost', 'raw_material_id')->all())
+            ->toBe([$water->id => '100.0000', $resin->id => '10000.0000']);
+    });
+
     it('sin lotes ni precio de referencia, queda en 0', function () {
         shortageFormulaLine(shortageMaterial('S-7', ['current_price' => null]), 2);
 
@@ -344,6 +364,24 @@ describe('orden creada sin stock', function () {
         expect($detail->unit_cost)->toBe('1234.0000')
             ->and($detail->planned_quantity)->toBe('20.0000')
             ->and($detail->total_cost)->toBe('24680.0000');
+    });
+
+    it('al completar reparte el consumo entre los lotes con cuatro decimales, en cantidad y en costo', function () {
+        $resin = shortageMaterial('S-7');
+        shortageFormulaLine($resin, '0.3');
+        $order = startedOrderWithoutStock();
+        $detail = $order->details()->sole();
+        // Al primer lote le faltan 0,0005 para cubrirlo: a 3 decimales parecería que alcanza.
+        $first = shortageBatch($resin, '3.0002', unitPrice: '1000.1234');
+        $second = shortageBatch($resin, 10, unitPrice: '2000.5678');
+
+        $this->post(route('production-orders.complete', inReview($order)), shortageClosingPayload($detail, '3.0007'))->assertSessionHasNoErrors();
+
+        expect($first->fresh()->remaining_quantity)->toBe('0.0000')
+            ->and($second->fresh()->remaining_quantity)->toBe('9.9995')
+            ->and(InventoryMovement::query()->orderBy('id')->pluck('quantity')->all())->toBe(['3.0002', '0.0005'])
+            // 3,0002 × 1.000,1234 = 3.000,5702 y 0,0005 × 2.000,5678 = 1,0003.
+            ->and($detail->fresh()->total_cost)->toBe('3001.5705');
     });
 
     it('no deja completar si el consumo real supera el stock: no descuenta ni cambia de estado', function () {
