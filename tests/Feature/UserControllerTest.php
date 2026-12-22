@@ -59,38 +59,6 @@ test('super-admin cannot delete a user that has activity logs', function () {
     $this->assertDatabaseHas('users', ['id' => $target->id]);
 });
 
-test('super-admin cannot delete a user that has records via created_by in system tables', function () {
-    $admin = User::factory()->create();
-    $admin->assignRole('super-admin');
-
-    $target = User::factory()->create();
-    $target->assignRole(SystemRole::Operator->value);
-
-    // Simula el bug scenario: sin activity_log pero con registro directo
-    // en activity_log con el causer_id del target (tabla sin FK constraints).
-    // Equivalente a tener production_orders.created_by = $target->id pero sin
-    // necesitar toda la cadena de FKs de product/formula/warehouse en el test DB.
-    DB::table('activity_logs')->insert([
-        'log_name' => 'produccion',
-        'description' => 'orden creada',
-        'subject_type' => 'App\\Models\\ProductionOrder',
-        'subject_id' => 999,
-        'causer_type' => 'App\\Models\\User',
-        'causer_id' => $target->id,
-        'event' => 'created',
-        'properties' => '{}',
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-
-    $this->actingAs($admin)
-        ->delete(route('users.destroy', $target))
-        ->assertRedirect()
-        ->assertInertiaFlash('error');
-
-    $this->assertDatabaseHas('users', ['id' => $target->id]);
-});
-
 test('super-admin can delete a user with no activity', function () {
     $admin = User::factory()->create();
     $admin->assignRole('super-admin');
