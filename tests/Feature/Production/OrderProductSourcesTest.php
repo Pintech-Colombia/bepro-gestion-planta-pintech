@@ -379,7 +379,7 @@ it('gives each existing remnant consumption an added line of its product in its 
         ->and(app(RemnantConsumptionLineBackfill::class)->run())->toBe(0);
 });
 
-it('runs the backfill from the migration', function () {
+it('keeps the call to the backfill in the migration', function () {
     $migration = file_get_contents(database_path('migrations/2026_11_20_200000_add_order_product_sources.php'));
 
     expect($migration)->toContain('RemnantConsumptionLineBackfill::class)->run()');
@@ -1412,7 +1412,9 @@ it('asks why when the product used passes the tolerance, on submitting and on co
     config(['production.consumption_tolerance_percentage' => '10.00']);
     $order = opsRalOrder($this);
 
-    // 462,3 planeados × 1,10 = 508,53: justo en el límite no se pasa.
+    // 462,3 planeados × 1,10 = 508,53: un poco más se pasa, y justo en el límite no.
+    opsComplete($this, $order, opsRows($order), $route, actualKg: '508.54')
+        ->assertSessionHasErrors(["product_overconsumption_reasons.{$this->white->id}"]);
     opsComplete($this, $order, opsRows($order), $route, actualKg: '508.53')->assertSessionHasNoErrors();
 })->with(['completar' => 'production-orders.complete', 'enviar a revisión' => 'production-orders.submit-for-review']);
 

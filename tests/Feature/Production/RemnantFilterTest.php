@@ -241,6 +241,18 @@ it('filters remnants by warehouse_id', function (): void {
 it('combines search, status, and warehouse_id filters', function (): void {
     actingAs($this->admin);
 
+    // Cada uno cumple dos de los tres filtros: si uno dejara de aplicarse, aparecería el suyo.
+    foreach ([
+        ['product_id' => $this->productB->id],
+        ['status' => RemnantStatus::Available, 'available_quantity' => 10, 'available_quantity_kg' => 50],
+        ['warehouse_id' => $this->warehouseA->id],
+    ] as $index => $difference) {
+        // Cada saldo sale de su propia OP.
+        $order = $this->orderC->replicate()->fill(['order_number' => "OP-2026-001{$index}", 'lot_number' => 110 + $index]);
+        $order->save();
+        $this->remnantC->replicate()->fill(['source_order_id' => $order->id, ...$difference])->save();
+    }
+
     $response = get(route('production.remnants.index', [
         'search' => 'Esmalte',
         'status' => 'consumed',
