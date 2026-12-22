@@ -95,7 +95,16 @@ it('crea un rol personalizado con sus permisos y lo registra en la auditoría', 
         Permission::DashboardView->value,
         Permission::ProductsDownloadDocuments->value,
         Permission::ProductsView->value,
-    ])->and(Activity::where('log_name', 'security')->where('event', 'role_created')->where('subject_id', $role->id)->exists())->toBeTrue();
+    ]);
+
+    $log = Activity::where('log_name', 'security')->where('event', 'role_created')->where('subject_id', $role->id)->sole();
+
+    expect($log->properties['name'])->toBe('Jefe de calidad')
+        ->and($log->properties['permissions'])->toBe([
+            Permission::DashboardView->value,
+            Permission::ProductsDownloadDocuments->value,
+            Permission::ProductsView->value,
+        ]);
 });
 
 it('rechaza los permisos reservados a SuperAdmin', function (Permission $permission) {
@@ -182,6 +191,32 @@ it('marca dashboard.view como obligatorio en el catálogo de permisos', function
             }));
 });
 
+it('envía a la pantalla las dependencias de cada permiso', function () {
+    actingAsRole(SystemRole::SuperAdmin);
+
+    $this->get(route('roles.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('modules', function ($modules) {
+                $dependencies = collect($modules)->flatMap(fn ($module) => $module['permissions'])->pluck('dependencies', 'name');
+
+                return $dependencies[Permission::DashboardView->value] === []
+                    && $dependencies[Permission::ProductsDownloadDocuments->value] === [Permission::ProductsView->value];
+            }));
+});
+
+it('muestra los permisos del rol en la ficha y en el formulario de edición', function (string $route) {
+    actingAsRole(SystemRole::SuperAdmin);
+    $role = createCustomRole('Calidad', [Permission::DashboardView, Permission::ProductsView]);
+
+    // Si el formulario llegara sin ellos, guardar le quitaría los permisos al rol.
+    $this->get(route($route, $role))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('role.permissions', fn ($permissions) => collect($permissions)->sort()->values()->all()
+                === [Permission::DashboardView->value, Permission::ProductsView->value]));
+})->with(['ficha' => 'roles.show', 'edición' => 'roles.edit']);
+
 it('busca los roles del sistema también por su etiqueta', function () {
     actingAsRole(SystemRole::SuperAdmin);
     createCustomRole('Jefe de calidad', [Permission::DashboardView]);
@@ -236,6 +271,19 @@ it('permite conservar el nombre al editar un rol', function () {
     expect($role->fresh()->hasPermissionTo(Permission::AlertsView->value))->toBeTrue();
 });
 
+it('rechaza renombrar un rol con el nombre de otro', function () {
+    actingAsRole(SystemRole::SuperAdmin);
+    createCustomRole('Jefe de calidad', [Permission::DashboardView]);
+    $role = createCustomRole('Calidad', [Permission::DashboardView]);
+
+    $this->put(route('roles.update', $role), [
+        'name' => 'jefe de calidad',
+        'permissions' => [Permission::DashboardView->value],
+    ])->assertSessionHasErrors('name');
+
+    expect($role->fresh()->name)->toBe('Calidad');
+});
+
 it('no permite editar ni eliminar un rol del sistema', function () {
     actingAsRole(SystemRole::SuperAdmin);
     $admin = Role::findByName(SystemRole::Admin->value, 'web');
@@ -267,6 +315,8 @@ it('actualiza nombre y permisos, aplica el cambio a sus usuarios y registra lo a
     expect($role->fresh()->name)->toBe('Control de calidad')
         ->and($member->can(Permission::ProductsView->value))->toBeTrue()
         ->and($member->can(Permission::AlertsView->value))->toBeFalse()
+        ->and($log->properties['old_name'])->toBe('Calidad')
+        ->and($log->properties['name'])->toBe('Control de calidad')
         ->and($log->properties['added_permissions'])->toBe([Permission::ProductsView->value])
         ->and($log->properties['removed_permissions'])->toBe([Permission::AlertsView->value]);
 });
@@ -292,8 +342,11 @@ it('elimina un rol sin usuarios y lo registra en la auditoría', function () {
 
     $this->delete(route('roles.destroy', $role))->assertRedirect(route('roles.index'));
 
+    $log = Activity::where('log_name', 'security')->where('event', 'role_deleted')->where('subject_id', $role->id)->sole();
+
     expect(Role::whereKey($role->id)->exists())->toBeFalse()
-        ->and(Activity::where('log_name', 'security')->where('event', 'role_deleted')->where('subject_id', $role->id)->exists())->toBeTrue();
+        ->and($log->properties['name'])->toBe('Calidad')
+        ->and($log->properties['permissions'])->toBe([Permission::DashboardView->value]);
 });
 
 it('impide que Admin asigne un rol con permisos que él no tiene', function () {

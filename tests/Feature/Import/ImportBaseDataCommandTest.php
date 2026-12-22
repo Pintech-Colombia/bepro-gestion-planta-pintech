@@ -215,7 +215,15 @@ it('rechaza una tolerancia de familia fuera de rango', function () {
 
 it('acepta precio de referencia 0 en una MP sin control de inventario, como la pantalla, pero no vacío', function () {
     $rows = fullTemplateRows();
-    $rows['Materias primas'][2] = ['AGUA', 'ADITIVO', 'AGUA', 'kg', '0', '90', 'NO', '0'];
+    $rows['Materias primas'][2] = ['AGUA', 'ADITIVO', 'AGUA', 'kg', '0', '90', 'NO', ''];
+
+    importTemplate(canonicalTemplate($rows))
+        ->expectsOutputToContain('Materias primas, fila 4:')
+        ->assertFailed();
+
+    expect(RawMaterial::query()->count())->toBe(0);
+
+    $rows['Materias primas'][2][7] = '0';
 
     importTemplate(canonicalTemplate($rows))->assertSuccessful();
 

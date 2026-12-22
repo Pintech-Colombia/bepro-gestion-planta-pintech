@@ -76,6 +76,24 @@ it('filters effectively by search term', function () {
         );
 });
 
+it('finds a request by its number or by its client', function (string $search) {
+    // Fuera del rango del factory (hasta 5 cifras), para que no choque con las otras solicitudes.
+    $request = PaintDevelopmentRequest::factory()->create([
+        'request_number' => 100200,
+        'project_name' => 'Test Project Gamma',
+        'client_name' => 'Omega Coatings',
+        'created_by' => $this->admin->id,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('paint-development-requests.index', ['search' => $search]))
+        ->assertInertia(fn ($page) => $page
+            ->component('PaintDevelopmentRequests/Index')
+            ->has('requests.data', 1)
+            ->where('requests.data.0.id', $request->id)
+        );
+})->with(['number' => '100200', 'client' => 'omega']);
+
 it('filters by date range', function () {
     $this->actingAs($this->admin)
         ->get(route('paint-development-requests.index', [
@@ -156,7 +174,9 @@ it('preserves query string in pagination links', function () {
         ->assertInertia(fn ($page) => $page
             ->component('PaintDevelopmentRequests/Index')
             ->has('requests.data', 1)
-            ->has('requests.links')
+            ->where('requests.links', fn ($links) => collect($links)->contains(
+                fn ($link) => $link['url'] !== null && str_contains((string) $link['url'], 'search=Alpha')
+            ))
         );
 });
 

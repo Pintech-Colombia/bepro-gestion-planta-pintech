@@ -87,6 +87,19 @@ it('filters quotations by search term matching client business name', function (
         );
 });
 
+it('finds a quotation by the current name of its client, though it keeps the original one', function () {
+    $this->clientB->update(['business_name' => 'Omega Coatings']);
+
+    $this->actingAs($this->admin)
+        ->get(route('quotations.index', ['search' => 'omega']))
+        ->assertInertia(fn ($page) => $page
+            ->component('Quotations/Index')
+            ->has('quotations.data', 1)
+            ->where('quotations.data.0.id', $this->quotationB->id)
+            ->where('quotations.data.0.client.business_name', 'Beta Industries')
+        );
+});
+
 it('filters quotations by search term matching client nit', function () {
     $this->actingAs($this->admin)
         ->get(route('quotations.index', ['search' => '987654321']))
@@ -192,7 +205,9 @@ it('exposes creator filter only for admin', function () {
         ->get(route('quotations.index'))
         ->assertInertia(fn ($page) => $page
             ->where('can.filter_by_creator', true)
-            ->has('creatorOptions')
+            // Solo quienes tienen cotizaciones: Producción no aparece.
+            ->where('creatorOptions', fn ($options) => collect($options)->pluck('id')->sort()->values()->all()
+                === collect([$this->admin->id, $this->comercial->id])->sort()->values()->all())
         );
 });
 
@@ -262,7 +277,9 @@ it('preserves query string in pagination links', function () {
         ->assertInertia(fn ($page) => $page
             ->component('Quotations/Index')
             ->has('quotations.data', 2)
-            ->has('quotations.links')
+            ->where('quotations.links', fn ($links) => collect($links)->contains(
+                fn ($link) => $link['url'] !== null && str_contains((string) $link['url'], 'search=acme')
+            ))
         );
 });
 

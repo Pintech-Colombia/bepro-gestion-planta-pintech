@@ -93,6 +93,16 @@ it('filters effectively by search term', function () {
         );
 });
 
+it('finds an order by its number', function () {
+    $this->actingAs($this->admin)
+        ->get(route('sales-orders.index', ['search' => (string) $this->orderA->id]))
+        ->assertInertia(fn ($page) => $page
+            ->component('SalesOrders/Index')
+            ->has('orders.data', 1)
+            ->where('orders.data.0.id', $this->orderA->id)
+        );
+});
+
 it('filters by date range', function () {
     $this->actingAs($this->admin)
         ->get(route('sales-orders.index', [
@@ -173,7 +183,9 @@ it('preserves query string in pagination links', function () {
         ->assertInertia(fn ($page) => $page
             ->component('SalesOrders/Index')
             ->has('orders.data', 1)
-            ->has('orders.links')
+            ->where('orders.links', fn ($links) => collect($links)->contains(
+                fn ($link) => $link['url'] !== null && str_contains((string) $link['url'], 'search=Alpha')
+            ))
         );
 });
 
