@@ -85,6 +85,8 @@ test('stores formula and redirects to formulas index by default', function () {
     $response
         ->assertRedirect(route('formulas.index'))
         ->assertInertiaFlash('success');
+
+    expect(Formula::query()->sole()->notes)->toBe('Notas de prueba');
 });
 
 test('stores formula and redirects to return_to when provided', function () {
@@ -181,6 +183,16 @@ test('rejects an ingredient quantity that does not fit its column with a field e
     'notación científica' => ['1e3'],
     'arreglo (antes, 500)' => [['5']],
 ]);
+
+test('rejects an ingredient with zero quantity', function () {
+    $payload = validFormulaPayload($this->product->id, $this->rawMaterial->id, $this->unit->id);
+    $payload['details'][0]['quantity'] = '0';
+
+    $this->post(route('formulas.store'), $payload)
+        ->assertSessionHasErrors(['details.0.quantity' => 'La cantidad debe ser mayor a cero.']);
+
+    expect(Formula::query()->count())->toBe(0);
+});
 
 test('still accepts a comma as the decimal separator in the ingredient quantity', function () {
     $payload = validFormulaPayload($this->product->id, $this->rawMaterial->id, $this->unit->id);

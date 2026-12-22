@@ -102,6 +102,34 @@ it('allows admin to view price list with variants and sales prices', function ()
         );
 });
 
+it('leaves inactive products and inactive presentations out of the list', function () {
+    $presentation = fn (Product $product, string $code, bool $active) => ProductVariant::create([
+        'product_id' => $product->id,
+        'code' => $code,
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 1,
+        'presentation_label' => 'Galón',
+        'current_cost' => 80,
+        'current_price' => 92,
+        'is_active' => $active,
+    ]);
+    $presentation($this->product, 'VAR-INACTIVA', false);
+
+    $inactiveProduct = $this->product->replicate()->fill(['name' => 'Producto Descontinuado', 'is_active' => false]);
+    $inactiveProduct->save();
+    $presentation($inactiveProduct, 'VAR-DESCONTINUADA', true);
+
+    $this->actingAs($this->adminUser)
+        ->get(route('prices.index'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('products.data', 1)
+            ->where('products.data.0.id', $this->product->id)
+            ->has('products.data.0.variants', 1)
+            ->where('products.data.0.variants.0.id', $this->variant->id)
+        );
+});
+
 it('allows comercial to view price list without cost data', function () {
     $this->actingAs($this->comercialUser)
         ->get(route('prices.index'))

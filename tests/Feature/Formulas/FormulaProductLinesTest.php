@@ -27,6 +27,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Activitylog\Models\Activity;
@@ -146,6 +147,11 @@ it('rechaza una línea de producto sin forma de costeo, inactiva, de otro produc
 })->with([
     'sin forma de costeo' => [fn () => ['product_id' => test()->white->id], 'details.0.costing_basis'],
     'presentación de otro producto' => [fn () => ['product_id' => test()->white->id, 'costing_basis' => 'presentation', 'costing_variant_id' => ProductVariant::factory()->create()->id], 'details.0.costing_basis'],
+    'presentación inactiva' => [function () {
+        test()->whiteGallon->update(['is_active' => false]);
+
+        return ['product_id' => test()->white->id, 'costing_basis' => 'presentation', 'costing_variant_id' => test()->whiteGallon->id];
+    }, 'details.0.costing_basis'],
     'producto inactivo' => [fn () => ['product_id' => 'inactive', 'costing_basis' => 'bulk'], 'details.0.product_id'],
     'unidad de volumen' => [fn () => ['product_id' => test()->white->id, 'costing_basis' => 'bulk', 'unit_of_measure_id' => test()->liter->id], 'details.0.unit_of_measure_id'],
     'materia prima y producto a la vez' => [fn () => ['product_id' => test()->white->id, 'costing_basis' => 'bulk', 'raw_material_id' => test()->paste->id], 'details.0.raw_material_id'],
@@ -203,6 +209,18 @@ it('rechaza el ciclo directo y el indirecto, con el camino en el mensaje', funct
         'product_id' => $this->white->id,
         'details' => productLinesPayload([['product_id' => $this->ral->id, 'costing_basis' => 'bulk', 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]]),
     ])->assertSessionHasErrors('details');
+});
+
+it('al editar una fórmula activa rechaza las líneas que formarían un ciclo y conserva las que tenía', function () {
+    ralWithWhite();
+    $whiteFormula = Formula::query()->where('product_id', $this->white->id)->sole();
+
+    // RAL 7016 ya lleva blanco: el blanco no puede pasar a llevar RAL 7016.
+    $this->put(route('formulas.update', $whiteFormula), [
+        'details' => productLinesPayload([['product_id' => $this->ral->id, 'costing_basis' => 'bulk', 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]]),
+    ])->assertSessionHasErrors(['details' => 'Se formaría un ciclo: ESMALTE BLANCO → RAL 7016 → ESMALTE BLANCO. Un producto no puede llevarse a sí mismo, ni a través de otro.']);
+
+    expect($whiteFormula->details()->sole()->raw_material_id)->toBe($this->whiteBase->id);
 });
 
 it('al activar una fórmula vieja que formaría un ciclo, avisa y no la activa', function () {
@@ -338,6 +356,39 @@ it('un cambio de precio de la MP del blanco llega a RAL 7016 y al que lleva RAL 
         ->and($this->third->fresh()->current_cost)->toBe('15555.5556');
 });
 
+it('la cadena se detiene al pasar el tope de profundidad y lo deja en el log', function () {
+    ralWithWhite();
+    DB::table('products')->where('id', $this->white->id)->update(['current_cost' => '45000']);
+    Log::spy();
+    $runAtDepth = fn (int $depth) => app()->call([new RecalculateProductDependentCosts($this->white->id, $depth), 'handle']);
+
+    $runAtDepth(RecalculateProductDependentCosts::MAX_DEPTH + 1);
+
+    expect($this->ral->fresh()->current_cost)->toBe('47000.0000');
+    Log::shouldHaveReceived('warning')->once()->with('Cadena de costos de productos más profunda que el tope: se detiene.', Mockery::any());
+
+    // En el último nivel permitido sí recalcula: 3 × 12.000 + 20.000.
+    $runAtDepth(RecalculateProductDependentCosts::MAX_DEPTH);
+
+    expect($this->ral->fresh()->current_cost)->toBe('56000.0000');
+});
+
+it('la cadena no sigue a un producto que lleva el ingrediente solo en una fórmula que no es la de referencia', function () {
+    ralWithWhite();
+    $this->ral->update(['reference_kg_per_product_unit' => '4.5']);
+    formulaWith($this->third, [['raw_material_id' => $this->paste->id, 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]]);
+    $second = formulaWith($this->third, [['product_id' => $this->ral->id, 'costing_basis' => 'bulk', 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]]);
+    expect($second->is_price_reference)->toBeFalse();
+    Queue::fake();
+    $service = app(ProductionCostRecalculationService::class);
+
+    // Las dos mitades por separado: al encolar y al recalcular.
+    $service->dispatchDependentsOf($this->ral->id);
+    Queue::assertNothingPushed();
+
+    expect($service->recalculateDependentsOf($this->ral->id, 1))->toBe(0);
+});
+
 it('cambiar el peso de referencia del blanco recalcula RAL 7016', function () {
     ralWithWhite();
 
@@ -389,6 +440,23 @@ it('si una línea no se puede costear, el producto conserva su costo', function 
 });
 
 // --- Bloqueos ---
+
+// Desactivarla desde la pantalla ya se bloquea; esto cubre un dato que llegue por otro lado.
+it('no costea con una presentación inactiva: el producto conserva su costo y la ficha dice el motivo', function () {
+    $formula = ralWithWhite('presentation', $this->whiteGallon->id);
+    $lineId = $formula->details->firstWhere('product_id', $this->white->id)->id;
+    DB::table('product_variants')->where('id', $this->whiteGallon->id)->update(['is_active' => false]);
+    $this->paste->update(['current_price' => '20000']);
+
+    expect(app(ProductionCostRecalculationService::class)->recalculateForProductOrLog($this->ral->id))->toBeNull()
+        ->and($this->ral->fresh()->current_cost)->toBe('54200.0000');
+
+    $this->get(route('formulas.show', $formula))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where("productLineCosts.{$lineId}.cost_per_kg", null)
+            ->where("productLineCosts.{$lineId}.reason", 'La presentación con la que se costea ESMALTE BLANCO está inactiva.')
+        );
+});
 
 it('crea una OP con una fórmula que lleva productos: el producto va a «Productos a usar», no a las líneas de MP', function () {
     $formula = ralWithWhite();
@@ -445,8 +513,9 @@ it('la auditoría nombra el producto de la línea, y una MP y un producto con el
 
 // --- Ficha ---
 
-it('la ficha envía el costo por kilo de las líneas de producto solo con costs.view', function (bool $withCosts) {
+it('la ficha envía el costo por kilo y las materias primas sin precio solo con costs.view', function (bool $withCosts) {
     $formula = ralWithWhite();
+    $this->paste->update(['current_price' => null]);
     $user = $withCosts ? $this->admin : userWithRole(SystemRole::Operator);
 
     if (! $withCosts) {
@@ -460,6 +529,10 @@ it('la ficha envía el costo por kilo de las líneas de producto solo con costs.
             ->where('formula.details.0.product.name', 'ESMALTE BLANCO')
             ->where('formula.details.0.costing_basis', 'bulk')
             ->where('productLineCosts', fn ($costs) => $withCosts ? count($costs) === 1 : count($costs) === 0)
+            ->where('unpricedMaterials', $withCosts ? ['MP-PASTA'] : [])
+            // El precio de la materia prima no viaja en la línea, ni siquiera vacío.
+            ->where('formula.details.1.raw_material.code', 'MP-PASTA')
+            ->missing('formula.details.1.raw_material.current_price')
         );
 })->with(['con costos' => [true], 'sin costos' => [false]]);
 

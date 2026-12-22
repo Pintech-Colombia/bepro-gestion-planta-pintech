@@ -8,6 +8,7 @@ use App\Models\FormulaDetail;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionCost;
+use App\Models\ProductionOrder;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
@@ -255,6 +256,27 @@ test('it recalculates production costs when a raw material price changes', funct
     $variant->refresh();
     expect($variant->current_cost)->toBe('39.0000');
     expect($variant->current_price)->toBe('48.7500');
+});
+
+test('the cost variation compares against the previous list cost, not the cost of an order', function () {
+    $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true]);
+    FormulaDetail::create(['formula_id' => $formula->id, 'raw_material_id' => $this->rawMaterialOne->id, 'quantity' => 1, 'unit_of_measure_id' => $this->unit->id, 'step_order' => 1]);
+    $service = app(ProductionCostRecalculationService::class);
+    $service->recalculateForProduct((int) $this->product->id);
+
+    // Una OP más reciente, con un costo muy distinto.
+    ProductionCost::create([
+        'product_id' => $this->product->id,
+        'formula_id' => $formula->id,
+        'production_order_id' => ProductionOrder::factory()->create(['product_id' => $this->product->id, 'formula_id' => $formula->id])->id,
+        'cost' => '100',
+        'unit_cost' => '100',
+        'calculated_at' => now()->addMinute(),
+    ]);
+    $this->rawMaterialOne->update(['current_price' => 12]);
+
+    // De 10 a 12: sube 20 %. Contra la OP daría -88 %.
+    expect($service->recalculateForProduct((int) $this->product->id)?->variation_percentage)->toBe('20.0000');
 });
 
 test('it keeps current price when cost variation is below threshold', function () {

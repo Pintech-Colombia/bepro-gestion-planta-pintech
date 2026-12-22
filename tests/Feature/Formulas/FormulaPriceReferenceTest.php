@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Actions\Formulas\ChangeFormulaActiveAction;
 use App\Actions\Formulas\CreateFormulaAction;
+use App\Actions\Formulas\DeleteFormulaAction;
+use App\Actions\Formulas\SetPriceReferenceFormulaAction;
 use App\Actions\Formulas\UpdateFormulaAction;
 use App\Enums\SystemRole;
 use App\Models\Formula;
@@ -19,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
+use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
@@ -231,6 +235,59 @@ describe('pantalla', function () {
             ->and(Formula::query()->where('product_id', $this->product->id)->priceReference()->count())->toBe(1)
             ->and($this->product->fresh()->current_cost)->toBe('5000.0000');
     });
+
+    it('audita el cambio de referencia en las dos fórmulas: la que sale y la que entra', function () {
+        ($this->storeFormula)('2');
+        $first = ($this->latestFormula)();
+        ($this->storeFormula)('5');
+        $second = ($this->latestFormula)();
+        Activity::query()->delete();
+
+        $this->post(route('formulas.price-reference', $second))->assertInertiaFlash('success');
+
+        $changes = Activity::query()->where('subject_type', Formula::class)->orderBy('id')->get()
+            ->map(fn (Activity $activity): array => [
+                (int) $activity->subject_id,
+                $activity->properties['old']['is_price_reference'],
+                $activity->properties['attributes']['is_price_reference'],
+            ])->all();
+
+        expect($changes)->toBe([
+            [$first->id, true, false],
+            [$second->id, false, true],
+        ]);
+    });
+
+    // Con una fórmula que no es la de referencia: costear también bloquea el producto y taparía que falte este bloqueo.
+    it('bloquea el producto antes que la fórmula en toda escritura', function (string $action) {
+        ($this->storeFormula)('2');
+        ($this->storeFormula)('5');
+        $formula = ($this->latestFormula)();
+        if ($action === 'activar') {
+            $formula->update(['is_active' => false]);
+        }
+        $details = [['raw_material_id' => $this->resin->id, 'quantity' => '3', 'unit_of_measure_id' => $this->kg->id]];
+
+        $lockedTables = [];
+        DB::listen(function ($query) use (&$lockedTables): void {
+            if (str_contains(strtolower($query->sql), 'for update') && preg_match('/from "(\w+)"/', $query->sql, $match) === 1) {
+                $lockedTables[] = $match[1];
+            }
+        });
+
+        match ($action) {
+            'crear' => app(CreateFormulaAction::class)->execute(['product_id' => $this->product->id, 'details' => $details], (int) auth()->id()),
+            'editar' => app(UpdateFormulaAction::class)->execute($formula, ['details' => $details]),
+            'activar' => app(ChangeFormulaActiveAction::class)->execute($formula, true),
+            'desactivar' => app(ChangeFormulaActiveAction::class)->execute($formula, false),
+            'cambiar la referencia' => app(SetPriceReferenceFormulaAction::class)->execute($formula),
+            'eliminar' => app(DeleteFormulaAction::class)->execute($formula),
+        };
+
+        // Crear no bloquea ninguna fórmula: todavía no existe.
+        expect(array_slice($lockedTables, 0, 2))->toBe($action === 'crear' ? ['products'] : ['products', 'formulas']);
+    })->with(['crear', 'editar', 'activar', 'desactivar', 'cambiar la referencia', 'eliminar'])
+        ->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
     it('no usa para el precio una fórmula inactiva', function () {
         $reference = Formula::factory()->for($this->product)->create();

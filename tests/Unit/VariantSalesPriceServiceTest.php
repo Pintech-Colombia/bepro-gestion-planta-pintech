@@ -27,7 +27,7 @@ test('applySalesMargin and resolveMarginFromSalesPrice match on exact whole-peso
     $margin = $this->service->resolveMarginFromSalesPrice('92', $price);
 
     expect($price)->toBe('115')
-        ->and((float) $margin)->toBe(20.0);
+        ->and($margin)->toBe('20.00');
 });
 
 test('applySalesMargin treats null and empty string as zero margin', function () {
@@ -35,9 +35,7 @@ test('applySalesMargin treats null and empty string as zero margin', function ()
         ->and($this->service->applySalesMargin('100.6000', ''))->toBe('101');
 });
 
-test('resolveForProduct normalizes float current_price safely', function () {
-    // This test ensures float-to-string normalization does not break existing behavior.
-    // Using a float that could otherwise lose precision or become scientific notation.
+test('applySalesMargin accepts a float base price', function () {
     $price = $this->service->applySalesMargin(92.0, 20.0);
 
     expect($price)->toBe('115');
