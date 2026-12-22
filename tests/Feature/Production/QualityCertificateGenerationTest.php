@@ -90,7 +90,7 @@ beforeEach(function () {
     ]);
 });
 
-test('completing order generates qr code and quality certificate', function () {
+test('completing order queues the quality certificate', function () {
     $batch = InventoryBatch::create([
         'raw_material_id' => $this->material->id,
         'warehouse_id' => $this->factory->id,

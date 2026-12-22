@@ -229,7 +229,7 @@ test('operator export payload does not expose cost fields', function () {
     expect($payload)->toHaveKey('pdf_materials');
 });
 
-test('operator can still export pdf and excel without cost data', function () {
+test('operator can still export pdf and excel', function () {
     $operator = userWithRole(SystemRole::Operator, ['email_verified_at' => now()]);
 
     $this->actingAs($operator)

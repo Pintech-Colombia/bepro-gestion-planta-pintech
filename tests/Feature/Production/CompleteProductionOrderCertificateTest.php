@@ -115,7 +115,7 @@ function createCertificateCompletionFixture(): array
     return [$user, $order, $detail];
 }
 
-test('completing an order stores quality solids and generates current certificate document', function () {
+test('completing an order stores quality solids and queues its certificate', function () {
     Queue::fake();
     [$user, $order, $detail] = createCertificateCompletionFixture();
 
@@ -143,7 +143,7 @@ test('completing an order stores quality solids and generates current certificat
     $response->assertRedirect(route('production-orders.show', $order));
 
     $order->refresh();
-    expect((float) $order->quality_solids)->toBe(50.0);
+    expect($order->quality_solids)->toBe('50.0');
 
     Queue::assertPushed(GenerateQualityInspectionCertificateJob::class, function ($job) use ($order) {
         return $job->order->id === $order->id;
