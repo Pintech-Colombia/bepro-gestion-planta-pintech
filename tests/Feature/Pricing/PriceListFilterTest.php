@@ -146,6 +146,19 @@ it('filters by presentation label', function (): void {
     );
 });
 
+it('does not find a product by an inactive presentation, but still does by its name', function (string $search, int $found): void {
+    actingAs($this->admin);
+    $this->variantB->update(['is_active' => false]);
+
+    get(route('prices.index', ['search' => $search]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('products.data', $found));
+})->with([
+    'presentation' => ['Cubeta', 0],
+    'code' => ['var-acrylic', 0],
+    'product name' => ['Laca', 1],
+]);
+
 it('preserves query string in pagination links', function (): void {
     actingAs($this->admin);
 
