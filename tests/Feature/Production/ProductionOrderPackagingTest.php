@@ -624,6 +624,8 @@ it('deja completar con menos de lo proyectado: no es un error', function () {
 
     expect($order->status)->toBe(ProductionOrderStatus::Completed)
         ->and($order->yield_real_quantity)->toBe('7.0000')
+        // Lo real menos lo proyectado: negativa cuando sale menos.
+        ->and($order->yield_variance_quantity)->toBe('-3.0000')
         ->and($order->yield_percentage)->toBe('70.00');
 });
 

@@ -152,6 +152,30 @@ it('leaves the coverage empty without inventory control or without recent consum
             ->where('analysis.consumption.months.11.consumed', '10.00'));
 });
 
+it('needs 14 days of history to show the coverage', function (string $historyStart, ?int $coverageDays): void {
+    actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
+    analysisLot($historyStart, '2000', '114', 'Resinas del Sur', ['remaining_quantity' => '100']);
+    analysisMovement('op', $historyStart, '14');
+
+    $this->get(route('raw-materials.show', $this->rawMaterial))
+        ->assertInertia(fn (Assert $page) => $page->where('analysis.consumption.coverage_days', $coverageDays));
+})->with([
+    '13 días' => ['2026-11-08', null],
+    // 14 en 14 días = 1 al día: 100 alcanza para 100 días.
+    '14 días' => ['2026-11-07', 100],
+]);
+
+it('needs a complete month of history to show the monthly average', function (string $historyStart, ?string $average): void {
+    actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
+    analysisMovement('op', $historyStart, '30');
+
+    $this->get(route('raw-materials.show', $this->rawMaterial))
+        ->assertInertia(fn (Assert $page) => $page->where('analysis.consumption.monthly_average', $average));
+})->with([
+    'octubre sin su primer día' => ['2026-10-02', null],
+    'octubre completo' => ['2026-10-01', '30.00'],
+]);
+
 it('accepts the prices and consumption tabs in the url', function (string $tab): void {
     actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
 

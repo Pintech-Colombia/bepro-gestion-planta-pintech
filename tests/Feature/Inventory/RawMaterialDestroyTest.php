@@ -254,7 +254,7 @@ describe('Raw Material Destroy', function () {
         $this->assertFalse((bool) $this->rawMaterial->fresh()->is_active);
     });
 
-    it('blocks deletion when raw material has production order details', function () {
+    it('deactivates instead of deleting when raw material has production order details', function () {
         $productCategory = ProductCategory::create(['name' => 'Test Category']);
 
         $product = Product::create([

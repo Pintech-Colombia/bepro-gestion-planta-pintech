@@ -132,14 +132,17 @@ it('bloquea la materia prima antes de revisar si su unidad puede cambiar', funct
         ->and($this->material->fresh()->unit_of_measure_id)->toBe($this->liter->id);
 })->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
-// Cuando la materia prima no tiene lotes ni fórmulas, pero se usa como envase de una presentación, también bloquea el cambio (CodeRabbit PR 9).
-it('no deja cambiar la unidad si la materia prima se usa como envase de una presentación', function () {
+// Cuando la materia prima no tiene lotes ni fórmulas, pero se usa como envase o etiqueta de una presentación, también bloquea el cambio (CodeRabbit PR 9).
+it('no deja cambiar la unidad si la materia prima se usa en una presentación', function (string $use) {
     ProductVariant::factory()->create([
-        'package_raw_material_id' => $this->material->id,
+        $use => $this->material->id,
     ]);
 
     ($this->update)($this->liter->id)
         ->assertSessionHasErrors(['unit_of_measure_id' => UpdateRawMaterialAction::ACTIVITY_LOCKS_UNIT_MESSAGE]);
 
     expect($this->material->fresh()->unit_of_measure_id)->toBe($this->kg->id);
-});
+})->with([
+    'envase' => 'package_raw_material_id',
+    'etiqueta' => 'label_raw_material_id',
+]);
