@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -88,3 +89,20 @@ it('no guarda una fórmula si la unidad de la materia prima cambió después de 
         ->toThrow(ValidationException::class);
     expect($formula->details()->count())->toBe(0);
 });
+
+it('bloquea las materias primas de las líneas al crear y al editar, para que su unidad no cambie mientras se guarda', function (string $action) {
+    $details = [['raw_material_id' => $this->resin->id, 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]];
+    $formula = Formula::factory()->for($this->product)->create();
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = strtolower($query->sql);
+    });
+
+    match ($action) {
+        'crear' => app(CreateFormulaAction::class)->execute(['product_id' => $this->product->id, 'details' => $details], (int) auth()->id()),
+        'editar' => app(UpdateFormulaAction::class)->execute($formula, ['details' => $details]),
+    };
+
+    expect(collect($queries)->contains(fn (string $sql): bool => str_contains($sql, 'from "raw_materials"') && str_contains($sql, 'for share')))->toBeTrue();
+})->with(['crear', 'editar'])
+    ->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');

@@ -10,6 +10,7 @@ use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 
@@ -118,6 +119,18 @@ it('no cambia la unidad si la actividad apareció después de validar', function
 
     expect($this->material->fresh()->unit_of_measure_id)->toBe($this->kg->id);
 });
+
+it('bloquea la materia prima antes de revisar si su unidad puede cambiar', function () {
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = strtolower($query->sql);
+    });
+
+    app(UpdateRawMaterialAction::class)->execute($this->material, ['unit_of_measure_id' => $this->liter->id]);
+
+    expect($queries[0])->toContain('from "raw_materials"')->toContain('for update')
+        ->and($this->material->fresh()->unit_of_measure_id)->toBe($this->liter->id);
+})->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
 // Cuando la materia prima no tiene lotes ni fórmulas, pero se usa como envase de una presentación, también bloquea el cambio (CodeRabbit PR 9).
 it('no deja cambiar la unidad si la materia prima se usa como envase de una presentación', function () {

@@ -118,7 +118,21 @@ it('filters by product name', function (): void {
     );
 });
 
-it('filters by variant code or presentation label', function (): void {
+it('filters by variant code', function (): void {
+    actingAs($this->admin);
+
+    $response = get(route('prices.index', ['search' => 'var-epoxy']));
+
+    $response->assertOk();
+    $response->assertInertia(
+        fn ($page) => $page
+            ->component('Prices/Index')
+            ->has('products.data', 1)
+            ->where('products.data.0.id', $this->productA->id)
+    );
+});
+
+it('filters by presentation label', function (): void {
     actingAs($this->admin);
 
     $response = get(route('prices.index', ['search' => 'Cubeta']));
