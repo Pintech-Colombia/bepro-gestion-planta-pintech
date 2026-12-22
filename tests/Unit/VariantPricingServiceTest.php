@@ -49,8 +49,8 @@ test('it updates variant cost and refreshes price when threshold is met', functi
 
     $variant->refresh();
 
-    expect((float) $variant->current_cost)->toBe(17.0);
-    expect((float) $variant->current_price)->toBe(21.25);
+    expect($variant->current_cost)->toBe('17.0000');
+    expect($variant->current_price)->toBe('21.2500');
 });
 
 test('it updates variant cost without changing price when auto refresh is disabled', function () {
@@ -90,8 +90,8 @@ test('it updates variant cost without changing price when auto refresh is disabl
 
     $variant->refresh();
 
-    expect((float) $variant->current_cost)->toBe(11.5);
-    expect((float) $variant->current_price)->toBe(14.0);
+    expect($variant->current_cost)->toBe('11.5000');
+    expect($variant->current_price)->toBe('14.0000');
 });
 
 test('it refreshes price when previous cost and current price are zero', function () {
@@ -131,8 +131,8 @@ test('it refreshes price when previous cost and current price are zero', functio
 
     $variant->refresh();
 
-    expect((float) $variant->current_cost)->toBe(18.5);
-    expect((float) $variant->current_price)->toBe(23.125);
+    expect($variant->current_cost)->toBe('18.5000');
+    expect($variant->current_price)->toBe('23.1250');
 });
 
 test('it refreshes price when previous cost is zero and current price exists', function () {
@@ -172,8 +172,8 @@ test('it refreshes price when previous cost is zero and current price exists', f
 
     $variant->refresh();
 
-    expect((float) $variant->current_cost)->toBe(18.5);
-    expect((float) $variant->current_price)->toBe(22.2);
+    expect($variant->current_cost)->toBe('18.5000');
+    expect($variant->current_price)->toBe('22.2000');
 });
 
 test('it refreshes price when current price is zero even below threshold', function () {
@@ -213,8 +213,8 @@ test('it refreshes price when current price is zero even below threshold', funct
 
     $variant->refresh();
 
-    expect((float) $variant->current_cost)->toBe(10.2);
-    expect((float) $variant->current_price)->toBe(12.24);
+    expect($variant->current_cost)->toBe('10.2000');
+    expect($variant->current_price)->toBe('12.2400');
 });
 
 test('it keeps valid price when cost variation is below threshold', function () {
@@ -254,6 +254,6 @@ test('it keeps valid price when cost variation is below threshold', function () 
 
     $variant->refresh();
 
-    expect((float) $variant->current_cost)->toBe(10.2);
-    expect((float) $variant->current_price)->toBe(12.0);
+    expect($variant->current_cost)->toBe('10.2000');
+    expect($variant->current_price)->toBe('12.0000');
 });
