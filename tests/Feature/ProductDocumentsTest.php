@@ -62,6 +62,26 @@ test('authorized users can upload and version product PDF documents', function (
         ->and(ProductDocument::query()->where('product_id', $product->id)->where('is_current', true)->first()->version)->toBe(2);
 });
 
+test('each document type keeps its own version and current document', function () {
+    [$user, $product] = createProductDocumentFixture();
+
+    foreach ([QrDocumentType::TechnicalDataSheet, QrDocumentType::SafetyDataSheet] as $type) {
+        $this->actingAs($user)->post(route('products.documents.store', $product), [
+            'document_type' => $type->value,
+            'document' => UploadedFile::fake()->createWithContent("{$type->value}.pdf", "%PDF-1.4\ncontent"),
+        ])->assertRedirect();
+    }
+
+    $documents = ProductDocument::query()->where('product_id', $product->id)->get()
+        ->keyBy(fn (ProductDocument $document): string => $document->document_type->value);
+
+    expect($documents)->toHaveCount(2)
+        ->and($documents[QrDocumentType::TechnicalDataSheet->value]->version)->toBe(1)
+        ->and($documents[QrDocumentType::TechnicalDataSheet->value]->is_current)->toBeTrue()
+        ->and($documents[QrDocumentType::SafetyDataSheet->value]->version)->toBe(1)
+        ->and($documents[QrDocumentType::SafetyDataSheet->value]->is_current)->toBeTrue();
+});
+
 test('authorized users can preview product PDF documents inline with nosniff header', function () {
     [$user, $product] = createProductDocumentFixture();
 
