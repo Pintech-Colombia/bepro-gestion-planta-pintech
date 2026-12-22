@@ -149,6 +149,22 @@ it('filters by date range', function (): void {
     );
 });
 
+// `QueryFilter::applyDateRange` es la misma para todos los listados con rango de fechas: basta probarla aquí.
+it('includes the first and the last day of the date range', function (): void {
+    $movementOn = fn (string $date): InventoryMovement => $this->movementB->replicate()->fill(['movement_date' => $date]);
+    $dayBefore = $movementOn('2026-06-09');
+    $firstDay = $movementOn('2026-06-10');
+    $lastDay = $movementOn('2026-06-20');
+    $dayAfter = $movementOn('2026-06-21');
+    collect([$dayBefore, $firstDay, $lastDay, $dayAfter])->each->save();
+
+    actingAs($this->admin)
+        ->get(route('inventory-movements.index', ['date_from' => '2026-06-10', 'date_to' => '2026-06-20']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('movements.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === [$this->movementB->id, $firstDay->id, $lastDay->id]));
+});
+
 it('combines multiple filters correctly', function (): void {
     actingAs($this->admin);
 

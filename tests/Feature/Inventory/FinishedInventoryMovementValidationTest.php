@@ -264,6 +264,30 @@ it('rejects an entry that would overflow the batch stock with a field error inst
 });
 
 // §2.11 del plan del PR 5: el `after()` filtraba los saldos con la bodega cruda; «abc» llegaba a la consulta.
+// Cada lote cabe, pero el inventario de la presentación suma todos los de la bodega.
+it('rejects an entry that would overflow the presentation stock of the warehouse even if the batch fits', function () {
+    [$admin, $product, $batch] = createFinishedMovementFixture('PROD-TOTAL');
+    $warehouse = Warehouse::factory()->create();
+    registerFinishedMovement($admin, $batch, $warehouse, 'entry', 'adjustment', '2147483647');
+    $otherBatch = $batch->replicate()->fill(['production_order_id' => ProductionOrder::factory()->create(['product_id' => $product->id])->id]);
+    $otherBatch->save();
+
+    actingAs($admin)
+        ->post(route('finished-inventory-movements.store'), [
+            'finished_product_batch_id' => $otherBatch->id,
+            'warehouse_id' => $warehouse->id,
+            'type' => 'entry',
+            'reason' => 'adjustment',
+            'quantity' => '1',
+            'movement_date' => plantToday(),
+            'notes' => 'Conteo físico',
+        ])
+        ->assertInvalid(['quantity' => 'Con esta entrada el inventario de la presentación supera las unidades que se pueden registrar en la bodega.']);
+
+    expect(FinishedInventoryMovement::query()->count())->toBe(1)
+        ->and($otherBatch->stocks()->exists())->toBeFalse();
+});
+
 it('rejects a warehouse that is not an integer on an exit without reaching the database', function (mixed $warehouseId) {
     [$admin, , $batch] = createFinishedMovementFixture('PROD-WH-ID');
     $warehouse = Warehouse::factory()->create();

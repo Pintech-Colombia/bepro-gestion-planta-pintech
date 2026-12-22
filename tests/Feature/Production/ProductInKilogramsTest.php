@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\FormulaLineCostingBasis;
 use App\Enums\ProductionOrderStatus;
+use App\Jobs\RecalculateProductDependentCosts;
 use App\Models\FinishedProductBatch;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
@@ -20,6 +22,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -128,6 +131,24 @@ it('completa en kilos: 4 cuñetes de 25 kg y 5 kg de saldo, aunque se digite otr
         ->and($remnant->kg_per_product_unit)->toBe('1.0000')
         // Cada cuñete del lote pesa lo que dice su presentación.
         ->and(FinishedProductBatch::query()->sole()->kgPerUnit())->toBe('25.0000');
+});
+
+// En galones sí se encola (FinishedBatchTransferCostTest): el lote nuevo puede cambiar el peso por unidad. En kilos es fijo.
+it('al completar no recalcula los productos que lo llevan en su fórmula', function () {
+    $formula = Formula::factory()->create(['is_price_reference' => true, 'created_by' => $this->user->id]);
+    FormulaDetail::create([
+        'formula_id' => $formula->id,
+        'product_id' => $this->paste->id,
+        'costing_basis' => FormulaLineCostingBasis::Bulk,
+        'quantity' => 1,
+        'unit_of_measure_id' => $this->kg->id,
+    ]);
+    Queue::fake();
+
+    $this->post(route('production-orders.complete', inReview($this->order)), kilogramOrderPayload($this))->assertSessionHasNoErrors();
+
+    expect($this->order->fresh()->status)->toBe(ProductionOrderStatus::Completed);
+    Queue::assertNotPushed(RecalculateProductDependentCosts::class);
 });
 
 it('no pide el peso por unidad para registrar el saldo de un producto en kilos', function () {

@@ -633,6 +633,16 @@ test('it opens an order whose stored factor is smaller than four decimals', func
     expect($row['actual_display_quantity'])->toBe('500.0000');
 });
 
+test('it rounds what it shows in the typed unit instead of truncating it', function () {
+    $line = startedOrderInMaterialKilos('0.15', $this->gram);
+    // Gramos a libras: 0,02 ÷ 0,002205 = 9,07029…
+    $line['detail']->update(['conversion_factor' => '0.002205', 'actual_quantity' => '0.0200']);
+
+    $row = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details'][0];
+
+    expect($row['actual_display_quantity'])->toBe('9.0703');
+});
+
 test('it warns about the minimum with a factor smaller than four decimals', function () {
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
     $line['detail']->update(['conversion_factor' => '0.000040']);

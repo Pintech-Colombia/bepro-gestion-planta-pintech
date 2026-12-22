@@ -180,7 +180,7 @@ test('it rejects completing a cancelled order', function () {
     expect($order->status)->toBe(ProductionOrderStatus::Cancelled);
 });
 
-test('it rejects completing an already completed order', function () {
+test('it rejects completing an already completed order, and changes nothing', function () {
     [$order, $detail] = createOrderInState($this, ProductionOrderStatus::Completed);
 
     $response = $this->from(route('production-orders.show', $order))
@@ -196,6 +196,11 @@ test('it rejects completing an already completed order', function () {
         ]);
 
     $response->assertForbidden();
+
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::Completed)
+        ->and($order->fresh()->reviewed_by)->toBeNull()
+        ->and($detail->fresh()->actual_quantity)->toBeNull()
+        ->and(InventoryMovement::query()->where('production_order_id', $order->id)->exists())->toBeFalse();
 });
 
 test('it records final approver after submit reject resubmit complete cycle', function () {

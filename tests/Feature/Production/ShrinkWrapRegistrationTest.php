@@ -184,6 +184,22 @@ it('rechaza un costo que no cabe en el registro sin llegar a la base', function 
         ->and(InventoryMovement::query()->exists())->toBeFalse();
 });
 
+it('rechaza un costo total que no cabe aunque cada línea quepa', function () {
+    actingAsRole(SystemRole::Operator);
+    $type = ShrinkWrapType::factory()->create();
+    // 99.999.999 × 6.000 ≈ 6×10¹¹ por línea: cada una cabe en Dinero (16,4) y las dos juntas no.
+    foreach (['BOLSA-X', 'BANDEJA-X'] as $code) {
+        $untracked = RawMaterial::factory()->secondaryPackaging()->withoutInventoryTracking()->create(['code' => $code, 'current_price' => 6000]);
+        ShrinkWrapTypeItem::factory()->create(['shrink_wrap_type_id' => $type->id, 'raw_material_id' => $untracked->id, 'quantity' => '1']);
+    }
+
+    $this->post(route('production.shrink-wraps.store'), shrinkWrapPayload(['shrink_wrap_type_id' => $type->id, 'applications' => 99999999]))
+        ->assertSessionHasErrors(['applications' => 'Son demasiadas aplicaciones: el costo total no cabe en el registro.']);
+
+    expect(ShrinkWrap::query()->exists())->toBeFalse()
+        ->and(InventoryMovement::query()->exists())->toBeFalse();
+});
+
 it('costea al precio de referencia una bolsa sin control de inventario', function () {
     actingAsRole(SystemRole::Operator);
     $untracked = RawMaterial::factory()->secondaryPackaging()->withoutInventoryTracking()->create(['current_price' => 300]);
