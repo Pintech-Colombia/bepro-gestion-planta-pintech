@@ -11,6 +11,7 @@ use App\Http\Controllers\FormulaController;
 use App\Http\Controllers\Inventory\FinishedInventoryController;
 use App\Http\Controllers\Inventory\FinishedInventoryMovementController;
 use App\Http\Controllers\Inventory\RawMaterialController;
+use App\Http\Controllers\Inventory\RawMaterialKardexExportController;
 use App\Http\Controllers\Inventory\WarehouseController;
 use App\Http\Controllers\InventoryMovementController;
 use App\Http\Controllers\NotificationController;
@@ -106,6 +107,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('raw-materials/{raw_material}/reactivate', [RawMaterialController::class, 'reactivate'])
         ->middleware('can:'.Permission::RawMaterialsReactivate->value)
         ->name('raw-materials.reactivate');
+    // Además exige `raw_materials.view`, que revisa el request.
+    Route::get('raw-materials/{raw_material}/kardex/export-excel', RawMaterialKardexExportController::class)
+        ->middleware('can:'.Permission::InventoryMovementsView->value)
+        ->name('raw-materials.kardex.export-excel');
     Route::resource('raw-materials', RawMaterialController::class)
         ->middlewareFor(['index', 'show'], 'can:'.Permission::RawMaterialsView->value)
         ->middlewareFor(['create', 'store'], 'can:'.Permission::RawMaterialsCreate->value)

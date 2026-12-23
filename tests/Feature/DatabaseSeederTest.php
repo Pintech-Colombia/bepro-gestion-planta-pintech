@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Enums\InventoryMovementType;
 use App\Enums\RawMaterialType;
 use App\Enums\SalesOrderStatus;
 use App\Enums\SystemRole;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\InventoryBatch;
+use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionCost;
@@ -48,6 +50,7 @@ function seededModels(): array
         User::class,
         Product::class,
         InventoryBatch::class,
+        InventoryMovement::class,
         ProductVariant::class,
         Formula::class,
         FormulaDetail::class,
@@ -62,6 +65,26 @@ test('la siembra completa de la base termina y llena cada catálogo', function (
 
     foreach (seededModels() as $model) {
         expect($model::query()->exists())->toBeTrue("{$model} quedó vacío tras la siembra");
+    }
+});
+
+// El Kardex calcula el saldo con los movimientos: un lote sembrado sin su entrada mostraría 0 y quedaría en negativo.
+test('cada lote sembrado tiene su movimiento de entrada con la misma cantidad, costo y fecha', function () {
+    $this->seed(DatabaseSeeder::class);
+
+    $entries = InventoryMovement::query()->get()->groupBy('batch_id');
+
+    foreach (InventoryBatch::query()->get() as $lot) {
+        $movements = $entries->get($lot->id, collect());
+
+        expect($movements)->toHaveCount(1, "El lote {$lot->lot_number} no tiene una sola entrada")
+            ->and($movements->first())
+            ->type->toBe(InventoryMovementType::Entry)
+            ->raw_material_id->toBe($lot->raw_material_id)
+            ->warehouse_id->toBe($lot->warehouse_id)
+            ->quantity->toBe($lot->remaining_quantity)
+            ->cost_price->toBe($lot->unit_price)
+            ->and($movements->first()->movement_date->toDateString())->toBe($lot->entry_date->toDateString());
     }
 });
 
@@ -196,12 +219,14 @@ test('volver a sembrar completa una fórmula que quedó sin líneas', function (
 
 test('volver a sembrar completa los lotes de un material que quedó sin ellos', function () {
     $this->seed([UnitsOfMeasureSeeder::class, RawMaterialCategorySeeder::class, RawMaterialSeeder::class, WarehouseSeeder::class]);
+    User::factory()->create();
     $this->seed(InventoryBatchSeeder::class);
     $total = InventoryBatch::query()->count();
     $materialId = InventoryBatch::query()->value('raw_material_id');
     $materialBatches = InventoryBatch::query()->where('raw_material_id', $materialId)->count();
 
     // Simula una siembra cortada a mitad: un material se quedó sin lotes.
+    InventoryMovement::query()->where('raw_material_id', $materialId)->delete();
     InventoryBatch::query()->where('raw_material_id', $materialId)->delete();
 
     $this->seed(InventoryBatchSeeder::class);
@@ -212,6 +237,8 @@ test('volver a sembrar completa los lotes de un material que quedó sin ellos', 
 
 test('los lotes de prueba no se siembran fuera de desarrollo y pruebas', function () {
     $this->seed([UnitsOfMeasureSeeder::class, RawMaterialCategorySeeder::class, RawMaterialSeeder::class, WarehouseSeeder::class]);
+    // Con un usuario, para que lo que frene la siembra sea el entorno y no la falta de creador.
+    User::factory()->create();
     app()->detectEnvironment(fn () => 'production');
 
     $this->artisan('db:seed', ['--class' => InventoryBatchSeeder::class, '--force' => true])->assertSuccessful();

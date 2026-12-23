@@ -53,6 +53,20 @@ que el PDF.
 - **Cambiar campos o estilos**: edita la vista `excel/production-order.blade.php`.
 - **Cambiar anchos de columna o el logo**: `columnWidths()` y `drawings()` en `ProductionOrderExport`.
 
+### Kardex de materia prima
+La descarga de la pestaña «Kardex» de la ficha de una MP (`raw-materials.kardex.export-excel`): una MP, todas las filas
+del rango, sin cola.
+
+- **Datos**: `RawMaterialKardexService::complete()`, el mismo cálculo de la pantalla (`page()`) sin páginas. No calcules
+  nada en la exportación: un número nuevo se agrega en el servicio y sale en los dos lados.
+- **Clase**: `app/Exports/RawMaterialKardexExport.php`. Escribe las celdas en `AfterSheet`, sin vista Blade. Al contrario de
+  la hoja de la OP, cantidades, costos y fechas van como **número** (para sumarlos y filtrarlos) y los textos con
+  `setCellValueExplicit(..., TYPE_STRING)`: un motivo que empiece por «=» no se vuelve fórmula.
+- **Saldos**: valores, no fórmulas.
+- **Costos**: sin `costs.view` la hoja no tiene esas columnas (9 en lugar de 14).
+- **Impresión**: carta horizontal, a una hoja de ancho, con el encabezado de la tabla repetido en cada hoja.
+- **Columnas, anchos y formatos**: `columns()`.
+
 ---
 
 ## 4. Integración Frontend
