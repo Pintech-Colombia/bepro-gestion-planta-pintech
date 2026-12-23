@@ -8,6 +8,7 @@ use App\Enums\InventoryMovementType;
 use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Services\DecimalCalculator;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -39,7 +40,7 @@ class RawMaterialKardexService
      */
     public function page(RawMaterial $rawMaterial, string $from, string $to, bool $withCosts): array
     {
-        $opening = $this->balance($this->movements($rawMaterial)->whereDate('movement_date', '<', $from));
+        $opening = $this->openingBalance($rawMaterial, $from);
 
         /** @var LengthAwarePaginator<int, InventoryMovement> $page */
         $page = $this->rows($rawMaterial, $from, $to)
@@ -60,12 +61,52 @@ class RawMaterialKardexService
             'from' => $from,
             'to' => $to,
             'summary' => $this->summary($rawMaterial, $from, $to, $opening, $withCosts),
-            'movements' => $page->through(function (InventoryMovement $movement) use (&$balance, $withCosts): array {
-                $balance = $this->applyMovement($balance, $movement);
-
-                return $this->row($movement, $balance, $withCosts);
-            }),
+            'movements' => $page->through($this->runningRow($balance, $withCosts)),
         ];
+    }
+
+    /**
+     * El Kardex de todo el rango, sin páginas: la descarga a Excel. Mismo cálculo y mismas filas que `page()`.
+     *
+     * @return array{from: string, to: string, summary: array<string, array<string, string>>, movements: list<array<string, mixed>>}
+     */
+    public function complete(RawMaterial $rawMaterial, string $from, string $to, bool $withCosts): array
+    {
+        $opening = $this->openingBalance($rawMaterial, $from);
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'summary' => $this->summary($rawMaterial, $from, $to, $opening, $withCosts),
+            'movements' => array_values($this->rows($rawMaterial, $from, $to)
+                ->get()
+                ->toBase()
+                ->map($this->runningRow($opening, $withCosts))
+                ->all()),
+        ];
+    }
+
+    /**
+     * @return array{quantity: string, value: string}
+     */
+    private function openingBalance(RawMaterial $rawMaterial, string $from): array
+    {
+        return $this->balance($this->movements($rawMaterial)->whereDate('movement_date', '<', $from));
+    }
+
+    /**
+     * Convierte cada movimiento en su fila acumulando el saldo desde `$balance`: hay que recorrerlos en orden de Kardex.
+     *
+     * @param  array{quantity: string, value: string}  $balance
+     * @return Closure(InventoryMovement): array<string, mixed>
+     */
+    private function runningRow(array $balance, bool $withCosts): Closure
+    {
+        return function (InventoryMovement $movement) use (&$balance, $withCosts): array {
+            $balance = $this->applyMovement($balance, $movement);
+
+            return $this->row($movement, $balance, $withCosts);
+        };
     }
 
     /**

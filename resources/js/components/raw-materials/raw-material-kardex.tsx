@@ -4,9 +4,11 @@ import {
     ArrowUpFromLine,
     CalendarCheck,
     CalendarClock,
+    FileSpreadsheet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import RawMaterialKardexExportController from '@/actions/App/Http/Controllers/Inventory/RawMaterialKardexExportController';
 import { DetailTable } from '@/components/detail-table';
 import type { DetailTableColumn } from '@/components/detail-table';
 import { FormattedDate } from '@/components/formatted-date';
@@ -14,6 +16,7 @@ import { FormattedNumber } from '@/components/formatted-number';
 import { KpiCard } from '@/components/kpi-card';
 import Pagination from '@/components/pagination';
 import { RecordLink } from '@/components/record-link';
+import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { formatKind } from '@/lib/formatters';
 import { show as inventoryMovementShow } from '@/routes/inventory-movements';
@@ -198,13 +201,32 @@ export function RawMaterialKardexPanel({
 
     return (
         <div className="space-y-4">
-            <DateRangePicker
-                valueFrom={kardex.from}
-                valueTo={kardex.to}
-                label="Rango del Kardex"
-                onChange={changeRange}
-                className="w-full md:w-72"
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <DateRangePicker
+                    valueFrom={kardex.from}
+                    valueTo={kardex.to}
+                    label="Rango del Kardex"
+                    onChange={changeRange}
+                    className="w-full md:w-72"
+                />
+                {/* Las mismas fechas de la pantalla, con todas las filas del rango. */}
+                <Button variant="outline" asChild>
+                    <a
+                        href={RawMaterialKardexExportController.url(
+                            rawMaterialId,
+                            {
+                                query: {
+                                    kardex_from: kardex.from,
+                                    kardex_to: kardex.to,
+                                },
+                            },
+                        )}
+                    >
+                        <FileSpreadsheet className="size-4" />
+                        Excel
+                    </a>
+                </Button>
+            </div>
 
             {/* Fuera de la tabla: en el celular, un total en la última columna no se vería (DESIGN.md §9). */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
