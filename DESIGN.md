@@ -339,7 +339,7 @@ Same in all three:
   `noun={{ one, other }}` when the paginator counts something other than rows — and Inertia `<Link>` buttons; on the
   phone only previous, «Página X de Y» and next).
 - **Collapsible filters on the phone:** below `md`, `<DataTableFilters>` (`components/data-table-filters.tsx`) keeps
-  the text search visible and moves secondary filters (`select`, `date-range`) behind a «Filtros» button that shows the
+  the text search visible and moves secondary filters (`select`, `date-range`, `date`) behind a «Filtros» button that shows the
   number of active secondary filters («Filtros (2)»). Tapping it opens a bottom `Sheet` (`max-h-[85dvh]` with internal
   scrolling in `SheetBody`) containing those fields and «Quitar filtros». Listings with only text search omit the
   «Filtros» button; listings without text search show only the «Filtros» button. From `md` up, all filters stay inline.

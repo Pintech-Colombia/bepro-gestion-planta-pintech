@@ -15,6 +15,7 @@ import { useFilters } from '@/hooks/use-filters';
 import { withReturnTo } from '@/lib/navigation';
 import { DeleteRawMaterialDialog } from '@/pages/Inventory/RawMaterials/DeleteRawMaterialDialog';
 import { index as alertsIndex } from '@/routes/alerts';
+import { index as valuationIndex } from '@/routes/raw-material-valuation';
 import {
     create as rawMaterialsCreate,
     destroy as rawMaterialsDestroy,
@@ -231,13 +232,22 @@ export default function RawMaterialsIndex({
                     title="Materias primas"
                     description="Inventario base de materias primas de planta."
                     actions={
-                        can.create && (
-                            <Button asChild>
-                                <Link href={rawMaterialsCreate().url}>
-                                    Nueva materia prima
-                                </Link>
-                            </Button>
-                        )
+                        <>
+                            {can.view_costs && (
+                                <Button variant="outline" asChild>
+                                    <Link href={valuationIndex().url}>
+                                        Inventario valorizado
+                                    </Link>
+                                </Button>
+                            )}
+                            {can.create && (
+                                <Button asChild>
+                                    <Link href={rawMaterialsCreate().url}>
+                                        Nueva materia prima
+                                    </Link>
+                                </Button>
+                            )}
+                        </>
                     }
                 />
 

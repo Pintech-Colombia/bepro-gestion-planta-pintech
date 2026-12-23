@@ -126,6 +126,9 @@ final class RoutePermissionMap
             'raw-materials.destroy' => Permission::RawMaterialsDeactivate,
             // Exige además raw_materials.view (ExportRawMaterialKardexRequest).
             'raw-materials.kardex.export-excel' => Permission::InventoryMovementsView,
+            // Exigen además raw_materials.view (IndexRawMaterialValuationRequest).
+            'raw-material-valuation.index' => Permission::CostsView,
+            'raw-material-valuation.export-excel' => Permission::CostsView,
 
             // Órdenes de producción
             'production-orders.index' => Permission::ProductionOrdersView,

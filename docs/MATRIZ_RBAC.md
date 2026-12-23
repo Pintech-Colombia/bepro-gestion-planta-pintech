@@ -89,7 +89,7 @@ combinación, se crea un rol nuevo.
 | | `products.manage_variants` | [x] | [x] | [x] | [ ] | [ ] | [ ] | Presentaciones, dentro de la página del producto (no tendrán página propia). |
 | | `products.manage_documents` | [x] | [x] | [ ] | [ ] | [ ] | [x] | Subir y eliminar fichas técnicas y hojas de seguridad. |
 | | `products.download_documents` | [x] | [x] | [x] | [ ] | [x] | [x] | 🆕 Hoy lo hace cualquiera que vea el producto; se separa de `manage_documents`. |
-| **Costos** | `costs.view` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | 🆕 alcance global (principio 1): sustituye a `products.view_costs`, `raw_materials.view_costs` y `production_orders.preview_costs`, y oculta el costo de remanentes. |
+| **Costos** | `costs.view` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | 🆕 alcance global (principio 1): sustituye a `products.view_costs`, `raw_materials.view_costs` y `production_orders.preview_costs`, y oculta el costo de remanentes. Con `raw_materials.view`, también el «Inventario valorizado» de MP y su descarga a Excel (`raw-material-valuation.*`). |
 | | `costs.update` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Margen de venta (solo en la lista de precios), CIF % y umbral de precio (en el formulario de producto). También el precio manual de las materias primas sin control de inventario y el interruptor «Controla inventario» (ver `raw_materials.edit`). **Exige `price_lists.view`** (2026-11-30): el margen se edita en la lista de precios. |
 | **Fórmulas** | `formulas.view` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ hoy Producción ve, crea y edita fórmulas. Cambio intencional (§0). |
 | | `formulas.create` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ |

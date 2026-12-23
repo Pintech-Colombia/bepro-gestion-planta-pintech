@@ -12,6 +12,7 @@ use App\Http\Controllers\Inventory\FinishedInventoryController;
 use App\Http\Controllers\Inventory\FinishedInventoryMovementController;
 use App\Http\Controllers\Inventory\RawMaterialController;
 use App\Http\Controllers\Inventory\RawMaterialKardexExportController;
+use App\Http\Controllers\Inventory\RawMaterialValuationController;
 use App\Http\Controllers\Inventory\WarehouseController;
 use App\Http\Controllers\InventoryMovementController;
 use App\Http\Controllers\NotificationController;
@@ -111,6 +112,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('raw-materials/{raw_material}/kardex/export-excel', RawMaterialKardexExportController::class)
         ->middleware('can:'.Permission::InventoryMovementsView->value)
         ->name('raw-materials.kardex.export-excel');
+    // Inventario valorizado. Además exige `raw_materials.view`, que revisa el request.
+    Route::controller(RawMaterialValuationController::class)
+        ->prefix('raw-material-valuation')
+        ->name('raw-material-valuation.')
+        ->middleware('can:'.Permission::CostsView->value)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('export-excel', 'exportExcel')->name('export-excel');
+        });
     Route::resource('raw-materials', RawMaterialController::class)
         ->middlewareFor(['index', 'show'], 'can:'.Permission::RawMaterialsView->value)
         ->middlewareFor(['create', 'store'], 'can:'.Permission::RawMaterialsCreate->value)

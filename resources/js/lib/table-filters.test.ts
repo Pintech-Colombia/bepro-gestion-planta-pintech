@@ -168,4 +168,18 @@ describe('countActiveFilters e isFilterFieldActive', () => {
         expect(hasActiveFilters({ warehouse_id: null })).toBe(false);
         expect(hasActiveFilters({ include_inactive: false })).toBe(false);
     });
+
+    it('cuenta un filtro de un solo día cuando no está vacío', () => {
+        const dateField: FilterField = {
+            type: 'date',
+            name: 'date',
+            label: 'A la fecha',
+            placeholder: 'A hoy',
+        };
+
+        expect(isFilterFieldActive(dateField, { date: '' })).toBe(false);
+        expect(isFilterFieldActive(dateField, { date: '2026-11-30' })).toBe(
+            true,
+        );
+    });
 });

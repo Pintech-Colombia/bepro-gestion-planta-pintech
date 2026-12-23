@@ -50,6 +50,8 @@ final class RoleRouteMatrix
             'products.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production, ...$sales),
             'products.create' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
             'admin.costs.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
+            'raw-material-valuation.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
+            'raw-material-valuation.export-excel' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
             'formulas.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
             'formulas.create' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
 

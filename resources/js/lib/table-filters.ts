@@ -31,6 +31,14 @@ export type FilterField =
           nameFrom: string;
           nameTo: string;
           label: string;
+      }
+    | {
+          /** Un solo día de planta, nunca futuro («a la fecha»). Vacío es hoy: lo dice `placeholder`. */
+          type: 'date';
+          name: string;
+          label: string;
+          placeholder: string;
+          min?: string;
       };
 
 function normalizeFilterValue(
