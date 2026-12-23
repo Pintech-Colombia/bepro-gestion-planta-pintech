@@ -19,9 +19,12 @@ trait ReadsKardexRange
      */
     protected function kardexRangeRules(): array
     {
+        // Sin un mínimo, una fecha anterior a 1900 rompía la descarga: Excel no las tiene.
+        $date = PlantDate::make()->notBefore('2000-01-01', __('la fecha mínima'));
+
         return [
-            'kardex_from' => ['bail', 'nullable', PlantDate::make()],
-            'kardex_to' => ['bail', 'nullable', PlantDate::make(), 'after_or_equal:kardex_from'],
+            'kardex_from' => ['bail', 'nullable', $date],
+            'kardex_to' => ['bail', 'nullable', $date, 'after_or_equal:kardex_from'],
         ];
     }
 

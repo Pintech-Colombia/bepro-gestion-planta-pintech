@@ -178,3 +178,13 @@ it('rejects an inverted range', function (): void {
 
     downloadKardex(['kardex_from' => '2026-10-10', 'kardex_to' => '2026-10-01'])->assertSessionHasErrors('kardex_to');
 });
+
+// Excel no tiene fechas anteriores a 1900: escrita a mano en la URL, la descarga respondía con un error 500.
+it('rejects dates before 2000', function (array $query, string $errorKey): void {
+    actingAsRole(SystemRole::Admin, ['email_verified_at' => now()]);
+
+    downloadKardex($query)->assertSessionHasErrors($errorKey);
+})->with([
+    'fecha inicial' => [['kardex_from' => '1899-12-31'], 'kardex_from'],
+    'solo la fecha final' => [['kardex_to' => '1899-12-31'], 'kardex_to'],
+]);
