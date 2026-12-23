@@ -13,9 +13,10 @@ type Props = {
     value: string;
     /**
      * La cifra del mes con la del anterior y el cambio, calculados en el servidor. Sin la prop, la cifra no se compara
-     * (el valor del inventario es a hoy) y en su lugar va `note`.
+     * (el valor del inventario es a hoy).
      */
     comparison?: Kpi;
+    /** De qué sale la cifra («3 de 4 completadas»). Con `comparison`, va encima del cambio. */
     note?: string;
     /** `percent`: el cambio es un % del mes anterior. `points`: la cifra ya es un %, el cambio va en puntos. */
     changeUnit?: 'percent' | 'points';
@@ -85,9 +86,10 @@ export function KpiCard({
                     />
                 </div>
                 <p className="text-2xl font-semibold tabular-nums">{value}</p>
-                {comparison === undefined ? (
+                {note !== undefined && (
                     <p className="text-xs text-muted-foreground">{note}</p>
-                ) : (
+                )}
+                {comparison !== undefined && (
                     <p
                         className={cn(
                             'flex items-center gap-1 text-xs',

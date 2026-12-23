@@ -61,14 +61,21 @@ export type DashboardBlocks = {
         active: number;
         accepted: number;
         quoted_value: Kpi;
-        acceptance_rate: Kpi;
+        /** Aceptadas entre las que ya tienen desenlace: aceptadas, rechazadas o vencidas sin respuesta. */
+        closing_rate: Kpi;
+        month_accepted: number;
+        month_decided: number;
         expiring: DashboardExpiringQuote[];
     };
     sales_orders?: { open: number; orders: DashboardSalesOrder[] };
     production_month?: {
         kilograms: Kpi;
-        completed: Kpi;
-        average_yield: Kpi;
+        /** Kilos que salieron entre los planeados, de todas las OP del mes juntas. */
+        yield: Kpi;
+        /** % de las completadas que la planta envió a revisión a más tardar en su fecha planificada. */
+        on_time: Kpi;
+        completed: number;
+        completed_on_time: number;
         overconsumption: Kpi;
     };
     production_trend?: {
@@ -77,5 +84,10 @@ export type DashboardBlocks = {
         months: { period: string; kilograms: string }[];
     };
     quotes_trend?: { period: string; quoted: string; accepted: string }[];
-    costs?: { inventory_value: string; price_variations: number };
+    costs?: {
+        inventory_value: string;
+        finished_inventory_value: string;
+        /** Lotes de PT con existencia y sin costo guardado: no suman en el valor. */
+        finished_lots_without_cost: number;
+    };
 };

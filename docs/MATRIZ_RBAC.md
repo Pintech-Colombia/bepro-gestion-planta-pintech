@@ -211,8 +211,8 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
   del mes y gráfico de kilos → `production_orders.view`; OP por revisar → `production_orders.complete`; OP abiertas →
   `production_orders.view`; pedidos por aprobar → `sales_orders.approve`; alertas → `alerts.view` (y el permiso de
   cada tipo); cotizaciones (cifras, gráfico y por vencer) → `quotations.view_own|view_all`; pedidos en curso →
-  `sales_orders.view_own|view_all`; valor del inventario de MP → `costs.view`. Sin ningún bloque, un aviso. Un rol
-  nuevo nunca recibe un error.
+  `sales_orders.view_own|view_all`; valor del inventario de MP y de PT → `costs.view`. Sin ningún bloque, un aviso.
+  Un rol nuevo nunca recibe un error.
 - **Movimientos MP inmutables — ✅ retirado (2026-09-14):** se eliminaron las rutas `inventory-movements.edit/update/destroy`,
   su lógica en `InventoryService` y la página de edición, que era un placeholder desde el commit inicial: **la interfaz nunca
   permitió editar ni borrar**, pero el backend lo aceptaba por petición directa y podía reescribir el costo de un lote.

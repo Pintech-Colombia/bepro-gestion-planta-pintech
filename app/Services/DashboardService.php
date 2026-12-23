@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\AlertType;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\QuotationStatus;
 use App\Enums\SalesOrderStatus;
-use App\Models\Alert;
+use App\Models\FinishedProductBatchStock;
 use App\Models\InventoryBatch;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderConsumptionReason;
@@ -60,7 +59,7 @@ class DashboardService
             ...($canViewProduction ? ['production_month' => $this->productionMonth()] : []),
             ...($canViewProduction ? ['production_trend' => $this->productionTrend()] : []),
             ...($canViewQuotes ? ['quotes_trend' => $this->quotesTrend($user)] : []),
-            ...($user->can(Permission::CostsView->value) ? ['costs' => $this->costs($user)] : []),
+            ...($user->can(Permission::CostsView->value) ? ['costs' => $this->costs()] : []),
         ];
     }
 
@@ -115,9 +114,10 @@ class DashboardService
 
     /**
      * Las cifras de producción del mes de planta contra el mes anterior: kilos producidos (lo envasado más el sobrante,
-     * `kilogramsOf`), OP completadas, rendimiento promedio y OP con sobreconsumo (con motivo registrado).
+     * `kilogramsOf`), rendimiento en kilos, OP a tiempo y OP con sobreconsumo (con motivo registrado). `completed` y
+     * `completed_on_time` son los conteos de este mes que explican el % a tiempo.
      *
-     * @return array<string, array{value: string|null, previous: string|null, change: string|null}>
+     * @return array<string, array{value: string|null, previous: string|null, change: string|null}|int>
      */
     private function productionMonth(): array
     {
@@ -135,8 +135,14 @@ class DashboardService
 
         return [
             'kilograms' => $this->kpi($this->kilogramsSum($current), $this->kilogramsSum($previous)),
-            'completed' => $this->kpi((string) $current->count(), (string) $previous->count()),
-            'average_yield' => $this->kpi($this->averageOf($current, 'yield_percentage'), $this->averageOf($previous, 'yield_percentage'), points: true),
+            'yield' => $this->kpi($this->yieldOf($current), $this->yieldOf($previous), points: true),
+            'on_time' => $this->kpi(
+                $this->percentageOf($this->onTimeCount($current), $current->count()),
+                $this->percentageOf($this->onTimeCount($previous), $previous->count()),
+                points: true,
+            ),
+            'completed' => $current->count(),
+            'completed_on_time' => $this->onTimeCount($current),
             'overconsumption' => $this->kpi($overconsumption($monthStart, $today), $overconsumption($previousStart, $previousEnd)),
         ];
     }
@@ -195,28 +201,42 @@ class DashboardService
     }
 
     /**
-     * Valor del inventario de materia prima hoy (lo que queda de cada lote por su precio) y MP con variación de precio
-     * abierta. Solo con `costs.view`.
+     * Valor del inventario a hoy, solo con `costs.view`. Materia prima: lo que queda de cada lote por su precio. Producto
+     * terminado: las unidades de cada lote por su costo de traslado (granel, envase, etiqueta y CIF), sin los saldos; un
+     * lote sin costo no suma y se cuenta aparte.
      *
-     * @return array{inventory_value: string, price_variations: int}
+     * @return array{inventory_value: string, finished_inventory_value: string, finished_lots_without_cost: int}
      */
-    private function costs(User $user): array
+    private function costs(): array
     {
-        // Sumado en la base, como el precio de referencia (`RawMaterialReferencePriceService`); `normalize` por si SQLite lo
-        // devuelve como float en notación científica.
-        $inventoryValue = InventoryBatch::query()
+        $rawMaterials = InventoryBatch::query()
             ->available()
             ->selectRaw('SUM(remaining_quantity * unit_price) as total')
             ->value('total');
 
+        $finishedStocks = FinishedProductBatchStock::query()
+            ->join('finished_product_batches', 'finished_product_batches.id', '=', 'finished_product_batch_stocks.finished_product_batch_id')
+            ->where('finished_product_batch_stocks.quantity', '>', 0);
+
         return [
-            'inventory_value' => $this->calculator->round($this->calculator->normalize($inventoryValue ?? '0'), 0),
-            'price_variations' => Alert::query()
-                ->visibleTo($user)
-                ->where('is_resolved', false)
-                ->where('type', AlertType::PriceVariation)
-                ->count(),
+            'inventory_value' => $this->inventoryValue($rawMaterials),
+            'finished_inventory_value' => $this->inventoryValue((clone $finishedStocks)
+                ->selectRaw('SUM(finished_product_batch_stocks.quantity * finished_product_batches.transfer_unit_cost) as total')
+                ->value('total')),
+            'finished_lots_without_cost' => $finishedStocks
+                ->whereNull('finished_product_batches.transfer_unit_cost')
+                ->distinct()
+                ->count('finished_product_batches.id'),
         ];
+    }
+
+    /**
+     * Un valor sumado en la base, como el precio de referencia (`RawMaterialReferencePriceService`), en pesos enteros;
+     * `normalize` por si SQLite lo devuelve como float en notación científica.
+     */
+    private function inventoryValue(string|int|float|null $total): string
+    {
+        return $this->calculator->round($this->calculator->normalize($total ?? '0'), 0);
     }
 
     /**
@@ -228,7 +248,7 @@ class DashboardService
             ->where('status', ProductionOrderStatus::Completed)
             ->whereDate('completion_date', '>=', $from)
             ->whereDate('completion_date', '<=', $to)
-            ->get(['id', 'completion_date', 'yield_real_quantity', 'kg_per_product_unit', 'yield_percentage'])
+            ->get(['id', 'planned_date', 'submitted_at', 'completion_date', 'yield_real_quantity', 'yield_theoretical_quantity', 'kg_per_product_unit'])
             ->toBase();
     }
 
@@ -291,15 +311,42 @@ class DashboardService
     }
 
     /**
+     * El rendimiento de varias OP en kilos: lo que salió entre lo planeado de todas juntas, no el promedio de sus % (una OP
+     * de 10 kg pesaría lo mismo que una de 1.000). Null si ninguna tiene cantidad planeada.
+     *
      * @param  Collection<int, ProductionOrder>  $orders
      */
-    private function averageOf(Collection $orders, string $column): ?string
+    private function yieldOf(Collection $orders): ?string
     {
-        $values = $orders->pluck($column)->filter(fn ($value): bool => $value !== null)->map(fn ($value): string => (string) $value)->values()->all();
+        $measured = $orders->filter(fn (ProductionOrder $order): bool => $order->yield_theoretical_quantity !== null);
+        $planned = $this->calculator->sum($measured
+            ->map(fn (ProductionOrder $order): string => $this->calculator->mul((string) $order->yield_theoretical_quantity, (string) ($order->kg_per_product_unit ?? '0'), 4))
+            ->all());
+        $real = $this->calculator->sum($measured->map(fn (ProductionOrder $order): string => $this->kilogramsOf($order))->all());
 
-        return $values === []
+        return $this->percentageOf($real, $planned);
+    }
+
+    /**
+     * OP terminadas a tiempo: la planta las envió a revisión (la última vez, si se devolvieron) a más tardar en su fecha
+     * planificada, que es el día en que se estima terminarlas. Lo que tarde la revisión no cuenta contra la planta. Una
+     * completada sin pasar por revisión se mide por su fecha de cierre.
+     *
+     * @param  Collection<int, ProductionOrder>  $orders
+     */
+    private function onTimeCount(Collection $orders): int
+    {
+        return $orders
+            ->filter(fn (ProductionOrder $order): bool => ($this->timezone->plantDateOf($order->submitted_at) ?? $order->completion_date->toDateString()) <= $order->planned_date->toDateString())
+            ->count();
+    }
+
+    /** Qué % es una parte del total, con un decimal. Null si el total es 0. */
+    private function percentageOf(string|int $part, string|int $total): ?string
+    {
+        return $this->calculator->isZero($total)
             ? null
-            : $this->calculator->round($this->calculator->div($this->calculator->sum($values), (string) count($values)), 1);
+            : $this->calculator->round($this->calculator->mul($this->calculator->div($part, $total, 6), '100'), 1);
     }
 
     /**
@@ -343,7 +390,7 @@ class DashboardService
     }
 
     /**
-     * Cotizaciones activas, aceptadas y las enviadas que vencen pronto. Respeta view_own / view_all.
+     * Cotizaciones activas, aceptadas y las enviadas que vencen pronto, con las cifras del mes. Respeta view_own / view_all.
      *
      * @return array<string, mixed>
      */
@@ -351,19 +398,27 @@ class DashboardService
     {
         [$monthStart, $today, $previousStart, $previousEnd] = $this->monthRanges();
 
-        // Cotizado: todo lo que salió (no borradores), por la fecha de la cotización. Aceptadas: de esas, las aceptadas.
-        $month = function (string $from, string $to) use ($user): array {
+        // Por la fecha de la cotización. Cotizado: todo lo que salió (no borradores). Cierre: las aceptadas entre las que ya
+        // tienen desenlace (aceptadas, rechazadas y enviadas que vencieron sin respuesta); las vigentes todavía no cuentan.
+        // Sin las vencidas, la tasa daría 100 % si nadie marca los rechazos.
+        $month = function (string $from, string $to) use ($user, $today): array {
             $quotes = Quotation::query()
                 ->visibleTo($user)
                 ->where('status', '!=', QuotationStatus::Draft)
                 ->whereDate('quotation_date', '>=', $from)
                 ->whereDate('quotation_date', '<=', $to)
-                ->get(['id', 'status', 'total']);
+                ->get(['id', 'status', 'quotation_date', 'validity_days', 'total']);
             $accepted = $quotes->filter(fn (Quotation $quote): bool => $quote->status === QuotationStatus::Accepted)->count();
+            $decided = $quotes->filter(fn (Quotation $quote): bool => match ($quote->status) {
+                QuotationStatus::Accepted, QuotationStatus::Rejected => true,
+                default => ($expiresOn = $this->expiresOn($quote)) !== null && $expiresOn->toDateString() < $today,
+            })->count();
 
             return [
                 'value' => $this->calculator->round($this->calculator->sum($quotes->map(fn (Quotation $quote): string => (string) $quote->total)->all()), 0),
-                'rate' => $quotes->isEmpty() ? null : $this->calculator->round($this->calculator->mul($this->calculator->div((string) $accepted, (string) $quotes->count(), 6), '100'), 1),
+                'rate' => $this->percentageOf($accepted, $decided),
+                'accepted' => $accepted,
+                'decided' => $decided,
             ];
         };
 
@@ -377,9 +432,19 @@ class DashboardService
                 ->count(),
             'accepted' => Quotation::query()->visibleTo($user)->where('status', QuotationStatus::Accepted)->count(),
             'quoted_value' => $this->kpi($current['value'], $previous['value']),
-            'acceptance_rate' => $this->kpi($current['rate'], $previous['rate'], points: true),
+            'closing_rate' => $this->kpi($current['rate'], $previous['rate'], points: true),
+            'month_accepted' => $current['accepted'],
+            'month_decided' => $current['decided'],
             'expiring' => $this->expiringQuotes($user),
         ];
+    }
+
+    /** El último día en que la cotización sigue vigente: su fecha más los días de validez. Null si no tiene validez. */
+    private function expiresOn(Quotation $quotation): ?CarbonImmutable
+    {
+        return $quotation->validity_days === null
+            ? null
+            : CarbonImmutable::parse($quotation->quotation_date)->addDays($quotation->validity_days->value);
     }
 
     /**
@@ -403,7 +468,7 @@ class DashboardService
             ->get(['id', 'quotation_number', 'client_id', 'client_business_name', 'quotation_date', 'validity_days', 'status'])
             ->map(fn (Quotation $quotation): array => [
                 'quotation' => $quotation,
-                'expires_on' => CarbonImmutable::parse($quotation->quotation_date)->addDays($quotation->validity_days->value),
+                'expires_on' => $this->expiresOn($quotation),
             ])
             ->filter(fn (array $row): bool => $row['expires_on']->betweenIncluded($today, $limit))
             ->sortBy(fn (array $row): string => $row['expires_on']->toDateString().'-'.str_pad((string) $row['quotation']->id, 10, '0', STR_PAD_LEFT))

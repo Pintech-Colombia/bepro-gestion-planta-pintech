@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import {
-    CheckCircle2,
+    Boxes,
+    CalendarCheck,
     Factory,
     FileText,
     Handshake,
@@ -168,24 +169,26 @@ export default function Dashboard({
                             />
                             <KpiCard
                                 icon={TrendingUp}
-                                label="Rendimiento promedio"
+                                label="Rendimiento en kilos del mes"
                                 value={formatKind(
-                                    production_month.average_yield.value,
+                                    production_month.yield.value,
                                     'percent',
                                     'Sin datos',
                                 )}
-                                comparison={production_month.average_yield}
+                                comparison={production_month.yield}
                                 changeUnit="points"
                             />
                             <KpiCard
-                                icon={CheckCircle2}
-                                label="OP completadas en el mes"
+                                icon={CalendarCheck}
+                                label="OP a tiempo en el mes"
                                 value={formatKind(
-                                    production_month.completed.value,
-                                    'units',
-                                    '0',
+                                    production_month.on_time.value,
+                                    'percent',
+                                    'Sin datos',
                                 )}
-                                comparison={production_month.completed}
+                                note={`${formatKind(production_month.completed_on_time, 'units')} de ${count(production_month.completed, 'completada', 'completadas')}`}
+                                comparison={production_month.on_time}
+                                changeUnit="points"
                             />
                             <KpiCard
                                 icon={TriangleAlert}
@@ -214,13 +217,14 @@ export default function Dashboard({
                             />
                             <KpiCard
                                 icon={Handshake}
-                                label="Tasa de aceptación del mes"
+                                label="Tasa de cierre del mes"
                                 value={formatKind(
-                                    quotes.acceptance_rate.value,
+                                    quotes.closing_rate.value,
                                     'percent',
-                                    'Sin cotizaciones',
+                                    'Sin datos',
                                 )}
-                                comparison={quotes.acceptance_rate}
+                                note={`${formatKind(quotes.month_accepted, 'units')} de ${count(quotes.month_decided, 'respondida o vencida', 'respondidas o vencidas')}`}
+                                comparison={quotes.closing_rate}
                                 changeUnit="points"
                             />
                         </>
@@ -237,13 +241,17 @@ export default function Dashboard({
                                 note="A hoy, por el precio de cada lote."
                             />
                             <KpiCard
-                                icon={TrendingUp}
-                                label="MP con variación de precio"
+                                icon={Boxes}
+                                label="Valor del inventario de PT"
                                 value={formatKind(
-                                    costs.price_variations,
-                                    'units',
+                                    costs.finished_inventory_value,
+                                    'clientPrice',
                                 )}
-                                note="Alertas abiertas de variación de precio."
+                                note={
+                                    costs.finished_lots_without_cost > 0
+                                        ? `A hoy, a costo con envase y CIF. No suma ${count(costs.finished_lots_without_cost, 'lote sin costo', 'lotes sin costo')}.`
+                                        : 'A hoy, a costo con envase y CIF.'
+                                }
                             />
                         </>
                     )}
