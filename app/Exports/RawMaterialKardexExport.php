@@ -4,51 +4,18 @@ declare(strict_types=1);
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\Export;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithDrawings;
-use Maatwebsite\Excel\Concerns\WithEvents;
-use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Events\AfterSheet;
-use Maatwebsite\Excel\Events\BeforeSheet;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
-use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * El Kardex de una MP en Excel (`RawMaterialKardexService::complete()`), para imprimir en carta horizontal. Al contrario
- * de la hoja de la OP, las cantidades, los costos y las fechas van como número, para poder sumarlos y filtrarlos; los
- * textos van siempre como texto: un motivo «=1+1» no es una fórmula. Los saldos llegan calculados, sin fórmulas.
+ * El Kardex de una MP en Excel (`RawMaterialKardexService::complete()`). Los saldos llegan calculados, sin fórmulas.
  *
  * Sin costos, la hoja pierde esas columnas: no quedan vacías ni ocultas.
  */
-class RawMaterialKardexExport implements Export, WithColumnWidths, WithDrawings, WithEvents, WithTitle
+class RawMaterialKardexExport extends ReportSheetExport
 {
-    /** «General» y no «@»: con formato Texto, Excel muestra «####» en un motivo de más de 255 letras. */
-    private const TEXT = 'General';
-
-    private const DATE = 'dd/mm/yyyy';
-
-    private const QUANTITY = '#,##0.00##';
-
-    private const UNIT_COST = '"$"#,##0.00##';
-
-    private const VALUE = '"$"#,##0';
-
-    private const DARK = '202532';
-
-    private const GREY = 'E7E9EE';
-
-    private const LIGHT = 'F5F6F8';
-
-    private const LINE = 'C9CED8';
-
     /** Fila del encabezado de la tabla; con costos, encima va el grupo (Entradas, Salidas, Saldo). */
     private const HEADING_ROW = 10;
 
@@ -60,7 +27,6 @@ class RawMaterialKardexExport implements Export, WithColumnWidths, WithDrawings,
         private readonly array $kardex,
         private readonly array $header,
         private readonly bool $withCosts,
-        private readonly ?string $logoPath = null,
     ) {}
 
     public function title(): string
@@ -68,69 +34,16 @@ class RawMaterialKardexExport implements Export, WithColumnWidths, WithDrawings,
         return 'Kardex';
     }
 
-    /**
-     * @return array<string, float>
-     */
-    public function columnWidths(): array
+    protected function writeSheet(Worksheet $sheet): void
     {
-        $widths = [];
-
-        foreach ($this->columns() as $index => [, $width]) {
-            $widths[$this->letter($index)] = $width;
-        }
-
-        return $widths;
+        $this->writeTitle($sheet, 'KARDEX DE MATERIA PRIMA');
+        $this->writeHeader($sheet);
+        $this->writeSummary($sheet);
+        $lastRow = $this->writeTable($sheet);
+        $this->preparePage($sheet, self::HEADING_ROW, $this->headingRow(), $lastRow, "Kardex {$this->header['code']}");
     }
 
-    /**
-     * @return Drawing|list<Drawing>
-     */
-    public function drawings(): Drawing|array
-    {
-        $logoPath = $this->logoPath ?? public_path('images/logo-pintech.png');
-
-        if (! file_exists($logoPath)) {
-            return [];
-        }
-
-        $drawing = new Drawing;
-        $drawing->setName('Pintech');
-        $drawing->setDescription('Logo corporativo');
-        $drawing->setPath($logoPath);
-        $drawing->setHeight(44);
-        $drawing->setCoordinates('A1');
-        $drawing->setOffsetX(6);
-        $drawing->setOffsetY(5);
-
-        return $drawing;
-    }
-
-    /**
-     * @return array<class-string, callable>
-     */
-    public function registerEvents(): array
-    {
-        return [
-            BeforeSheet::class => function (BeforeSheet $event): void {
-                $event->sheet->getDelegate()->getParent()?->getDefaultStyle()->getFont()->setName('Arial')->setSize(10);
-            },
-            AfterSheet::class => function (AfterSheet $event): void {
-                $sheet = $event->sheet->getDelegate();
-
-                $this->writeHeader($sheet);
-                $this->writeSummary($sheet);
-                $lastRow = $this->writeTable($sheet);
-                $this->preparePage($sheet, $lastRow);
-            },
-        ];
-    }
-
-    /**
-     * Encabezado, ancho y formato de cada columna, en orden.
-     *
-     * @return list<array{0: string, 1: float, 2: string}>
-     */
-    private function columns(): array
+    protected function columns(): array
     {
         return [
             ['Fecha', 11.5, self::DATE],
@@ -153,14 +66,6 @@ class RawMaterialKardexExport implements Export, WithColumnWidths, WithDrawings,
 
     private function writeHeader(Worksheet $sheet): void
     {
-        $sheet->getRowDimension(1)->setRowHeight(42);
-        $sheet->mergeCells("C1:{$this->lastColumn()}1");
-        $this->writeText($sheet, 'C1', 'KARDEX DE MATERIA PRIMA');
-        $sheet->getStyle('C1')->applyFromArray([
-            'font' => ['bold' => true, 'size' => 18, 'color' => ['rgb' => self::DARK]],
-            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-        ]);
-
         $unit = $this->header['unit_name'] === null
             ? null
             : "{$this->header['unit_name']} ({$this->header['unit_symbol']})";
@@ -279,37 +184,6 @@ class RawMaterialKardexExport implements Export, WithColumnWidths, WithDrawings,
             : [$entry['quantity'] ?? null, $exit['quantity'] ?? null, $balance['quantity']];
     }
 
-    /**
-     * @param  list<string|null>  $values
-     */
-    private function writeRow(Worksheet $sheet, int $row, array $values): void
-    {
-        foreach ($this->columns() as $index => [, , $format]) {
-            $value = $values[$index];
-            $coordinate = $this->letter($index).$row;
-
-            if ($value === null) {
-                continue;
-            }
-
-            match ($format) {
-                self::TEXT => $this->writeText($sheet, $coordinate, $value),
-                self::DATE => $this->writeNumber($sheet, $coordinate, (string) ExcelDate::stringToExcel($value)),
-                default => $this->writeNumber($sheet, $coordinate, $value),
-            };
-        }
-    }
-
-    private function writeText(Worksheet $sheet, string $coordinate, ?string $value): void
-    {
-        $sheet->setCellValueExplicit($coordinate, (string) $value, DataType::TYPE_STRING);
-    }
-
-    private function writeNumber(Worksheet $sheet, string $coordinate, string $value): void
-    {
-        $sheet->setCellValueExplicit($coordinate, $value, DataType::TYPE_NUMERIC);
-    }
-
     /** Por rangos y no por celda: con miles de movimientos, celda por celda tarda mucho más. */
     private function styleTable(Worksheet $sheet, int $headingRow, int $openingRow, int $totalsRow): void
     {
@@ -352,58 +226,8 @@ class RawMaterialKardexExport implements Export, WithColumnWidths, WithDrawings,
         $this->highlight($sheet, "A{$totalsRow}:{$lastColumn}{$totalsRow}");
     }
 
-    /** Carta horizontal a lo ancho de una hoja, con el encabezado de la tabla repetido en cada una. */
-    private function preparePage(Worksheet $sheet, int $lastRow): void
-    {
-        $headingRow = $this->headingRow();
-
-        $sheet->getPageSetup()
-            ->setPaperSize(PageSetup::PAPERSIZE_LETTER)
-            ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
-            ->setFitToPage(true)
-            ->setFitToWidth(1)
-            ->setFitToHeight(0)
-            ->setHorizontalCentered(true)
-            ->setRowsToRepeatAtTopByStartAndEnd(self::HEADING_ROW, $headingRow)
-            ->setPrintArea("A1:{$this->lastColumn()}{$lastRow}");
-        $sheet->getPageMargins()->setTop(0.4)->setBottom(0.6)->setLeft(0.3)->setRight(0.3)->setHeader(0.3)->setFooter(0.3);
-        // En el pie, «&» abre un código de Excel (&P, &N): uno del código de la MP se escribe doble.
-        $code = str_replace('&', '&&', $this->header['code']);
-        $sheet->getHeaderFooter()->setOddFooter("&LKardex {$code}&RPágina &P de &N");
-        $sheet->setShowGridlines(false);
-        $sheet->freezePane('A'.($headingRow + 1));
-        $sheet->setSelectedCell('A1');
-    }
-
-    private function highlight(Worksheet $sheet, string $range): void
-    {
-        $sheet->getStyle($range)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => self::DARK]],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::GREY]],
-        ]);
-    }
-
-    private function darkHeading(Worksheet $sheet, string $range): void
-    {
-        $sheet->getStyle($range)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::DARK]],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-        ]);
-    }
-
     private function headingRow(): int
     {
         return $this->withCosts ? self::HEADING_ROW + 1 : self::HEADING_ROW;
-    }
-
-    private function letter(int $index): string
-    {
-        return Coordinate::stringFromColumnIndex($index + 1);
-    }
-
-    private function lastColumn(): string
-    {
-        return $this->letter(count($this->columns()) - 1);
     }
 }

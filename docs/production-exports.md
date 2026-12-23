@@ -67,6 +67,23 @@ del rango, sin cola.
 - **Impresión**: carta horizontal, a una hoja de ancho, con el encabezado de la tabla repetido en cada hoja.
 - **Columnas, anchos y formatos**: `columns()`.
 
+### Inventario valorizado de materia prima
+La descarga de «Inventario valorizado» (`raw-material-valuation.export-excel`): una fila por MP con existencia a la fecha
+elegida, con los filtros de la pantalla, sin cola. Exige `costs.view` y `raw_materials.view`.
+
+- **Datos**: `RawMaterialValuationService::complete()`, el mismo cálculo de la pantalla (`page()`). El valor de cada MP es
+  el saldo final de su Kardex ese día (`RawMaterialValuationTest` los compara).
+- **Clase**: `app/Exports/RawMaterialValuationExport.php`. «Incluye» dice los filtros puestos: con uno, el total no es el de
+  todo el inventario.
+- **% del total**: sobre todo el inventario a esa fecha, también con filtros; la fila del total dice qué parte es lo
+  filtrado.
+- **Costo**: el real de cada lote. Contabilidad valora a costo promedio, así que su total puede ser distinto.
+
+### Lo común de los informes de inventario
+`app/Exports/ReportSheetExport.php` (Kardex e inventario valorizado): logo, título, colores, formatos, números como número
+y textos como texto, e impresión en carta horizontal. Un informe nuevo extiende esa clase y define `columns()` y
+`writeSheet()`.
+
 ---
 
 ## 4. Integración Frontend

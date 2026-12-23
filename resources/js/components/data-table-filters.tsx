@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react';
 import { useState } from 'react';
 
+import { PlantDateInput } from '@/components/plant-date-input';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Input } from '@/components/ui/input';
@@ -143,6 +144,22 @@ export function DataTableFilters({
                         });
                     }}
                     className={inSheet ? 'w-full' : 'w-full md:w-56'}
+                />
+            );
+        }
+
+        if (field.type === 'date') {
+            return (
+                <PlantDateInput
+                    key={field.name}
+                    aria-label={field.label}
+                    value={filters[field.name] ?? ''}
+                    onChange={(value) => handleImmediate(field.name, value)}
+                    placeholder={field.placeholder}
+                    min={field.min}
+                    notFuture
+                    clearable
+                    className={inSheet ? undefined : 'md:w-52'}
                 />
             );
         }

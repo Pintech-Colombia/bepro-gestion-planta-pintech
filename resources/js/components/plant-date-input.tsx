@@ -41,6 +41,8 @@ type PlantDateInputProps = {
     placeholder?: string;
     disabled?: boolean;
     className?: string;
+    /** Solo sin una etiqueta visible que apunte al `id` (los filtros de un listado). */
+    'aria-label'?: string;
     'aria-describedby'?: string;
     'aria-invalid'?: boolean;
     'aria-required'?: boolean;
@@ -64,6 +66,7 @@ export function PlantDateInput({
     placeholder = 'Selecciona una fecha',
     disabled = false,
     className,
+    'aria-label': ariaLabel,
     'aria-describedby': ariaDescribedBy,
     'aria-invalid': ariaInvalid,
     'aria-required': ariaRequired,
@@ -122,6 +125,10 @@ export function PlantDateInput({
                     role="combobox"
                     aria-expanded={open}
                     aria-haspopup="dialog"
+                    aria-label={
+                        ariaLabel &&
+                        `${ariaLabel}: ${isPlantDate(value) ? formatSafeDate(value, 'short') : placeholder}`
+                    }
                     aria-describedby={ariaDescribedBy}
                     aria-invalid={ariaInvalid}
                     aria-required={ariaRequired}
