@@ -17,7 +17,7 @@ class RawMaterialValuationExport extends ReportSheetExport
     private const HEADING_ROW = 10;
 
     /**
-     * @param  array{date: string, total: string, count: int, rows: list<array<string, mixed>>}  $valuation
+     * @param  array{date: string, total: string, count: int, share: string|null, rows: list<array<string, mixed>>}  $valuation
      * @param  array{date: string, scope: string, generated: string}  $header
      */
     public function __construct(
@@ -91,7 +91,7 @@ class RawMaterialValuationExport extends ReportSheetExport
         // Sin total de existencias: sumaría kilos con unidades.
         $this->writeRow($sheet, $totalRow, [
             "Total: {$this->valuation['count']} materias primas", null, null, null, null, null, $this->valuation['total'],
-            $calculator->isZero($this->valuation['total']) ? null : '1',
+            $fraction($this->valuation['share']),
         ]);
         $this->styleTable($sheet, $firstRow, $totalRow);
 

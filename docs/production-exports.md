@@ -75,6 +75,8 @@ elegida, con los filtros de la pantalla, sin cola. Exige `costs.view` y `raw_mat
   el saldo final de su Kardex ese día (`RawMaterialValuationTest` los compara).
 - **Clase**: `app/Exports/RawMaterialValuationExport.php`. «Incluye» dice los filtros puestos: con uno, el total no es el de
   todo el inventario.
+- **% del total**: sobre todo el inventario a esa fecha, también con filtros; la fila del total dice qué parte es lo
+  filtrado.
 - **Costo**: el real de cada lote. Contabilidad valora a costo promedio, así que su total puede ser distinto.
 
 ### Lo común de los informes de inventario

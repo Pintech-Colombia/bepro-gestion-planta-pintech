@@ -30,12 +30,13 @@ class RawMaterialValuationService
      * Una página, de la MP que más vale a la que menos, con el total de todas las filtradas.
      *
      * @param  Builder<RawMaterial>  $rawMaterials  Las MP ya filtradas.
-     * @return array{date: string, total: string, count: int, rows: LengthAwarePaginator<int, array<string, mixed>>}
+     * @return array{date: string, total: string, count: int, share: string|null, rows: LengthAwarePaginator<int, array<string, mixed>>}
      */
     public function page(Builder $rawMaterials, string $date): array
     {
         $query = $this->stockAt($rawMaterials, $date);
         $totals = $this->totals($query);
+        $inventoryTotal = $this->inventoryTotal($date);
 
         /** @var LengthAwarePaginator<int, RawMaterial> $page */
         $page = $this->rows($query)
@@ -45,7 +46,8 @@ class RawMaterialValuationService
         return [
             'date' => $date,
             ...$totals,
-            'rows' => $page->through(fn (RawMaterial $rawMaterial): array => $this->row($rawMaterial, $totals['total'])),
+            'share' => $this->share($totals['total'], $inventoryTotal),
+            'rows' => $page->through(fn (RawMaterial $rawMaterial): array => $this->row($rawMaterial, $inventoryTotal)),
         ];
     }
 
@@ -53,26 +55,28 @@ class RawMaterialValuationService
      * Todas las MP, sin páginas: la descarga a Excel. Mismo cálculo y mismo orden que `page()`.
      *
      * @param  Builder<RawMaterial>  $rawMaterials  Las MP ya filtradas.
-     * @return array{date: string, total: string, count: int, rows: list<array<string, mixed>>}
+     * @return array{date: string, total: string, count: int, share: string|null, rows: list<array<string, mixed>>}
      */
     public function complete(Builder $rawMaterials, string $date): array
     {
         $query = $this->stockAt($rawMaterials, $date);
         $totals = $this->totals($query);
+        $inventoryTotal = $this->inventoryTotal($date);
 
         return [
             'date' => $date,
             ...$totals,
+            'share' => $this->share($totals['total'], $inventoryTotal),
             'rows' => array_values($this->rows($query)
                 ->get()
                 ->toBase()
-                ->map(fn (RawMaterial $rawMaterial): array => $this->row($rawMaterial, $totals['total']))
+                ->map(fn (RawMaterial $rawMaterial): array => $this->row($rawMaterial, $inventoryTotal))
                 ->all()),
         ];
     }
 
     /**
-     * Las MP que tenían existencia al final de `$date` (`Y-m-d`), también las que hoy están inactivas.
+     * Las MP que tenían existencia o valor al final de `$date` (`Y-m-d`), también las que hoy están inactivas.
      *
      * @param  Builder<RawMaterial>  $rawMaterials
      * @return Builder<RawMaterial>
@@ -90,8 +94,10 @@ class RawMaterialValuationService
 
         return $rawMaterials
             ->joinSub($balances, 'balances', 'balances.raw_material_id', '=', 'raw_materials.id')
+            // También con existencia 0 y valor: una salida con fecha pasada puede dejar un lote en negativo ese día y otro
+            // lote compensar la cantidad, pero no el valor. Sin esa MP, el total no sería el del Kardex.
             // `ROUND`: SQLite suma con float y un saldo agotado puede quedar en 0,00000001.
-            ->whereRaw('ROUND(balances.stock_quantity, 4) <> 0');
+            ->whereRaw('(ROUND(balances.stock_quantity, 4) <> 0 OR ROUND(balances.stock_value, 4) <> 0)');
     }
 
     /**
@@ -126,7 +132,7 @@ class RawMaterialValuationService
     /**
      * @return array<string, mixed>
      */
-    private function row(RawMaterial $rawMaterial, string $total): array
+    private function row(RawMaterial $rawMaterial, string $inventoryTotal): array
     {
         $quantity = $this->decimal($rawMaterial->getAttribute('stock_quantity'));
         $value = $this->decimal($rawMaterial->getAttribute('stock_value'));
@@ -138,14 +144,28 @@ class RawMaterialValuationService
             'category' => $rawMaterial->category?->name,
             'unit_symbol' => $rawMaterial->unitOfMeasure?->symbol,
             'quantity' => $quantity,
-            // Lo que cuesta en promedio cada unidad de los lotes que quedaban.
-            'unit_cost' => $this->calculator->div($value, $quantity),
+            // Lo que cuesta en promedio cada unidad de los lotes que quedaban. Con existencia 0 no hay entre qué dividir.
+            'unit_cost' => $this->calculator->isZero($quantity) ? null : $this->calculator->div($value, $quantity),
             'value' => $value,
-            // En %, sobre el total de las MP filtradas. Sin valor total no hay parte que calcular.
-            'share' => $this->calculator->isZero($total)
-                ? null
-                : $this->calculator->div($this->calculator->mul($value, 100), $total),
+            'share' => $this->share($value, $inventoryTotal),
         ];
+    }
+
+    /** El valor de todas las MP a esa fecha, sin los filtros de la pantalla. */
+    private function inventoryTotal(string $date): string
+    {
+        return $this->totals($this->stockAt(RawMaterial::query(), $date))['total'];
+    }
+
+    /**
+     * Qué parte de todo el inventario es un valor, en %. Nunca sobre lo filtrado: la parte de una MP no cambia según lo
+     * que se busque. Sin valor en el inventario no hay parte que calcular.
+     */
+    private function share(string $value, string $inventoryTotal): ?string
+    {
+        return $this->calculator->isZero($inventoryTotal)
+            ? null
+            : $this->calculator->div($this->calculator->mul($value, 100), $inventoryTotal);
     }
 
     /** `normalize`: SQLite devuelve las sumas como float, a veces en notación científica. */

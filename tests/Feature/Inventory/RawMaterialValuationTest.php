@@ -131,6 +131,31 @@ it('matches the closing balance of the kardex on any day', function (string $dat
             ->where('valuation.rows.data.0.value', $kardex['value']));
 })->with(['2026-11-01', '2026-11-10', '2026-11-20']);
 
+// Una salida con fecha pasada se valida contra lo que el lote tiene hoy, no contra lo que tenía ese día.
+it('keeps a raw material whose lots cancel out in quantity but not in value', function (): void {
+    actingAsRole(SystemRole::Admin);
+    $material = valuationMaterial('CRUCE-1');
+    $cheap = valuationLot($material, '2026-11-12', '50', '10');
+    valuationLot($material, '2026-11-01', '50', '20');
+    valuationExit($cheap, '2026-11-10', '50');
+    $kardex = app(RawMaterialKardexService::class)->complete($material, '2026-10-01', '2026-11-10', true)['summary']['closing'];
+
+    expect($kardex)->toBe(['quantity' => '0.0000', 'value' => '500.0000']);
+    $this->get(route('raw-material-valuation.index', ['date' => '2026-11-10']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('valuation.total', '2000.0000')
+            ->where('valuation.count', 2)
+            ->where('valuation.rows.data.1.code', 'CRUCE-1')
+            ->where('valuation.rows.data.1.quantity', $kardex['quantity'])
+            ->where('valuation.rows.data.1.unit_cost', null)
+            ->where('valuation.rows.data.1.value', $kardex['value']));
+
+    $response = $this->get(route('raw-material-valuation.export-excel', ['date' => '2026-11-10']))->assertOk();
+    $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
+
+    expect($sheet->rangeToArray('E12:H12', formatData: false)[0])->toEqual([0, null, 500, 0.25]);
+});
+
 it('ignores movements without a lot, which never entered the stock', function (): void {
     actingAsRole(SystemRole::Admin);
     InventoryMovement::factory()->create([
@@ -142,14 +167,15 @@ it('ignores movements without a lot, which never entered the stock', function ()
         ->assertInertia(fn (Assert $page) => $page->where('valuation.total', '2000.0000'));
 });
 
-it('filters by family and gives the share of what is shown', function (): void {
+it('filters by family and keeps the share of the whole inventory', function (): void {
     actingAsRole(SystemRole::Admin);
 
     $this->get(route('raw-material-valuation.index', ['family' => $this->resins->id]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('valuation.total', '1500.0000')
             ->where('valuation.count', 1)
-            ->where('valuation.rows.data.0.share', '100.0000'));
+            ->where('valuation.share', '75.0000')
+            ->where('valuation.rows.data.0.share', '75.0000'));
 });
 
 it('rejects a future day and one that Excel cannot hold', function (string $routeName, string $date): void {
@@ -200,7 +226,8 @@ it('says in the file that the total is only of what was filtered', function (): 
     $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
 
     expect($sheet->getCell('B5')->getValue())->toBe('Familia RESINA · Búsqueda «resina»')
-        ->and($sheet->getCell('G12')->getValue())->toEqual(1500);
+        // Lo filtrado es el 75 % de los 2.000 de todo el inventario.
+        ->and($sheet->rangeToArray('G11:H12', formatData: false))->toEqual([[1500, 0.75], [1500, 0.75]]);
 });
 
 it('downloads a day without stock', function (): void {

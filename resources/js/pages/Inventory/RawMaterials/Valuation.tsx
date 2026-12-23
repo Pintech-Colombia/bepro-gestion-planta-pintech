@@ -31,9 +31,10 @@ type ValuationRow = {
     category: string | null;
     unit_symbol: string | null;
     quantity: string;
-    unit_cost: string;
+    /** `null` con existencia 0: los lotes se compensaron en cantidad, pero no en valor. */
+    unit_cost: string | null;
     value: string;
-    /** En %, sobre el total de las MP filtradas; `null` si ese total es 0. */
+    /** En %, sobre todo el inventario a esa fecha, también con filtros; `null` si vale 0. */
     share: string | null;
 };
 
@@ -43,6 +44,8 @@ type Props = {
         /** De todas las MP filtradas, no de la página. */
         total: string;
         count: number;
+        /** Qué parte de todo el inventario es `total`, en %. */
+        share: string | null;
         rows: Paginated<ValuationRow>;
     };
     filters: { search?: string; family?: string; date?: string };
@@ -87,9 +90,10 @@ const columns: DataListingColumn<ValuationRow>[] = [
     {
         key: 'unit_cost',
         header: 'Costo unitario',
-        cell: (item) => (
-            <FormattedNumber value={item.unit_cost} kind="unitCost" />
-        ),
+        cell: (item) =>
+            item.unit_cost && (
+                <FormattedNumber value={item.unit_cost} kind="unitCost" />
+            ),
         mobile: 'meta',
         align: 'right',
     },
@@ -195,7 +199,11 @@ export default function RawMaterialsValuation({
                                 : 'Valor del inventario'
                         }
                         value={formatKind(valuation.total, 'cost')}
-                        note={`Al ${date}.`}
+                        note={
+                            isPartial && valuation.share !== null
+                                ? `${formatKind(valuation.share, 'percent')} del inventario, al ${date}.`
+                                : `Al ${date}.`
+                        }
                     />
                     <KpiCard
                         icon={Boxes}
