@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\InventoryMovementType;
 use App\Models\InventoryBatch;
+use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\RawMaterialLotNumberGenerator;
 use App\Services\RawMaterialReferencePriceService;
@@ -20,6 +23,14 @@ class InventoryBatchSeeder extends DemoDataSeeder
 
         if (! $cali) {
             $this->command->error('Warehouse Planta Cali not found. Run WarehouseSeeder first.');
+
+            return;
+        }
+
+        $creator = User::query()->orderBy('id')->first();
+
+        if ($creator === null) {
+            $this->command?->warn('InventoryBatchSeeder omitido: no hay un usuario que figure como creador. Crea el primero con: php artisan users:create-admin');
 
             return;
         }
@@ -746,14 +757,14 @@ class InventoryBatchSeeder extends DemoDataSeeder
                 continue;
             }
 
-            DB::transaction(function () use ($batches, $material, $cali, $supplier, $lotNumbers): void {
+            DB::transaction(function () use ($batches, $material, $cali, $supplier, $creator, $lotNumbers): void {
                 foreach ($batches as $index => $batch) {
                     $daysAgo = 60 - ($index * 15) + rand(0, 10);
                     $entryDate = now()->subDays($daysAgo);
                     $expiryDate = now()->addDays(rand(180, 720));
                     $quantity = max($batch['qty'], 1000);
 
-                    InventoryBatch::create([
+                    $lot = InventoryBatch::create([
                         'raw_material_id' => $material->id,
                         'warehouse_id' => $cali->id,
                         'initial_quantity' => $quantity,
@@ -763,6 +774,20 @@ class InventoryBatchSeeder extends DemoDataSeeder
                         'expiry_date' => $expiryDate,
                         'lot_number' => $lotNumbers->next(),
                         'supplier_id' => $supplier->id,
+                    ]);
+
+                    // El Kardex calcula el saldo con los movimientos: un lote sin su entrada quedaría en negativo al
+                    // consumirlo. Sin `InventoryService::storeMovement()`, que encola un recálculo de precio por lote.
+                    InventoryMovement::create([
+                        'raw_material_id' => $material->id,
+                        'warehouse_id' => $cali->id,
+                        'batch_id' => $lot->id,
+                        'type' => InventoryMovementType::Entry,
+                        'quantity' => $quantity,
+                        'cost_price' => $batch['price'],
+                        'movement_date' => $entryDate,
+                        'notes' => 'Carga inicial de inventario',
+                        'created_by' => $creator->id,
                     ]);
                 }
 
