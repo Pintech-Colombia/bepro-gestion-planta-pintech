@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Services\AlertService;
 use App\Services\DecimalCalculator;
 use App\Services\Inventory\RawMaterialAnalysisService;
+use App\Services\Inventory\RawMaterialKardexService;
 use App\Services\RawMaterialUsageService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,7 @@ class RawMaterialController extends Controller
         private readonly RawMaterialUsageService $usage,
         private readonly DecimalCalculator $calculator,
         private readonly RawMaterialAnalysisService $analysis,
+        private readonly RawMaterialKardexService $kardex,
         private readonly AlertService $alertService,
     ) {}
 
@@ -160,7 +162,9 @@ class RawMaterialController extends Controller
     public function show(ShowRawMaterialRequest $request, RawMaterial $rawMaterial): Response
     {
         $canViewCosts = $request->user()?->can(Permission::CostsView->value) ?? false;
+        $canViewKardex = $request->user()?->can(Permission::InventoryMovementsView->value) ?? false;
         $batchesTab = $request->batchesTab();
+        [$kardexFrom, $kardexTo] = $request->kardexRange();
 
         $rawMaterial->load([
             'category:id,name,type,family_id',
@@ -291,6 +295,11 @@ class RawMaterialController extends Controller
                 ...($canViewCosts ? ['prices' => $this->analysis->prices($rawMaterial)] : []),
                 'consumption' => $this->analysis->consumption($rawMaterial, $totalAvailableQuantity),
             ],
+            // Como el historial de lotes: solo se calcula con su pestaña abierta. Sin el permiso llega null y la pantalla
+            // muestra la primera pestaña.
+            'kardex' => $batchesTab === 'kardex' && $canViewKardex
+                ? $this->kardex->page($rawMaterial, $kardexFrom, $kardexTo, $canViewCosts)
+                : null,
             'can' => [
                 'update' => Gate::allows('update', $rawMaterial),
                 'delete' => $rawMaterial->is_active
@@ -300,6 +309,8 @@ class RawMaterialController extends Controller
                 'deletePermanently' => $this->deletesPermanently($request->user(), $rawMaterial, $hasActivity),
                 'viewCosts' => $canViewCosts,
                 'viewProductionOrders' => $request->user()?->can(Permission::ProductionOrdersView->value) ?? false,
+                'viewShrinkWraps' => $request->user()?->can(Permission::ShrinkWrapsView->value) ?? false,
+                'viewKardex' => $canViewKardex,
             ],
         ]);
     }

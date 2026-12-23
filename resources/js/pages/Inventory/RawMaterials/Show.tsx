@@ -15,6 +15,8 @@ import {
     RawMaterialPricesPanel,
 } from '@/components/raw-materials/raw-material-analysis';
 import type { RawMaterialAnalysisData } from '@/components/raw-materials/raw-material-analysis';
+import { RawMaterialKardexPanel } from '@/components/raw-materials/raw-material-kardex';
+import type { RawMaterialKardexData } from '@/components/raw-materials/raw-material-kardex';
 import { SectionTabsList, SectionTabsTrigger } from '@/components/section-tabs';
 import { ToneBadge } from '@/components/tone-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -28,9 +30,15 @@ import { breadcrumbHref } from '@/lib/navigation';
 import { DeleteRawMaterialDialog } from '@/pages/Inventory/RawMaterials/DeleteRawMaterialDialog';
 import type { Paginated } from '@/types/ui';
 
-// Los lotes, sus precios y el consumo de la MP en una sola barra de pestañas; la elegida queda en la URL.
-const BATCHES_TABS = ['active', 'exhausted', 'prices', 'consumption'] as const;
-const BATCHES_CLEAR_PARAMS = ['batches_page'] as const;
+// Los lotes, sus precios, el consumo y el Kardex de la MP en una sola barra de pestañas; la elegida queda en la URL.
+const BATCHES_TABS = [
+    'active',
+    'exhausted',
+    'prices',
+    'consumption',
+    'kardex',
+] as const;
+const BATCHES_CLEAR_PARAMS = ['batches_page', 'kardex_page'] as const;
 const BATCHES_RELOAD_ONLY = [
     'batchesTab',
     'activeBatches',
@@ -39,6 +47,7 @@ const BATCHES_RELOAD_ONLY = [
     'exhaustedBatchCount',
     'totalAvailableQuantity',
     'hasAvailableStock',
+    'kardex',
 ];
 
 type BatchesTab = (typeof BATCHES_TABS)[number];
@@ -91,11 +100,29 @@ type Props = {
         deletePermanently: boolean;
         viewCosts: boolean;
         viewProductionOrders: boolean;
+        viewShrinkWraps: boolean;
+        viewKardex: boolean;
     };
     hasAvailableStock: boolean;
     hasActivity: boolean;
     analysis: RawMaterialAnalysisData;
+    /** Solo con su pestaña abierta y permiso para ver movimientos. */
+    kardex: RawMaterialKardexData | null;
 };
+
+/** Mientras llegan los datos de una pestaña que solo se consulta al abrirla. */
+function TabLoading() {
+    return (
+        <div
+            aria-busy="true"
+            className="space-y-2 rounded-lg border border-border p-4"
+        >
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+        </div>
+    );
+}
 
 /**
  * Raw materials show page displaying detail, batch inventory tabs, and deletion/reactivation controls.
@@ -112,6 +139,7 @@ export default function RawMaterialsShow({
     hasAvailableStock,
     hasActivity,
     analysis,
+    kardex,
 }: Props) {
     // El servidor decide si «eliminar» borra o desactiva (permiso de borrado y sin historial).
     const deactivates = !can.deletePermanently;
@@ -248,11 +276,13 @@ export default function RawMaterialsShow({
 
     const hasAnyBatch = activeBatchCount > 0 || exhaustedBatchCount > 0;
     const showBatchesTabs = rawMaterial.tracks_inventory || hasAnyBatch;
+    const showKardexTab = showBatchesTabs && can.viewKardex;
     const unitSymbol = rawMaterial.unit_of_measure?.symbol ?? '';
-    // Una pestaña que este usuario o esta MP no tienen (precios sin costos, lotes de una MP sin inventario ni lotes)
+    // Una pestaña que este usuario o esta MP no tienen (precios sin costos, Kardex sin permiso, lotes de una MP sin inventario ni lotes)
     // cae en la primera que sí tiene.
     const currentTab =
         (activeTab === 'prices' && !analysis.prices) ||
+        (activeTab === 'kardex' && !showKardexTab) ||
         (!showBatchesTabs &&
             (activeTab === 'active' || activeTab === 'exhausted'))
             ? showBatchesTabs
@@ -471,6 +501,11 @@ export default function RawMaterialsShow({
                             <SectionTabsTrigger value="consumption">
                                 Consumo
                             </SectionTabsTrigger>
+                            {showKardexTab && (
+                                <SectionTabsTrigger value="kardex">
+                                    Kardex
+                                </SectionTabsTrigger>
+                            )}
                         </SectionTabsList>
 
                         <TabsContent value="active">
@@ -485,14 +520,7 @@ export default function RawMaterialsShow({
 
                         <TabsContent value="exhausted" className="space-y-4">
                             {loadingExhausted ? (
-                                <div
-                                    aria-busy="true"
-                                    className="space-y-2 rounded-lg border border-border p-4"
-                                >
-                                    <Skeleton className="h-4 w-1/3" />
-                                    <Skeleton className="h-4 w-full" />
-                                    <Skeleton className="h-4 w-5/6" />
-                                </div>
+                                <TabLoading />
                             ) : (
                                 <>
                                     <DetailTable
@@ -536,6 +564,21 @@ export default function RawMaterialsShow({
                                 }
                             />
                         </TabsContent>
+
+                        {showKardexTab && (
+                            <TabsContent value="kardex">
+                                {kardex ? (
+                                    <RawMaterialKardexPanel
+                                        kardex={kardex}
+                                        rawMaterialId={rawMaterial.id}
+                                        unitSymbol={unitSymbol}
+                                        can={can}
+                                    />
+                                ) : (
+                                    <TabLoading />
+                                )}
+                            </TabsContent>
+                        )}
                     </Tabs>
                 </section>
             </div>
