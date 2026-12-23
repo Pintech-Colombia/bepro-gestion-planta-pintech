@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\QuotationStatus;
+use App\Enums\QuotationValidity;
 use App\Enums\SalesOrderStatus;
 use App\Models\FinishedProductBatchStock;
 use App\Models\InventoryBatch;
@@ -398,32 +399,21 @@ class DashboardService
     {
         [$monthStart, $today, $previousStart, $previousEnd] = $this->monthRanges();
 
-        // Por la fecha de la cotización. Cotizado: todo lo que salió (no borradores). Cierre: las aceptadas entre las que ya
-        // tienen desenlace (aceptadas, rechazadas y enviadas que vencieron sin respuesta); las vigentes todavía no cuentan.
-        // Sin las vencidas, la tasa daría 100 % si nadie marca los rechazos.
-        $month = function (string $from, string $to) use ($user, $today): array {
-            $quotes = Quotation::query()
+        // Cotizado: todo lo que salió (no borradores), por la fecha de la cotización.
+        $quotedValue = fn (string $from, string $to): string => $this->calculator->round($this->calculator->sum(
+            Quotation::query()
                 ->visibleTo($user)
                 ->where('status', '!=', QuotationStatus::Draft)
                 ->whereDate('quotation_date', '>=', $from)
                 ->whereDate('quotation_date', '<=', $to)
-                ->get(['id', 'status', 'quotation_date', 'validity_days', 'total']);
-            $accepted = $quotes->filter(fn (Quotation $quote): bool => $quote->status === QuotationStatus::Accepted)->count();
-            $decided = $quotes->filter(fn (Quotation $quote): bool => match ($quote->status) {
-                QuotationStatus::Accepted, QuotationStatus::Rejected => true,
-                default => ($expiresOn = $this->expiresOn($quote)) !== null && $expiresOn->toDateString() < $today,
-            })->count();
+                ->get(['id', 'total'])
+                ->map(fn (Quotation $quote): string => (string) $quote->total)
+                ->all(),
+        ), 0);
 
-            return [
-                'value' => $this->calculator->round($this->calculator->sum($quotes->map(fn (Quotation $quote): string => (string) $quote->total)->all()), 0),
-                'rate' => $this->percentageOf($accepted, $decided),
-                'accepted' => $accepted,
-                'decided' => $decided,
-            ];
-        };
-
-        $current = $month($monthStart, $today);
-        $previous = $month($previousStart, $previousEnd);
+        $yesterday = CarbonImmutable::parse($today)->subDay()->toDateString();
+        $current = $this->quotesClosedBetween($user, $monthStart, $yesterday);
+        $previous = $this->quotesClosedBetween($user, $previousStart, $previousEnd);
 
         return [
             'active' => Quotation::query()
@@ -431,20 +421,58 @@ class DashboardService
                 ->whereIn('status', [QuotationStatus::Draft, QuotationStatus::Sent])
                 ->count(),
             'accepted' => Quotation::query()->visibleTo($user)->where('status', QuotationStatus::Accepted)->count(),
-            'quoted_value' => $this->kpi($current['value'], $previous['value']),
-            'closing_rate' => $this->kpi($current['rate'], $previous['rate'], points: true),
-            'month_accepted' => $current['accepted'],
-            'month_decided' => $current['decided'],
+            'quoted_value' => $this->kpi($quotedValue($monthStart, $today), $quotedValue($previousStart, $previousEnd)),
+            'closing_rate' => $this->kpi(
+                $this->percentageOf($current['accepted'], $current['total']),
+                $this->percentageOf($previous['accepted'], $previous['total']),
+                points: true,
+            ),
+            'closing_accepted' => $current['accepted'],
+            'closing_total' => $current['total'],
             'expiring' => $this->expiringQuotes($user),
         ];
     }
 
-    /** El último día en que la cotización sigue vigente: su fecha más los días de validez. Null si no tiene validez. */
-    private function expiresOn(Quotation $quotation): ?CarbonImmutable
+    /**
+     * Las cotizaciones (no borradores) cuya validez terminó entre dos fechas, y cuántas de ellas se aceptaron. Se agrupan
+     * por el día en que vencen y no por su fecha: así todas tuvieron el mismo plazo para responderse. Por su fecha, ninguna
+     * de este mes alcanza a vencer (la validez mínima es de 30 días) y la tasa ignoraría las que nadie respondió. Sin
+     * validez guardada, cuenta la más larga.
+     *
+     * @return array{accepted: int, total: int}
+     */
+    private function quotesClosedBetween(User $user, string $from, string $to): array
     {
-        return $quotation->validity_days === null
+        $longest = QuotationValidity::SixtyDays;
+        $quotes = Quotation::query()
+            ->visibleTo($user)
+            ->where('status', '!=', QuotationStatus::Draft)
+            ->whereDate('quotation_date', '>=', CarbonImmutable::parse($from)->subDays($longest->value)->toDateString())
+            ->whereDate('quotation_date', '<=', $to)
+            ->get(['id', 'status', 'quotation_date', 'validity_days'])
+            ->filter(function (Quotation $quote) use ($longest, $from, $to): bool {
+                $expiresOn = $this->expiresOn($quote, $longest)?->toDateString();
+
+                return $expiresOn >= $from && $expiresOn <= $to;
+            });
+
+        return [
+            'accepted' => $quotes->where('status', QuotationStatus::Accepted)->count(),
+            'total' => $quotes->count(),
+        ];
+    }
+
+    /**
+     * El último día en que la cotización sigue vigente: su fecha más los días de validez. Si no los tiene guardados, los
+     * de `$default`; sin ellos, null.
+     */
+    private function expiresOn(Quotation $quotation, ?QuotationValidity $default = null): ?CarbonImmutable
+    {
+        $validity = $quotation->validity_days ?? $default;
+
+        return $validity === null
             ? null
-            : CarbonImmutable::parse($quotation->quotation_date)->addDays($quotation->validity_days->value);
+            : CarbonImmutable::parse($quotation->quotation_date)->addDays($validity->value);
     }
 
     /**

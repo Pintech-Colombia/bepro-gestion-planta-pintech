@@ -223,7 +223,11 @@ export default function Dashboard({
                                     'percent',
                                     'Sin datos',
                                 )}
-                                note={`${formatKind(quotes.month_accepted, 'units')} de ${count(quotes.month_decided, 'respondida o vencida', 'respondidas o vencidas')}`}
+                                note={
+                                    quotes.closing_total > 0
+                                        ? `${count(quotes.closing_accepted, 'aceptada', 'aceptadas')} de ${formatKind(quotes.closing_total, 'units')} cuya validez terminó este mes.`
+                                        : 'Ninguna cotización terminó su validez este mes.'
+                                }
                                 comparison={quotes.closing_rate}
                                 changeUnit="points"
                             />

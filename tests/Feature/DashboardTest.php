@@ -532,11 +532,14 @@ test('the production trend groups kilograms by day, week and month', function ()
             ->where('production_trend.months.9', ['period' => '2026-09', 'kilograms' => '10.0']));
 });
 
-test('the commercial figures compare quoted value and closing rate with the previous month', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
-    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+/**
+ * Cotizaciones de un comercial, sin IVA: devuelve la función que las crea.
+ */
+function dashboardQuotes(User $seller): Closure
+{
     $client = Client::create(['business_name' => 'Cliente Cifras', 'nit' => '500555', 'is_active' => true]);
-    $quote = fn (int $number, QuotationStatus $status, string $date, int $total, ?QuotationValidity $validity = null) => Quotation::create([
+
+    return fn (int $number, QuotationStatus $status, string $date, int $total = 100000, ?QuotationValidity $validity = null) => Quotation::create([
         'client_id' => $client->id,
         'quotation_number' => $number,
         'status' => $status,
@@ -546,34 +549,64 @@ test('the commercial figures compare quoted value and closing rate with the prev
         'iva_percentage' => 0,
         'iva_amount' => 0,
         'total' => $total,
-        'created_by' => $comercial->id,
+        'created_by' => $seller->id,
     ]);
+}
+
+test('the commercial figures compare the quoted value with the previous month', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $quote = dashboardQuotes($comercial);
 
     $quote(30, QuotationStatus::Accepted, '2026-11-05', 1000000);
     $quote(31, QuotationStatus::Sent, '2026-11-10', 500000);
     $quote(32, QuotationStatus::Rejected, '2026-11-12', 500000);
     $quote(33, QuotationStatus::Draft, '2026-11-15', 9000000);      // borrador: no cuenta
     $quote(34, QuotationStatus::Accepted, '2026-10-10', 1000000);
-    $quote(35, QuotationStatus::Sent, '2026-10-20', 100000, QuotationValidity::ThirtyDays);   // venció ayer: no se cerró
-    $quote(36, QuotationStatus::Sent, '2026-10-05', 100000, QuotationValidity::ThirtyDays);   // venció: no se cerró
-    $quote(37, QuotationStatus::Sent, '2026-10-21', 100000, QuotationValidity::ThirtyDays);   // vence hoy: todavía vigente
 
     $this->actingAs($comercial)
         ->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('quotes.quoted_value.value', '2000000')
-            ->where('quotes.quoted_value.change', '53.8')
-            // 1 aceptada de 2 con desenlace (la enviada sin validez sigue abierta), contra 1 de 3 el mes anterior.
-            ->where('quotes.month_accepted', 1)
-            ->where('quotes.month_decided', 2)
-            ->where('quotes.closing_rate.value', '50.0')
-            ->where('quotes.closing_rate.previous', '33.3')
-            ->where('quotes.closing_rate.change', '16.7')
+            ->where('quotes.quoted_value.change', '100.0')
+            // Ninguna terminó su validez todavía: ni la aceptada da un 100 % que nadie se ha ganado.
+            ->where('quotes.closing_total', 0)
+            ->where('quotes.closing_rate.value', null)
             ->has('quotes_trend', 6)
             ->where('quotes_trend.5', ['period' => '2026-11', 'quoted' => '2000000', 'accepted' => '1000000'])
-            ->where('quotes_trend.4', ['period' => '2026-10', 'quoted' => '1300000', 'accepted' => '1000000'])
+            ->where('quotes_trend.4', ['period' => '2026-10', 'quoted' => '1000000', 'accepted' => '1000000'])
             ->missing('production_trend')
             ->missing('costs'));
+});
+
+test('the closing rate counts every quotation whose validity ended in the month, answered or not', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00:00', 'UTC'));
+    $comercial = userWithRole(SystemRole::Commercial, ['email_verified_at' => now()]);
+    $quote = dashboardQuotes($comercial);
+
+    // Terminaron en noviembre: 1 aceptada de 4.
+    $quote(40, QuotationStatus::Accepted, '2026-10-02', validity: QuotationValidity::ThirtyDays);   // 1 de noviembre
+    $quote(41, QuotationStatus::Rejected, '2026-10-05', validity: QuotationValidity::ThirtyDays);
+    $quote(42, QuotationStatus::Sent, '2026-10-20', validity: QuotationValidity::ThirtyDays);       // ayer, sin respuesta
+    $quote(43, QuotationStatus::Sent, '2026-09-10');                                                // sin validez: 60 días
+    // Terminaron en octubre: 1 aceptada de 2.
+    $quote(44, QuotationStatus::Accepted, '2026-10-01', validity: QuotationValidity::ThirtyDays);   // 31 de octubre
+    $quote(45, QuotationStatus::Sent, '2026-08-02', validity: QuotationValidity::SixtyDays);        // 1 de octubre
+    // No cuentan: siguen vigentes, son borradores o terminaron antes.
+    $quote(46, QuotationStatus::Accepted, '2026-11-02', validity: QuotationValidity::ThirtyDays);
+    $quote(47, QuotationStatus::Sent, '2026-10-21', validity: QuotationValidity::ThirtyDays);       // vence hoy
+    $quote(48, QuotationStatus::Accepted, '2026-10-10');                                            // sin validez: 9 de diciembre
+    $quote(49, QuotationStatus::Draft, '2026-10-05', validity: QuotationValidity::ThirtyDays);
+    $quote(50, QuotationStatus::Accepted, '2026-08-01', validity: QuotationValidity::SixtyDays);    // 30 de septiembre
+
+    $this->actingAs($comercial)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('quotes.closing_accepted', 1)
+            ->where('quotes.closing_total', 4)
+            ->where('quotes.closing_rate.value', '25.0')
+            ->where('quotes.closing_rate.previous', '50.0')
+            ->where('quotes.closing_rate.change', '-25.0'));
 });
 
 test('the cost figures value raw materials and finished products and need costs.view', function () {

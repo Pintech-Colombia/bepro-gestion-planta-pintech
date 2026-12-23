@@ -61,10 +61,10 @@ export type DashboardBlocks = {
         active: number;
         accepted: number;
         quoted_value: Kpi;
-        /** Aceptadas entre las que ya tienen desenlace: aceptadas, rechazadas o vencidas sin respuesta. */
+        /** Aceptadas entre todas las cotizaciones cuya validez terminó en el mes, las hayan respondido o no. */
         closing_rate: Kpi;
-        month_accepted: number;
-        month_decided: number;
+        closing_accepted: number;
+        closing_total: number;
         expiring: DashboardExpiringQuote[];
     };
     sales_orders?: { open: number; orders: DashboardSalesOrder[] };
