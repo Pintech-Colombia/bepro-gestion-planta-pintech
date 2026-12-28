@@ -79,10 +79,29 @@ elegida, con los filtros de la pantalla, sin cola. Exige `costs.view` y `raw_mat
   filtrado.
 - **Costo**: el real de cada lote. Contabilidad valora a costo promedio, así que su total puede ser distinto.
 
+### Existencias de materia prima por lote
+La descarga de «Materias primas» (`raw-materials.stock.export-excel`) para contar la bodega: una fila por lote con saldo,
+con los filtros del listado, sin cola. Exige `raw_materials.view` y nunca lleva costos.
+
+- **Datos**: `RawMaterialStockService::countRows()`, lo que queda hoy en cada lote. Una MP sin existencia también sale, en
+  0; las que no controlan inventario, no.
+- **Clase**: `app/Exports/RawMaterialStockExport.php`. «Contado» va vacía y «Diferencia» es una fórmula.
+
+### Plantilla para cargar otra base (`export:base-data`)
+`php artisan export:base-data <archivo.xlsx>` escribe la plantilla canónica que lee `import:base-data`, con las
+existencias de hoy (`BaseDataExporter`, sobre el mismo `RawMaterialStockService`). Es un comando y no una pantalla: se usa
+una vez, al arrancar producción. El archivo lleva costos y proveedores reales: nunca va al repositorio.
+
+- **No lleva** el historial de movimientos, los datos de contacto de los proveedores ni el umbral de variación de precio de
+  una MP: la plantilla no tiene esas columnas.
+- **Los lotes se numeran de nuevo** al cargarlos.
+- **Una MP agotada** lleva su último precio en `precio_referencia`: sin él, los costos la tomarían en 0.
+- **Lo inactivo** solo va si lo usa una MP o un lote que sí va, y al cargarlo queda activo.
+
 ### Lo común de los informes de inventario
-`app/Exports/ReportSheetExport.php` (Kardex e inventario valorizado): logo, título, colores, formatos, números como número
-y textos como texto, e impresión en carta horizontal. Un informe nuevo extiende esa clase y define `columns()` y
-`writeSheet()`.
+`app/Exports/ReportSheetExport.php` (Kardex, inventario valorizado y existencias por lote): logo, título, colores,
+formatos, números como número y textos como texto, e impresión en carta horizontal. Un informe nuevo extiende esa clase y
+define `columns()` y `writeSheet()`.
 
 ---
 

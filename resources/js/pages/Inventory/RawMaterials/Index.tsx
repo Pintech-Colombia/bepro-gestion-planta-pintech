@@ -1,5 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { BellRing, Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
+import {
+    BellRing,
+    FileSpreadsheet,
+    Pencil,
+    Power,
+    PowerOff,
+    Trash2,
+} from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
 
@@ -24,6 +31,7 @@ import {
     reactivate as rawMaterialsReactivate,
     show as rawMaterialsShow,
 } from '@/routes/raw-materials';
+import { exportExcel as stockExportExcel } from '@/routes/raw-materials/stock';
 import type { Paginated } from '@/types/ui';
 
 type RawMaterialRow = {
@@ -233,6 +241,16 @@ export default function RawMaterialsIndex({
                     description="Inventario base de materias primas de planta."
                     actions={
                         <>
+                            <Button variant="outline" asChild>
+                                <a
+                                    href={
+                                        stockExportExcel({ query: filters }).url
+                                    }
+                                >
+                                    <FileSpreadsheet className="size-4" />
+                                    Existencias por lote
+                                </a>
+                            </Button>
                             {can.view_costs && (
                                 <Button variant="outline" asChild>
                                     <Link href={valuationIndex().url}>

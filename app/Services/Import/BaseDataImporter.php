@@ -18,6 +18,7 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Rules\PlantDate;
+use App\Services\AlertService;
 use App\Services\InventoryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -53,10 +54,12 @@ final class BaseDataImporter
     /**
      * Columnas que pueden faltar (una plantilla anterior no las trae): vacías si faltan. `tolerancia_consumo` es el % de
      * la familia; vacío, el general. Como todo lo que ya existe, una familia ya creada no cambia al volver a importar:
-     * su % se edita en Configuración → Familias.
+     * su % se edita en Configuración → Familias. `precio_referencia` es el último precio de una MP agotada: sin lotes que
+     * lo den, los costos la tomarían en 0 hasta la próxima compra.
      */
     public const OPTIONAL_COLUMNS = [
         'Familias' => ['tolerancia_consumo'],
+        'Materias primas' => ['precio_referencia'],
     ];
 
     /**
@@ -80,6 +83,7 @@ final class BaseDataImporter
 
     public function __construct(
         private readonly InventoryService $inventory,
+        private readonly AlertService $alerts,
     ) {}
 
     /**
@@ -161,6 +165,8 @@ final class BaseDataImporter
                 $this->importBatch($row['row'], $row['data'], $warehouse, $user);
             }
         }
+
+        $this->evaluateLowStockWithoutLots();
 
         return ['counts' => $this->counts, 'errors' => $this->errors];
     }
@@ -291,6 +297,10 @@ final class BaseDataImporter
             'precio_manual' => $tracksInventory
                 ? ['prohibited']
                 : ['bail', 'required', ...NumberType::Money->rules(), 'min:0'],
+            // Si la MP trae lotes, el precio que calculan ellos reemplaza a este.
+            'precio_referencia' => $tracksInventory
+                ? ['bail', 'nullable', ...NumberType::Money->rules(), 'gt:0']
+                : ['prohibited'],
         ])) {
             return;
         }
@@ -303,7 +313,11 @@ final class BaseDataImporter
             'alert_days_before_expiry' => (int) $data['dias_alerta'],
             'tracks_inventory' => $tracksInventory,
             'is_controlled_substance' => mb_strtoupper($data['sustancia_controlada']) === 'SI',
-            'current_price' => $tracksInventory ? null : $data['precio_manual'],
+            'current_price' => match (true) {
+                ! $tracksInventory => $data['precio_manual'],
+                $data['precio_referencia'] !== '' => $data['precio_referencia'],
+                default => null,
+            },
             'is_active' => true,
         ]);
         $this->materialsWithPreviousBatches[$material->id] = false;
@@ -356,6 +370,16 @@ final class BaseDataImporter
             'notes' => self::BATCH_NOTE,
         ], $user->id);
         $this->counts['Lotes iniciales']['created']++;
+    }
+
+    /** La alerta de stock bajo se revisa con cada lote que entra: las MP que quedan sin lotes no la tendrían. */
+    private function evaluateLowStockWithoutLots(): void
+    {
+        RawMaterial::query()
+            ->whereKey(array_keys($this->materialsWithPreviousBatches, false, true))
+            ->whereDoesntHave('inventoryBatches')
+            ->pluck('id')
+            ->each(fn (int $id) => $this->alerts->evaluateLowStock($id));
     }
 
     /** La materia prima solo entra a la fábrica (D6): debe haber una sola fábrica activa. */

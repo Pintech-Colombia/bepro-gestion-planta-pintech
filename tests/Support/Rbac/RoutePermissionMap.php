@@ -124,6 +124,7 @@ final class RoutePermissionMap
             'raw-materials.reactivate' => Permission::RawMaterialsReactivate,
             // Desactiva; el borrado físico dentro exige raw_materials.delete. Se separan en 2.7.
             'raw-materials.destroy' => Permission::RawMaterialsDeactivate,
+            'raw-materials.stock.export-excel' => Permission::RawMaterialsView,
             // Exige además raw_materials.view (ExportRawMaterialKardexRequest).
             'raw-materials.kardex.export-excel' => Permission::InventoryMovementsView,
             // Exigen además raw_materials.view (IndexRawMaterialValuationRequest).

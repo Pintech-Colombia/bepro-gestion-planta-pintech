@@ -55,21 +55,9 @@ class RawMaterialValuationController extends Controller
             ),
             header: [
                 'date' => $this->timezone->formatPlantDate($date),
-                'scope' => $this->scope($request),
+                'scope' => RawMaterialFilter::describe($request->validated()),
                 'generated' => $this->timezone->formatPlantDateTime(now()).' · '.$request->user()?->name,
             ],
         ), DownloadFileName::safe("inventario-valorizado-mp-{$date}.xlsx"));
-    }
-
-    /** Qué MP incluye la hoja: con un filtro puesto, el total no es el de todo el inventario y tiene que decirlo. */
-    private function scope(IndexRawMaterialValuationRequest $request): string
-    {
-        $family = $request->validated('family');
-        $search = $request->validated('search');
-
-        return implode(' · ', array_filter([
-            $family === null ? null : 'Familia '.RawMaterialFamily::query()->whereKey($family)->value('name'),
-            $search === null ? null : "Búsqueda «{$search}»",
-        ])) ?: 'Todas';
     }
 }

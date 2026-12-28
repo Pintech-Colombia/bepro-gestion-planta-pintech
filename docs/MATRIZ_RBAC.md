@@ -96,7 +96,7 @@ combinación, se crea un rol nuevo.
 | | `formulas.edit` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | ⚠️ |
 | | `formulas.activate` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Activar y desactivar cada versión (varias activas por producto) y elegir la de referencia de precio («Usar para el precio»). |
 | | `formulas.delete` | [x] | [ ] | [ ] | [ ] | [ ] | [ ] | Solo si ninguna orden la usó. ⚠️ hoy Admin puede. |
-| **Materias primas** | `raw_materials.view` | [x] | [x] | [x] | [ ] | [ ] | [ ] | Sin costos salvo `costs.view`. |
+| **Materias primas** | `raw_materials.view` | [x] | [x] | [x] | [ ] | [ ] | [ ] | Sin costos salvo `costs.view`. También la descarga «Existencias por lote», que nunca lleva costos. |
 | | `raw_materials.create` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Crearla **sin control de inventario** exige además `costs.update`: su precio se escribe a mano y entra en los costos. |
 | | `raw_materials.edit` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | Cambiar «Controla inventario» (en cualquier sentido) o el precio manual exige además `costs.update`. Hoy los dos permisos van juntos en los roles del sistema; la regla aplica a roles personalizados. |
 | | `raw_materials.deactivate` | [x] | [x] | [ ] | [ ] | [ ] | [ ] | 🆕 Se separa de `delete`. Se niega si hay lotes con stock. |
