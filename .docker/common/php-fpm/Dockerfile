@@ -1,8 +1,8 @@
 # Imágenes base fijadas por versión exacta y digest: la misma compilación da siempre el mismo resultado, aunque Docker Hub
 # republique la etiqueta. Dependabot (ecosistema docker) propone las subidas: no volver a etiquetas flotantes como
 # `8.3-fpm` o `latest`. Node va sobre trixie, la misma versión de Debian que la imagen de PHP a la que se copia.
-FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS node_base
-FROM composer:2.11.2@sha256:cd3a90dc5624c59a2f9ddf80dad08569f06416db31de519024f249d63bca554b AS composer_bin
+FROM node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS node_base
+FROM composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer_bin
 
 # Stage 1: Build environment and Composer dependencies
 FROM php:8.3.37-fpm-trixie@sha256:f4156d29d5d5926242b563ae311a493b2718154d3030335564a3078638a9793c AS builder
