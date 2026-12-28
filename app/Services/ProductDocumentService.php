@@ -8,6 +8,7 @@ use App\Enums\QrDocumentType;
 use App\Models\Product;
 use App\Models\ProductDocument;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ProductDocumentService
@@ -41,5 +42,35 @@ class ProductDocumentService
             pathFor: fn (int $version): string => "product-documents/{$product->id}/{$slug}-v{$version}-".Str::ulid().".{$extension}",
             userId: $userId,
         );
+    }
+
+    /**
+     * Elimina el documento con su archivo. Si era el vigente, vuelve a serlo la versión anterior de su tipo: la página del
+     * QR de todos los lotes del producto no se queda sin ficha porque se subió un PDF equivocado. El certificado de un lote
+     * no hace esto (`QrCodeController::destroyDocument`): su versión anterior es la que se corrigió.
+     *
+     * @return ProductDocument|null la versión que vuelve a quedar vigente.
+     */
+    public function deleteDocument(ProductDocument $document): ?ProductDocument
+    {
+        return DB::transaction(function () use ($document): ?ProductDocument {
+            // El mismo bloqueo con que se sube una versión (`VersionedDocumentStore`): nunca quedan dos vigentes.
+            Product::query()->whereKey($document->product_id)->lockForUpdate()->firstOrFail();
+            $locked = ProductDocument::query()->findOrFail($document->id);
+            $locked->delete();
+
+            if (! $locked->is_current) {
+                return null;
+            }
+
+            $previous = ProductDocument::query()
+                ->where('product_id', $locked->product_id)
+                ->where('document_type', $locked->document_type)
+                ->latest('version')
+                ->first();
+            $previous?->update(['is_current' => true]);
+
+            return $previous;
+        });
     }
 }

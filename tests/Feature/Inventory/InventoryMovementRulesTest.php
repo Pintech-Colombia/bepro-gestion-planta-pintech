@@ -128,6 +128,22 @@ it('rejects an exit dated before its lot entered (INV-16)', function (): void {
         ->and((string) $this->batch->fresh()->remaining_quantity)->toBe('100.0000');
 });
 
+it('rejects an entry into an existing lot dated before that lot entered, and accepts it from that day on', function (): void {
+    $daysAgo = fn (int $days): string => Carbon::parse(plantToday())->subDays($days)->toDateString();
+    $this->batch->update(['entry_date' => $daysAgo(5)]);
+    $entry = fn (string $date) => $this->post(route('inventory-movements.store'), movementBody($this, [
+        'type' => 'entry',
+        'cost_price' => '10',
+        'movement_date' => $date,
+    ]));
+
+    $entry($daysAgo(6))->assertSessionHasErrors(['movement_date']);
+    expect(InventoryMovement::query()->count())->toBe(0);
+
+    $entry($daysAgo(5))->assertSessionHasNoErrors();
+    expectMovementSaved($this, 'entry', $daysAgo(5), '105.0000');
+});
+
 it('accepts an exit on the day the lot entered and after it', function (string $date): void {
     $this->post(route('inventory-movements.store'), movementBody($this, ['movement_date' => $date]))
         ->assertSessionHasNoErrors();

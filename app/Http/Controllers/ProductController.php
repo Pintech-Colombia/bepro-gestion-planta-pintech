@@ -240,13 +240,14 @@ class ProductController extends Controller
             abort(403, __('No tienes autorización para activar o desactivar productos.'));
         }
 
-        $deactivating = $activeChanged && ! $validated['is_active'];
-
-        $blocker = DB::transaction(function () use ($product, $validated, $deactivating): ?string {
+        $blocker = DB::transaction(function () use ($product, $validated, $activeChanged): ?string {
             // Con la fila bloqueada, una orden que se crea a la vez espera (CreateProductionOrderAction toma un bloqueo
             // compartido sobre el producto) y no puede colarse entre la comprobación y la desactivación.
-            if ($deactivating) {
-                $blocker = $this->deactivationGuard->productBlocker(Product::query()->lockForUpdate()->findOrFail($product->id));
+            if ($activeChanged) {
+                $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
+                $blocker = $validated['is_active']
+                    ? $this->deactivationGuard->productActivationBlocker($locked)
+                    : $this->deactivationGuard->productBlocker($locked);
 
                 if ($blocker !== null) {
                     return $blocker;
@@ -331,7 +332,7 @@ class ProductController extends Controller
             'category:id,name',
             'unitOfMeasure:id,name,symbol,to_kg_conversion',
             'variants' => fn ($query) => $query->with(['unitOfMeasure:id,name,symbol', 'packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->withExists(ProductVariant::HISTORY_RELATIONS)->orderBy('code'),
-            'productDocuments' => fn ($query) => $query->current()->latest('id'),
+            'productDocuments' => fn ($query) => $query->latest('id'),
         ]);
 
         if ($canViewFormulas) {
@@ -379,12 +380,17 @@ class ProductController extends Controller
                     'unpriced_materials' => $variant->unpricedMaterialCodes(),
                 ] : []),
             ])->all(),
-            'product_documents' => $product->productDocuments->map(fn (ProductDocument $document): array => [
+            'product_documents' => $product->productDocuments->where('is_current', true)->values()->map(fn (ProductDocument $document): array => [
                 'id' => $document->id,
                 'document_type' => $document->document_type->value,
                 'file_name' => $document->file_name,
                 'file_size' => $document->file_size,
                 'version' => $document->version,
+                // La que vuelve a quedar vigente si se elimina esta (`ProductDocumentService::deleteDocument`).
+                'previous_version' => $product->productDocuments
+                    ->where('document_type', $document->document_type)
+                    ->where('is_current', false)
+                    ->max('version'),
                 'created_at' => $document->created_at,
             ])->all(),
             ...($canViewFormulas ? [

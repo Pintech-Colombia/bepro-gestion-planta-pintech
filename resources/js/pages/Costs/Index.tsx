@@ -75,7 +75,7 @@ export default function CostsIndex({
                             type: 'text',
                             name: 'search',
                             label: 'Buscar',
-                            placeholder: 'Buscar por nombre o código...',
+                            placeholder: 'Buscar por nombre...',
                         },
                     ]}
                     filters={filterState}

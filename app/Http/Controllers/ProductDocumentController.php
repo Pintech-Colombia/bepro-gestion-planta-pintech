@@ -59,9 +59,11 @@ class ProductDocumentController extends Controller
         $document->loadMissing('product');
         $this->authorize('manageDocuments', $document->product);
 
-        $document->delete();
+        $restored = $this->productDocumentService->deleteDocument($document);
 
-        Inertia::flash('success', __('Documento del producto eliminado correctamente.'));
+        Inertia::flash('success', $restored !== null
+            ? __('Documento eliminado. La versión :version vuelve a estar vigente.', ['version' => $restored->version])
+            : __('Documento del producto eliminado correctamente.'));
 
         return back();
     }

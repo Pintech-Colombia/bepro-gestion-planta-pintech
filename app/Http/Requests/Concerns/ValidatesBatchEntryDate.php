@@ -10,8 +10,8 @@ use Illuminate\Contracts\Validation\Validator;
 
 /**
  * Un movimiento de inventario no puede fecharse antes de que su lote entrara: el kardex lo mostraría antes de la entrada
- * (auditoría 3.6, INV-16). Una sola regla para materia prima (las salidas) y producto terminado (entradas, salidas y
- * traslados sobre un lote que ya existe). El `entry_date` de un lote no cambia, así que no hace falta bloquearlo.
+ * (auditoría 3.6, INV-16). Una sola regla para materia prima y producto terminado, en todo movimiento sobre
+ * un lote que ya existe. El `entry_date` de un lote no cambia, así que no hace falta bloquearlo.
  */
 trait ValidatesBatchEntryDate
 {
