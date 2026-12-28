@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Exports;
 
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -58,58 +56,30 @@ class RawMaterialStockExport extends ReportSheetExport
 
     private function writeHeader(Worksheet $sheet): void
     {
-        foreach ([
+        $this->writeHeaderLines($sheet, [
             4 => ['Generado', $this->header['generated']],
             5 => ['Incluye', $this->header['scope']],
             6 => ['Cómo usarla', 'Anota en «Contado» lo que hay en la bodega. «Diferencia» es lo contado menos lo del sistema.'],
-        ] as $row => [$label, $value]) {
-            $sheet->mergeCells("B{$row}:{$this->lastColumn()}{$row}");
-            $this->writeText($sheet, "A{$row}", $label);
-            $this->writeText($sheet, "B{$row}", $value);
-        }
-
-        $this->highlight($sheet, 'A4:A6');
+        ]);
     }
 
     /** El encabezado y un lote por fila. Devuelve la última fila. */
     private function writeTable(Worksheet $sheet): int
     {
         $firstRow = self::HEADING_ROW + 1;
-        $lastRow = self::HEADING_ROW + count($this->rows);
-        $lastColumn = $this->lastColumn();
+        $lastRow = $this->writePlainTable($sheet, self::HEADING_ROW, array_map(fn (array $data): array => [
+            $data['code'], $data['family'], $data['lot'], $data['entry_date'], $data['expiry_date'],
+            $data['supplier'], $data['unit_symbol'], $data['quantity'], null, null,
+        ], $this->rows));
 
-        foreach ($this->columns() as $index => [$heading]) {
-            $this->writeText($sheet, $this->letter($index).self::HEADING_ROW, $heading);
-        }
-
-        $this->darkHeading($sheet, 'A'.self::HEADING_ROW.":{$lastColumn}".self::HEADING_ROW);
-        $sheet->getRowDimension(self::HEADING_ROW)->setRowHeight(20);
-
-        if ($this->rows === []) {
-            return $lastRow;
-        }
-
-        foreach ($this->rows as $index => $data) {
-            $row = $firstRow + $index;
-            $this->writeRow($sheet, $row, [
-                $data['code'], $data['family'], $data['lot'], $data['entry_date'], $data['expiry_date'],
-                $data['supplier'], $data['unit_symbol'], $data['quantity'], null, null,
-            ]);
+        for ($row = $firstRow; $row <= $lastRow; $row++) {
             $sheet->setCellValueExplicit("J{$row}", "=IF(I{$row}=\"\",\"\",ROUND(I{$row}-H{$row},4))", DataType::TYPE_FORMULA);
         }
 
-        foreach ($this->columns() as $index => [, , $format]) {
-            $column = $this->letter($index);
-            $sheet->getStyle("{$column}{$firstRow}:{$column}{$lastRow}")->getNumberFormat()->setFormatCode($format);
+        if ($this->rows !== []) {
+            $sheet->getStyle("I{$firstRow}:I{$lastRow}")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::LIGHT);
         }
-
-        $sheet->getStyle('A'.self::HEADING_ROW.":{$lastColumn}{$lastRow}")->applyFromArray([
-            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
-        ]);
-        $sheet->getStyle("I{$firstRow}:I{$lastRow}")->getFill()
-            ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::LIGHT);
-        $sheet->setAutoFilter('A'.self::HEADING_ROW.":{$lastColumn}{$lastRow}");
 
         return $lastRow;
     }

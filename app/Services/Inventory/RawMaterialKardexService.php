@@ -127,12 +127,7 @@ class RawMaterialKardexService
     private function rows(RawMaterial $rawMaterial, string $from, string $to): Builder
     {
         return $this->inRange($this->movements($rawMaterial), $from, $to)
-            ->select('inventory_movements.*')
-            // El primer movimiento del lote es la entrada que lo creó (como en `InventoryService::rejectRepeatedEntry()`).
-            ->addSelect(['batch_first_movement_id' => InventoryMovement::query()
-                ->from('inventory_movements', 'batch_movements')
-                ->selectRaw('MIN(batch_movements.id)')
-                ->whereColumn('batch_movements.batch_id', 'inventory_movements.batch_id')])
+            ->withBatchFirstMovement()
             ->with([
                 'warehouse:id,name',
                 'batch:id,lot_number,supplier_id',
@@ -301,8 +296,7 @@ class RawMaterialKardexService
             ];
         }
 
-        $createdBatch = $movement->type === InventoryMovementType::Entry
-            && (int) $movement->getAttribute('batch_first_movement_id') === $movement->id;
+        $createdBatch = $movement->createdItsBatch();
 
         return [
             'kind_label' => $createdBatch ? __('Entrada de lote') : __('Ajuste'),

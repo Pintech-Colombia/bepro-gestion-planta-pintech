@@ -15,13 +15,14 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Lo común de los informes de inventario en Excel (Kardex, inventario valorizado): logo, título, colores, formatos e
+ * Lo común de los informes de inventario en Excel (Kardex, inventario valorizado, existencias, movimiento del mes): logo, título, colores, formatos e
  * impresión en carta horizontal. Al contrario de la hoja de la OP, las cantidades, los costos y las fechas van como
  * número, para poder sumarlos y filtrarlos; los textos van siempre como texto: un motivo «=1+1» no es una fórmula.
  */
@@ -119,6 +120,62 @@ abstract class ReportSheetExport implements Export, WithColumnWidths, WithDrawin
             'font' => ['bold' => true, 'size' => 18, 'color' => ['rgb' => self::DARK]],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
         ]);
+    }
+
+    /**
+     * Los datos de encima de la tabla: el rótulo en A y su valor desde B hasta la última columna.
+     *
+     * @param  array<int, array{0: string, 1: string}>  $lines  Por número de fila, seguidas.
+     */
+    protected function writeHeaderLines(Worksheet $sheet, array $lines): void
+    {
+        foreach ($lines as $row => [$label, $value]) {
+            $sheet->mergeCells("B{$row}:{$this->lastColumn()}{$row}");
+            $this->writeText($sheet, "A{$row}", $label);
+            $this->writeText($sheet, "B{$row}", $value);
+        }
+
+        $this->highlight($sheet, 'A'.min(array_keys($lines)).':A'.max(array_keys($lines)));
+    }
+
+    /**
+     * Una tabla sin fila de total: el encabezado en `$headingRow` y una fila por dato, con filtro. Devuelve la última fila.
+     *
+     * @param  list<list<string|null>>  $rows
+     */
+    protected function writePlainTable(Worksheet $sheet, int $headingRow, array $rows): int
+    {
+        $firstRow = $headingRow + 1;
+        $lastRow = $headingRow + count($rows);
+        $lastColumn = $this->lastColumn();
+
+        foreach ($this->columns() as $index => [$heading]) {
+            $this->writeText($sheet, $this->letter($index).$headingRow, $heading);
+        }
+
+        $this->darkHeading($sheet, "A{$headingRow}:{$lastColumn}{$headingRow}");
+        $sheet->getRowDimension($headingRow)->setRowHeight(20);
+
+        if ($rows === []) {
+            return $lastRow;
+        }
+
+        foreach ($rows as $index => $values) {
+            $this->writeRow($sheet, $firstRow + $index, $values);
+        }
+
+        foreach ($this->columns() as $index => [, , $format]) {
+            $column = $this->letter($index);
+            $sheet->getStyle("{$column}{$firstRow}:{$column}{$lastRow}")->getNumberFormat()->setFormatCode($format);
+        }
+
+        $sheet->getStyle("A{$headingRow}:{$lastColumn}{$lastRow}")->applyFromArray([
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::LINE]]],
+        ]);
+        $sheet->setAutoFilter("A{$headingRow}:{$lastColumn}{$lastRow}");
+
+        return $lastRow;
     }
 
     /**

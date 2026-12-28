@@ -10,6 +10,8 @@ import { FormattedDate } from '@/components/formatted-date';
 import { FormattedNumber } from '@/components/formatted-number';
 import { EntryMovementForm } from '@/components/inventory/entry-movement-form';
 import { ExitMovementForm } from '@/components/inventory/exit-movement-form';
+import { MonthlyMovementMenu } from '@/components/inventory/monthly-movement-menu';
+import type { MonthOption } from '@/components/inventory/monthly-movement-menu';
 import { MovementDirectionBadge } from '@/components/movement-direction-badge';
 import { PageHeader } from '@/components/page-header';
 import Pagination from '@/components/pagination';
@@ -63,7 +65,9 @@ type Props = {
     priceWarningFactor?: number;
     warehouseOptions: { value: string; label: string }[];
     typeOptions: { value: string; label: string }[];
-    can: { create: boolean };
+    /** Meses que se pueden descargar, del actual hacia atrás. */
+    monthOptions: MonthOption[];
+    can: { create: boolean; exportMonth: boolean };
     currentWarehouseId?: number | null;
     filters: {
         search?: string;
@@ -84,6 +88,7 @@ export default function InventoryMovementsIndex({
     priceWarningFactor,
     warehouseOptions,
     typeOptions,
+    monthOptions,
     can,
     currentWarehouseId,
     filters,
@@ -260,21 +265,26 @@ export default function InventoryMovementsIndex({
                     title="Movimientos de MP"
                     description="Historial de entradas y salidas de materias primas."
                     actions={
-                        can.create && (
-                            <>
-                                <Button onClick={() => openDrawer('entry')}>
-                                    <ArrowDownToLine className="mr-2 h-4 w-4" />
-                                    Entrada
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    onClick={() => openDrawer('exit')}
-                                >
-                                    <ArrowUpFromLine className="mr-2 h-4 w-4" />
-                                    Salida
-                                </Button>
-                            </>
-                        )
+                        <>
+                            {can.exportMonth && (
+                                <MonthlyMovementMenu months={monthOptions} />
+                            )}
+                            {can.create && (
+                                <>
+                                    <Button onClick={() => openDrawer('entry')}>
+                                        <ArrowDownToLine className="mr-2 h-4 w-4" />
+                                        Entrada
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => openDrawer('exit')}
+                                    >
+                                        <ArrowUpFromLine className="mr-2 h-4 w-4" />
+                                        Salida
+                                    </Button>
+                                </>
+                            )}
+                        </>
                     }
                 />
 

@@ -12,6 +12,7 @@ use App\Http\Controllers\Inventory\FinishedInventoryController;
 use App\Http\Controllers\Inventory\FinishedInventoryMovementController;
 use App\Http\Controllers\Inventory\RawMaterialController;
 use App\Http\Controllers\Inventory\RawMaterialKardexExportController;
+use App\Http\Controllers\Inventory\RawMaterialMonthlyMovementExportController;
 use App\Http\Controllers\Inventory\RawMaterialStockExportController;
 use App\Http\Controllers\Inventory\RawMaterialValuationController;
 use App\Http\Controllers\Inventory\WarehouseController;
@@ -208,6 +209,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('can:'.Permission::ProductsDownloadDocuments->value)
         ->name('products.documents.download');
 
+    // Compras y salidas de cada MP en un mes, para contabilidad. Además exige `raw_materials.view`, que revisa el request.
+    Route::get('inventory-movements/monthly/export-excel', RawMaterialMonthlyMovementExportController::class)
+        ->middleware('can:'.Permission::InventoryMovementsView->value)
+        ->name('inventory-movements.monthly.export-excel');
     // Movimientos de materia prima (inmutables: sin editar ni borrar)
     Route::resource('inventory-movements', InventoryMovementController::class)
         ->only(['index', 'store', 'show'])
