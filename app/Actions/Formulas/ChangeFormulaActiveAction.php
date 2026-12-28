@@ -6,6 +6,7 @@ namespace App\Actions\Formulas;
 
 use App\Actions\Formulas\Concerns\LocksFormulaProduct;
 use App\Models\Formula;
+use App\Services\DeactivationGuardService;
 use App\Services\ProductionCostRecalculationService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -22,10 +23,12 @@ class ChangeFormulaActiveAction
 
     public function __construct(
         private readonly ProductionCostRecalculationService $costRecalculation,
+        private readonly DeactivationGuardService $deactivationGuard,
     ) {}
 
     /**
-     * @throws DomainException si se intenta desactivar la de referencia, o activar una de un producto inactivo.
+     * @throws DomainException si se intenta desactivar la de referencia, o activar una de un producto inactivo o con un
+     *                         ingrediente inactivo.
      */
     public function execute(Formula $formula, bool $active): Formula
     {
@@ -45,6 +48,12 @@ class ChangeFormulaActiveAction
             }
 
             if ($active && ! $locked->is_active) {
+                $blocker = $this->deactivationGuard->formulaActivationBlocker($locked);
+
+                if ($blocker !== null) {
+                    throw new DomainException($blocker);
+                }
+
                 try {
                     $this->ensureNoProductCycle(
                         (int) $locked->product_id,

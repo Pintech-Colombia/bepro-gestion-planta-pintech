@@ -74,7 +74,9 @@ orden en curso va a usar. Después ningún selector lo ofrecería y ese valor qu
 **Movimientos de producto terminado:** no se aceptan entradas a un producto o presentación inactivos; las salidas y los
 traslados sí, para poder dar salida a lo que quede.
 
-**Reactivar** siempre está permitido, con el mismo permiso que desactivar.
+**Reactivar** está permitido, con el mismo permiso que desactivar. Única excepción: un producto o una fórmula que lleva como
+ingrediente un producto inactivo, o que se costea con una presentación inactiva. Primero se activa esa pieza; si no, su
+costo y su precio quedarían viejos sin aviso.
 
 ### 3.2 Documentos del negocio: se cancelan
 

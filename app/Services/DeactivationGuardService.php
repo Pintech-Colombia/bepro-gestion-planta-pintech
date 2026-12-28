@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\RemnantStatus;
 use App\Models\FinishedInventory;
+use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\InventoryBatch;
 use App\Models\Product;
@@ -15,6 +16,7 @@ use App\Models\ProductionOrderPackagingPlan;
 use App\Models\ProductionRemnant;
 use App\Models\ProductVariant;
 use App\Models\Warehouse;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Reglas que impiden desactivar un dato maestro mientras algo en curso lo necesita (docs/POLITICA_ELIMINACION.md §3.1):
@@ -24,8 +26,8 @@ use App\Models\Warehouse;
  * Las fórmulas no tienen regla: se desactivan al activar otra versión, y una orden en curso no depende de que su
  * fórmula siga activa (conserva sus propios detalles).
  *
- * Cada método devuelve el motivo del bloqueo, listo para mostrar, o `null` si se puede desactivar. Reactivar nunca se
- * bloquea.
+ * Cada método devuelve el motivo del bloqueo, listo para mostrar, o `null` si se puede. Reactivar solo se bloquea en un
+ * producto o una fórmula a los que les falta una pieza (`productActivationBlocker`, `formulaActivationBlocker`).
  */
 class DeactivationGuardService
 {
@@ -51,6 +53,21 @@ class DeactivationGuardService
         }
 
         return null;
+    }
+
+    /**
+     * Mientras el producto estuvo inactivo, sus fórmulas no protegían sus ingredientes (`formulaLineInUse`): al volver, si
+     * alguno quedó inactivo, su costo no se podría recalcular o su fórmula no se podría editar, y su precio quedaría viejo.
+     */
+    public function productActivationBlocker(Product $product): ?string
+    {
+        return $this->inactiveIngredientMessage(FormulaDetail::query()
+            ->whereHas('formula', fn ($query) => $query->where('product_id', $product->id)->where('is_active', true)));
+    }
+
+    public function formulaActivationBlocker(Formula $formula): ?string
+    {
+        return $this->inactiveIngredientMessage(FormulaDetail::query()->where('formula_id', $formula->id));
     }
 
     public function variantBlocker(ProductVariant $variant): ?string
@@ -125,6 +142,36 @@ class DeactivationGuardService
                 ->whereHas('product', fn ($product) => $product->where('is_active', true)))
             ->with('formula.product:id,name')
             ->first();
+    }
+
+    /**
+     * Qué activar primero si una de esas líneas lleva un producto inactivo o se costea con una presentación inactiva.
+     *
+     * @param  Builder<FormulaDetail>  $lines
+     */
+    private function inactiveIngredientMessage(Builder $lines): ?string
+    {
+        $line = $lines
+            ->where(fn ($query) => $query
+                ->whereHas('product', fn ($product) => $product->where('is_active', false))
+                ->orWhereHas('costingVariant', fn ($variant) => $variant->where('is_active', false)))
+            ->with(['formula:id,version', 'product:id,name,is_active', 'costingVariant:id,presentation_label'])
+            ->orderBy('id')
+            ->first();
+
+        if ($line === null) {
+            return null;
+        }
+
+        $names = [
+            'version' => $line->formula->version,
+            'product' => $line->product?->name,
+            'presentation' => $line->costingVariant?->presentation_label,
+        ];
+
+        return $line->product?->is_active === false
+            ? __('No se puede activar: la fórmula v:version lleva :product, que está inactivo. Actívalo primero.', $names)
+            : __('No se puede activar: la fórmula v:version usa la presentación «:presentation» de :product, que está inactiva. Actívala primero.', $names);
     }
 
     /**

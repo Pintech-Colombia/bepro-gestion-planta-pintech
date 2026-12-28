@@ -516,6 +516,41 @@ it('la fórmula de un producto inactivo no impide desactivar la presentación co
     expect(app(DeactivationGuardService::class)->variantBlocker($this->whiteGallon))->toBeNull();
 });
 
+it('no reactiva un producto ni una fórmula a los que les falta una pieza, y dice cuál', function () {
+    $formula = ralWithWhite('presentation', $this->whiteGallon->id);
+    $this->ral->update(['is_active' => false]);
+    $reactivate = fn () => $this->put(route('products.update', $this->ral), [
+        'name' => $this->ral->name,
+        'category_id' => $this->ral->category_id,
+        'unit_of_measure_id' => $this->ral->unit_of_measure_id,
+        'is_active' => true,
+    ])->assertSessionHasNoErrors();
+
+    $this->whiteGallon->update(['is_active' => false]);
+    $reactivate()->assertInertiaFlash('error', "No se puede activar: la fórmula v{$formula->version} usa la presentación «Galón» de {$this->white->name}, que está inactiva. Actívala primero.");
+
+    $this->white->update(['is_active' => false]);
+    $reactivate()->assertInertiaFlash('error', "No se puede activar: la fórmula v{$formula->version} lleva {$this->white->name}, que está inactivo. Actívalo primero.");
+    expect($this->ral->fresh()->is_active)->toBeFalse();
+
+    $this->white->update(['is_active' => true]);
+    $this->whiteGallon->update(['is_active' => true]);
+    $reactivate()->assertRedirect(route('products.index'));
+    expect($this->ral->fresh()->is_active)->toBeTrue();
+
+    // Una fórmula vieja sigue la misma regla.
+    $old = ralWithWhite('presentation', $this->whiteGallon->id);
+    $this->post(route('formulas.deactivate', $old))->assertInertiaFlash('success');
+    $this->whiteGallon->update(['is_active' => false]);
+
+    $this->post(route('formulas.activate', $old))->assertInertiaFlash('error');
+    expect($old->fresh()->is_active)->toBeFalse();
+
+    $this->whiteGallon->update(['is_active' => true]);
+    $this->post(route('formulas.activate', $old))->assertInertiaFlash('success');
+    expect($old->fresh()->is_active)->toBeTrue();
+});
+
 // --- Auditoría ---
 
 it('la auditoría nombra el producto de la línea, y una MP y un producto con el mismo id no se emparejan', function () {

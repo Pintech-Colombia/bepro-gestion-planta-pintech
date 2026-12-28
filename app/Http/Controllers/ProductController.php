@@ -240,13 +240,14 @@ class ProductController extends Controller
             abort(403, __('No tienes autorización para activar o desactivar productos.'));
         }
 
-        $deactivating = $activeChanged && ! $validated['is_active'];
-
-        $blocker = DB::transaction(function () use ($product, $validated, $deactivating): ?string {
+        $blocker = DB::transaction(function () use ($product, $validated, $activeChanged): ?string {
             // Con la fila bloqueada, una orden que se crea a la vez espera (CreateProductionOrderAction toma un bloqueo
             // compartido sobre el producto) y no puede colarse entre la comprobación y la desactivación.
-            if ($deactivating) {
-                $blocker = $this->deactivationGuard->productBlocker(Product::query()->lockForUpdate()->findOrFail($product->id));
+            if ($activeChanged) {
+                $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
+                $blocker = $validated['is_active']
+                    ? $this->deactivationGuard->productActivationBlocker($locked)
+                    : $this->deactivationGuard->productBlocker($locked);
 
                 if ($blocker !== null) {
                     return $blocker;
