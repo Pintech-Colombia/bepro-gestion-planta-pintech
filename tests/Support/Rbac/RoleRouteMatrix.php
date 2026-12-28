@@ -60,6 +60,7 @@ final class RoleRouteMatrix
             'raw-materials.stock.export-excel' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production),
             'raw-materials.create' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
             'inventory-movements.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production, SystemRole::Operator),
+            'inventory-movements.monthly.export-excel' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production),
             'finished-inventory.index' => $all,
             // La coordinación comercial también registra despachos.
             'finished-inventory-movements.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production, SystemRole::CommercialCoordination),

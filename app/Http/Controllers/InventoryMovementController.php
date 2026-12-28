@@ -15,6 +15,7 @@ use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\Inventory\RawMaterialMonthlyMovementService;
 use App\Services\InventoryService;
 use App\Services\WarehouseContextService;
 use App\Support\EnumOptions;
@@ -28,7 +29,8 @@ class InventoryMovementController extends Controller
 {
     public function __construct(
         private readonly InventoryService $inventoryService,
-        private readonly WarehouseContextService $warehouseContextService
+        private readonly WarehouseContextService $warehouseContextService,
+        private readonly RawMaterialMonthlyMovementService $monthlyMovement,
     ) {}
 
     public function index(IndexInventoryMovementRequest $request): Response
@@ -120,9 +122,13 @@ class InventoryMovementController extends Controller
             'currentWarehouseId' => $movementWarehouse?->id,
             'filters' => $request->validated(),
             'typeOptions' => EnumOptions::for(InventoryMovementType::cases()),
+            // Los meses que se pueden descargar en «Movimiento del mes».
+            'monthOptions' => $this->monthlyMovement->recentMonths(),
             'can' => [
                 'create' => Gate::allows('create', InventoryMovement::class),
                 'viewCosts' => $canViewCosts,
+                // «Movimiento del mes» lleva saldos: no basta con ver los movimientos.
+                'exportMonth' => Gate::allows('viewAny', RawMaterial::class),
             ],
         ]);
     }

@@ -10,6 +10,7 @@ use App\Services\AlertService;
 use App\Services\TimezoneService;
 use Database\Factories\InventoryMovementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -117,6 +118,31 @@ class InventoryMovement extends Model
             'cost_price' => 'decimal:4',
             'movement_date' => 'date:Y-m-d',
         ];
+    }
+
+    /**
+     * Añade el primer movimiento de cada lote, que es la entrada que lo creó, para preguntar con `createdItsBatch()` sin
+     * una consulta por fila.
+     *
+     * @param  Builder<InventoryMovement>  $query
+     */
+    public function scopeWithBatchFirstMovement(Builder $query): void
+    {
+        $query->select('inventory_movements.*')
+            ->addSelect(['batch_first_movement_id' => self::query()
+                ->from('inventory_movements', 'batch_movements')
+                ->selectRaw('MIN(batch_movements.id)')
+                ->whereColumn('batch_movements.batch_id', 'inventory_movements.batch_id')]);
+    }
+
+    /**
+     * Si es la entrada que creó su lote (una compra o la carga inicial). Una entrada a un lote que ya existía es un ajuste.
+     * Exige haber leído el movimiento con `withBatchFirstMovement()`.
+     */
+    public function createdItsBatch(): bool
+    {
+        return $this->type === InventoryMovementType::Entry
+            && (int) $this->getAttribute('batch_first_movement_id') === $this->id;
     }
 
     public function rawMaterial(): BelongsTo

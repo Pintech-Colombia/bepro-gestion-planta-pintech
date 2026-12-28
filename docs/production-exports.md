@@ -87,6 +87,22 @@ con los filtros del listado, sin cola. Exige `raw_materials.view` y nunca lleva 
   0; las que no controlan inventario, no.
 - **Clase**: `app/Exports/RawMaterialStockExport.php`. «Contado» va vacía y «Diferencia» es una fórmula.
 
+### Movimiento de materia prima del mes
+La descarga «Movimiento del mes» de Movimientos de MP (`inventory-movements.monthly.export-excel`, con `month` en `Y-m`; sin él, el último mes cerrado),
+para que contabilidad registre las salidas sin deducirlas de los saldos. Exige `inventory_movements.view` y `raw_materials.view`; sin cola.
+
+- **Datos**: `RawMaterialMonthlyMovementService::forMonth()`. Solo las MP con algún movimiento en el mes, y solo
+  movimientos con lote, como el Kardex: su saldo final es el mismo (`RawMaterialMonthlyMovementTest` los compara).
+- **Hoja «Movimiento»**: una fila por MP; inicial + compras + ajustes − salidas = final. Nunca lleva costos: contabilidad
+  valora las salidas a costo promedio y aquí cada lote sale al suyo.
+- **Hoja «Compras»**: una fila por lote que entró en el mes. El precio y el valor, solo con `costs.view`.
+- **Compra o ajuste**: compra es la entrada que creó su lote (`InventoryMovement::createdItsBatch()`, la misma regla del
+  Kardex); una entrada a un lote que ya existía es un ajuste. La carga inicial (`BaseDataImporter::BATCH_NOTE`) no es
+  compra: cuenta en el saldo inicial aunque el lote tenga fecha del mes.
+- **Salidas**: todas, también las manuales, que hoy no se distinguen de una corrección. La hoja lo dice.
+- **Clases**: `RawMaterialMonthlyMovementExport` reúne `RawMaterialMonthlySummarySheet` y
+  `RawMaterialMonthlyPurchasesSheet`.
+
 ### Plantilla para cargar otra base (`export:base-data`)
 `php artisan export:base-data <archivo.xlsx>` escribe la plantilla canónica que lee `import:base-data`, con las
 existencias de hoy (`BaseDataExporter`, sobre el mismo `RawMaterialStockService`). Es un comando y no una pantalla: se usa
@@ -99,9 +115,9 @@ una vez, al arrancar producción. El archivo lleva costos y proveedores reales: 
 - **Lo inactivo** solo va si lo usa una MP o un lote que sí va, y al cargarlo queda activo.
 
 ### Lo común de los informes de inventario
-`app/Exports/ReportSheetExport.php` (Kardex, inventario valorizado y existencias por lote): logo, título, colores,
+`app/Exports/ReportSheetExport.php` (Kardex, inventario valorizado, existencias por lote y movimiento del mes): logo, título, colores,
 formatos, números como número y textos como texto, e impresión en carta horizontal. Un informe nuevo extiende esa clase y
-define `columns()` y `writeSheet()`.
+define `columns()` y `writeSheet()`; para una tabla sin total basta `writePlainTable()`.
 
 ---
 

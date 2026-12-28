@@ -54,18 +54,12 @@ class RawMaterialValuationExport extends ReportSheetExport
 
     private function writeHeader(Worksheet $sheet): void
     {
-        foreach ([
+        $this->writeHeaderLines($sheet, [
             4 => ['A la fecha', $this->header['date']],
             5 => ['Incluye', $this->header['scope']],
             6 => ['Costo', 'El real de cada lote. Contabilidad usa costo promedio: su total puede ser distinto.'],
             7 => ['Generado', $this->header['generated']],
-        ] as $row => [$label, $value]) {
-            $sheet->mergeCells("B{$row}:H{$row}");
-            $this->writeText($sheet, "A{$row}", $label);
-            $this->writeText($sheet, "B{$row}", $value);
-        }
-
-        $this->highlight($sheet, 'A4:A7');
+        ]);
     }
 
     /** El encabezado, una MP por fila y el total. Devuelve la última fila. */

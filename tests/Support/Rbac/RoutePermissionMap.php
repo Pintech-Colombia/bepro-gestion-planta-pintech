@@ -169,6 +169,8 @@ final class RoutePermissionMap
 
             // Inventario
             'inventory-movements.index' => Permission::InventoryMovementsView,
+            // Exige además raw_materials.view (ExportMonthlyMovementRequest).
+            'inventory-movements.monthly.export-excel' => Permission::InventoryMovementsView,
             'inventory-movements.show' => Permission::InventoryMovementsView,
             'inventory-movements.store' => Permission::InventoryMovementsCreate,
             'finished-inventory.index' => Permission::FinishedInventoryView,
