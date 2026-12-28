@@ -696,7 +696,7 @@ Stock de producto terminado por presentación y bodega (saldo calculado).
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
 
-Restricciones: `UNIQUE (product_id, product_variant_id, warehouse_id)`
+Restricciones: `UNIQUE (product_id, product_variant_id, warehouse_id)` · `CHECK (quantity >= 0)`, solo PostgreSQL
 
 ### 2.6.2 `finished_product_batches`
 
@@ -732,7 +732,7 @@ Stock de cada lote de producto terminado por bodega.
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
 
-Restricciones: `UNIQUE (finished_product_batch_id, warehouse_id)`
+Restricciones: `UNIQUE (finished_product_batch_id, warehouse_id)` · `CHECK (quantity >= 0)`, solo PostgreSQL
 
 ### 2.6.4 `finished_inventory_movements`
 
@@ -757,6 +757,8 @@ Movimientos de producto terminado (libro contable: inmutable).
 | `finished_product_batch_id` | BIGINT |  | FK → `finished_product_batches` (RESTRICT) |
 
 Índices: `production_order_id` (detalle de la OP) · `finished_product_batch_id` (devoluciones de un lote).
+
+Restricciones: `CHECK (quantity > 0)`, solo PostgreSQL.
 
 ## 2.7 QR
 
