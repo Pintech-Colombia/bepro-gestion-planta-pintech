@@ -167,7 +167,12 @@ export default function CostsIndex({
                                                 <FormattedNumber
                                                     value={product.sales_price}
                                                     kind="clientPrice"
-                                                    emptyValue="Sin precio"
+                                                    emptyValue={
+                                                        product.current_price ===
+                                                        null
+                                                            ? 'Sin precio'
+                                                            : 'Sin margen'
+                                                    }
                                                     bold
                                                 />
                                             </td>

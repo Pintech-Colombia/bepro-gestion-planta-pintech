@@ -621,6 +621,21 @@ it('uses shared sales price service for list prices', function () {
     expect((int) $service->resolveForVariant($this->variant))->toBe(89589);
 });
 
+it('does not quote a product without a sales margin, but a zero margin is allowed', function () {
+    $payload = quotationPayload($this->client->id, $this->product->id, $this->variant->id);
+    $this->actingAs($this->comercialUser);
+
+    $this->product->update(['sales_margin' => null]);
+    $this->post(route('quotations.store'), $payload)->assertSessionHasErrors([
+        'items' => "El producto {$this->variant->fresh()->display_name} no tiene margen de venta. Pide a un administrador que lo ponga en la lista de precios.",
+    ]);
+    expect(Quotation::query()->count())->toBe(0);
+
+    $this->product->update(['sales_margin' => '0']);
+    $this->post(route('quotations.store'), $payload)->assertSessionHasNoErrors();
+    expect((string) Quotation::query()->sole()->items()->sole()->unit_price)->toBe('67192.0000');
+});
+
 it('validates quotation update requires draft status', function () {
     $quotation = Quotation::factory()->create([
         'client_id' => $this->client->id,

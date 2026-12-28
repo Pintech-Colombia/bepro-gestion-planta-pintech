@@ -119,8 +119,10 @@ muchas subidas menores al umbral se acumularían sin mover nunca el precio.
 se edita únicamente en la Lista de Precios (`PATCH /prices/{product}/margin`, con permiso `costs.update`); la pantalla de
 Costos es de solo lectura. El precio de venta al cliente no se digita: se calcula en el servidor como
 `precio_interno ÷ (1 − margen / 100)` y se redondea a **pesos enteros** sin redondeo comercial
-(`VariantSalesPriceService::applySalesMargin`). Sube o baja automáticamente cuando cambia el costo de referencia; las
-cotizaciones ya creadas conservan su precio.
+(`VariantSalesPriceService::applySalesMargin`). **Sin margen no hay precio de venta:** la lista dice «Sin margen» y no se
+puede cotizar; un 0 % escrito a propósito sí vale. Un borrador que ya lleva un producto sin margen o sin precio interno se
+puede ver y exportar, pero no volver a guardar hasta ponérselo. El precio sube o baja automáticamente cuando cambia el
+costo de referencia; las cotizaciones ya creadas conservan su precio.
 
 Esto no altera el costo real FIFO del cierre de OP.
 

@@ -152,6 +152,7 @@ it('allows comercial to view price list without cost data', function () {
                     ->where('presentation_label', 'Cubeta')
                     ->where('presentation_value', '5.0000')
                     ->where('sales_price', 613)
+                    ->where('is_costed', true)
                     ->where('available_stock', 0)
                 )
             )
@@ -169,15 +170,16 @@ it('requires authentication', function () {
         ->assertRedirect(route('login'));
 });
 
-it('calculates sales_price correctly when sales_margin is null', function () {
+it('has no sales price while the product has no margin, and says the variant is costed', function () {
     $this->product->update(['sales_margin' => null]);
 
     $this->actingAs($this->adminUser)
         ->get(route('prices.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('products.data.0.sales_price', 92)
-            ->where('products.data.0.variants.0.sales_price', 460)
+            ->where('products.data.0.sales_price', null)
+            ->where('products.data.0.variants.0.sales_price', null)
+            ->where('products.data.0.variants.0.is_costed', true)
         );
 });
 
@@ -405,7 +407,7 @@ describe('previewMargin', function () {
 
         $this->actingAs($this->adminUser)
             ->postJson(route('prices.margin.preview', $this->product), [
-                'sales_margin' => null,
+                'sales_margin' => '0',
             ])
             ->assertOk()
             ->assertExactJson([

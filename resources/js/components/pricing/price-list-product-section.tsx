@@ -27,6 +27,8 @@ export type PriceListVariantRow = {
     presentation_value: number;
     current_price?: string | number | null;
     sales_price: number | null;
+    /** Tiene precio interno: si aun así no hay precio de venta, falta el margen. */
+    is_costed: boolean;
     available_stock: number;
 };
 
@@ -273,7 +275,9 @@ export function PriceListProductSection({ product, can }: Props) {
                     <FormattedNumber
                         value={variant.sales_price}
                         kind="clientPrice"
-                        emptyValue="Sin precio"
+                        emptyValue={
+                            variant.is_costed ? 'Sin margen' : 'Sin precio'
+                        }
                         className={pricesAreOutdated ? 'opacity-60' : undefined}
                     />
                 ),

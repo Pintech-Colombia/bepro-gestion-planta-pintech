@@ -322,11 +322,11 @@ class QuotationService
             $listUnitPrice = $this->pricingService->resolveListUnitPrice($variant);
 
             if ($listUnitPrice === null) {
-                throw ValidationException::withMessages([
-                    'items' => __('El producto :name no tiene precio de venta configurado.', [
-                        'name' => $variant->display_name,
-                    ]),
-                ]);
+                $message = $variant->current_price === null
+                    ? __('El producto :name no tiene precio de venta configurado.', ['name' => $variant->display_name])
+                    : __('El producto :name no tiene margen de venta. Pide a un administrador que lo ponga en la lista de precios.', ['name' => $variant->display_name]);
+
+                throw ValidationException::withMessages(['items' => $message]);
             }
 
             $pricing = $this->pricingService->resolveItemPricing(
