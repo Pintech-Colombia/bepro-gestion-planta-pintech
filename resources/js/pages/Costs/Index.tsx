@@ -4,6 +4,7 @@ import { DataTableFilters } from '@/components/data-table-filters';
 import { FormattedNumber } from '@/components/formatted-number';
 import { PageHeader } from '@/components/page-header';
 import Pagination from '@/components/pagination';
+import { ToneBadge } from '@/components/tone-badge';
 import { Button } from '@/components/ui/button';
 import { useFilters } from '@/hooks/use-filters';
 import { unitNoun } from '@/lib/product-unit';
@@ -21,6 +22,7 @@ type ProductRow = {
     current_price: string | number | null;
     sales_margin: string | number | null;
     sales_price: number | null;
+    is_for_sale: boolean;
 };
 
 type Props = {
@@ -125,8 +127,13 @@ export default function CostsIndex({
                                             className="border-b border-border/50 transition-colors hover:bg-muted/30"
                                         >
                                             <td className="p-4">
-                                                <div className="font-medium text-foreground">
+                                                <div className="flex flex-wrap items-center gap-2 font-medium text-foreground">
                                                     {product.name}
+                                                    {!product.is_for_sale && (
+                                                        <ToneBadge>
+                                                            No se vende
+                                                        </ToneBadge>
+                                                    )}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground">
                                                     Valores por{' '}

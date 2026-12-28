@@ -264,8 +264,8 @@ class SalesOrderController extends Controller
     }
 
     /**
-     * Catálogo del bloque de productos: productos y presentaciones activos, más los que el pedido ya usa al editarlo
-     * (aunque estén inactivos, para que la línea se vea y se pueda conservar).
+     * Catálogo del bloque de productos: los que se venden, con sus presentaciones activas, más los que el
+     * pedido ya usa al editarlo (aunque estén inactivos o ya no se vendan, para que la línea se vea y se pueda conservar).
      *
      * @param  list<int>  $keptProductIds
      * @param  list<int>  $keptVariantIds
@@ -279,7 +279,7 @@ class SalesOrderController extends Controller
                     ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keptVariantIds))
                     ->orderedByPresentation(),
             ])
-            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $keptProductIds))
+            ->where(fn ($query) => $query->sellable()->orWhereIn('id', $keptProductIds))
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Product $product) => [

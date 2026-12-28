@@ -42,6 +42,7 @@ export default function ProductsCreate({ categories, units, can }: Props) {
             quality_solids_lower: '',
             quality_solids_upper: '',
             is_active: true,
+            is_for_sale: true,
         });
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {

@@ -39,6 +39,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string|null $quality_solids_lower
  * @property string|null $quality_solids_upper
  * @property bool $is_active
+ * @property bool $is_for_sale
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read ProductCategory $category
@@ -71,6 +72,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
     'quality_solids_lower',
     'quality_solids_upper',
     'is_active',
+    'is_for_sale',
 ])]
 class Product extends Model
 {
@@ -106,6 +108,7 @@ class Product extends Model
                 'quality_solids_lower',
                 'quality_solids_upper',
                 'is_active',
+                'is_for_sale',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
@@ -128,6 +131,7 @@ class Product extends Model
             'quality_solids_lower' => 'decimal:1',
             'quality_solids_upper' => 'decimal:1',
             'is_active' => 'boolean',
+            'is_for_sale' => 'boolean',
         ];
     }
 
@@ -137,6 +141,15 @@ class Product extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Lo que se le ofrece a un cliente (lista de precios, cotizaciones y pedidos): activo y marcado «Se vende». Uno que no
+     * se vende sigue en fórmulas, órdenes de producción, inventario y costos.
+     */
+    public function scopeSellable(Builder $query): void
+    {
+        $query->where('is_active', true)->where('is_for_sale', true);
     }
 
     public function category(): BelongsTo

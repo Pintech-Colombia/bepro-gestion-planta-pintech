@@ -49,6 +49,7 @@ type Props = {
         id: number;
         name: string;
         is_active: boolean;
+        is_for_sale: boolean;
         category?: { name: string } | null;
         unit_of_measure?: ProductUnit | null;
         current_price?: string | null;
@@ -204,6 +205,14 @@ export default function ProductsShow({
                                 value={
                                     product.unit_of_measure &&
                                     `${product.unit_of_measure.name} (${product.unit_of_measure.symbol})`
+                                }
+                            />
+                            <DetailItem
+                                label="Se vende"
+                                value={
+                                    product.is_for_sale
+                                        ? 'Sí'
+                                        : 'No (solo se usa en otros productos)'
                                 }
                             />
                             {product.unit_of_measure?.kg_per_unit != null ? (

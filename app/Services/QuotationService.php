@@ -447,7 +447,7 @@ class QuotationService
                     ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keptVariantIds))
                     ->orderedByPresentation(),
             ])
-            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $keptProductIds))
+            ->where(fn ($query) => $query->sellable()->orWhereIn('id', $keptProductIds))
             ->orderBy('name')
             ->get(['id', 'name', 'description', 'sales_margin'])
             ->map(fn (Product $product) => [

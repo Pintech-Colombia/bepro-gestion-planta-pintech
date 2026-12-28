@@ -35,7 +35,7 @@ class PriceListService
                 'current_price',
                 'sales_margin',
             ])
-            ->active()
+            ->sellable()
             ->with([
                 'unitOfMeasure:id,name',
                 'variants' => function ($query): void {

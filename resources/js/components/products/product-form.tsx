@@ -41,6 +41,7 @@ export type ProductFormData = {
     quality_solids_lower: string;
     quality_solids_upper: string;
     is_active: boolean;
+    is_for_sale: boolean;
 };
 
 type QualityField = keyof typeof PRODUCT_DECIMAL_LIMITS & `quality_${string}`;
@@ -284,6 +285,17 @@ export function ProductForm({
                             </FormField>
                         )}
                     </div>
+
+                    <FormCheckbox
+                        id="is_for_sale"
+                        label="Se vende"
+                        help="Sin marcar, no sale en la lista de precios ni se puede cotizar, pedir o sacar por venta. Sigue en fórmulas, órdenes de producción, inventario y costos."
+                        error={errors.is_for_sale}
+                        checked={data.is_for_sale}
+                        onCheckedChange={(checked) =>
+                            setData('is_for_sale', checked === true)
+                        }
+                    />
 
                     {showActive && (
                         <FormCheckbox

@@ -62,6 +62,7 @@ class StoreProductRequest extends FormRequest
             'quality_solids_lower' => ['bail', 'nullable', ...QualityMeasurement::Solids->rules()],
             'quality_solids_upper' => ['bail', 'nullable', ...QualityMeasurement::Solids->rules()],
             'is_active' => ['sometimes', 'boolean'],
+            'is_for_sale' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -141,6 +142,7 @@ class StoreProductRequest extends FormRequest
             'quality_solids_lower' => 'sólidos mínimos',
             'quality_solids_upper' => 'sólidos máximos',
             'is_active' => 'activo',
+            'is_for_sale' => 'se vende',
         ];
     }
 
