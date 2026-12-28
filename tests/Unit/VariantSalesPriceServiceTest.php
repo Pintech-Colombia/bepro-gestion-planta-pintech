@@ -30,9 +30,10 @@ test('applySalesMargin and resolveMarginFromSalesPrice match on exact whole-peso
         ->and($margin)->toBe('20.00');
 });
 
-test('applySalesMargin treats null and empty string as zero margin', function () {
-    expect($this->service->applySalesMargin('100.4000', null))->toBe('100')
-        ->and($this->service->applySalesMargin('100.6000', ''))->toBe('101');
+test('without a margin there is no sales price, but a zero margin is a real one', function () {
+    expect($this->service->applySalesMargin('100.4000', null))->toBeNull()
+        ->and($this->service->applySalesMargin('100.4000', ''))->toBeNull()
+        ->and($this->service->applySalesMargin('100.4000', '0'))->toBe('100');
 });
 
 test('applySalesMargin accepts a float base price', function () {

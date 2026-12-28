@@ -98,6 +98,8 @@ class PriceListService
                     'presentation_label' => $variant->presentation_label,
                     'presentation_value' => $variant->presentation_value,
                     'sales_price' => $variantSalesPrice,
+                    // Con costo y sin precio de venta, lo que falta es el margen: no dice cuánto cuesta.
+                    'is_costed' => $variant->current_price !== null,
                     'available_stock' => $availableStock !== null ? (float) $availableStock : 0.0,
                 ];
 

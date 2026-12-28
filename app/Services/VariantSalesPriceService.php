@@ -45,11 +45,18 @@ class VariantSalesPriceService
         );
     }
 
+    /**
+     * Sin margen (vacío) no hay precio de venta: tomarlo como 0 % ofrecía el producto a su costo sin que nadie lo decidiera.
+     * Un 0 escrito a propósito sí vale.
+     */
     public function applySalesMargin(string|float $basePrice, float|string|null $salesMargin): ?string
     {
+        if ($salesMargin === null || $salesMargin === '') {
+            return null;
+        }
+
         $base = $this->toDecimalString($basePrice, 4);
-        $margin = $salesMargin !== null && $salesMargin !== '' ? (string) $salesMargin : '0';
-        $marginDecimal = $this->calculator->div($margin, '100', 4);
+        $marginDecimal = $this->calculator->div((string) $salesMargin, '100', 4);
         $divisor = $this->calculator->sub('1', $marginDecimal, 4);
 
         if ($this->calculator->cmp($divisor, '0', 4) <= 0) {

@@ -60,7 +60,8 @@ describe('index', function () {
                 ->where('products.data.0.current_cost', '80.0000')
                 ->where('products.data.0.cif_percentage', '15.00')
                 ->where('products.data.0.current_price', '92.0000')
-                ->where('products.data.0.sales_price', 92)
+                // Sin margen no hay precio de venta: a 92 se ofrecería a su costo.
+                ->where('products.data.0.sales_price', null)
                 ->where('can.update_margin', true)
                 ->where('can.view_prices', true)
             );
