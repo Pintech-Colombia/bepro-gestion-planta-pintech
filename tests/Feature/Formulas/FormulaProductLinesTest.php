@@ -489,6 +489,33 @@ it('no deja desactivar una presentación que una fórmula activa usa para costea
     expect(app(DeactivationGuardService::class)->variantBlocker($this->whiteGallon))->toContain('la usa para costear un ingrediente');
 });
 
+it('no deja desactivar un producto que una fórmula activa lleva como ingrediente', function () {
+    $formula = ralWithWhite();
+    $deactivate = fn () => $this->put(route('products.update', $this->white), [
+        'name' => $this->white->name,
+        'category_id' => $this->white->category_id,
+        'unit_of_measure_id' => $this->white->unit_of_measure_id,
+        'reference_kg_per_product_unit' => '4.5',
+        'is_active' => false,
+    ])->assertSessionHasNoErrors();
+
+    $deactivate()->assertInertiaFlash('error', "No se puede desactivar el producto: la fórmula v{$formula->version} de RAL 7016 lo lleva como ingrediente. Cámbiala o desactívala primero.");
+    expect($this->white->fresh()->is_active)->toBeTrue();
+
+    // La fórmula de referencia no se puede desactivar: con su producto inactivo ya no cuenta, o el blanco quedaría atrapado.
+    $this->ral->update(['is_active' => false]);
+
+    $deactivate()->assertRedirect(route('products.index'));
+    expect($this->white->fresh()->is_active)->toBeFalse();
+});
+
+it('la fórmula de un producto inactivo no impide desactivar la presentación con que se costea', function () {
+    ralWithWhite('presentation', $this->whiteGallon->id);
+    $this->ral->update(['is_active' => false]);
+
+    expect(app(DeactivationGuardService::class)->variantBlocker($this->whiteGallon))->toBeNull();
+});
+
 // --- Auditoría ---
 
 it('la auditoría nombra el producto de la línea, y una MP y un producto con el mismo id no se emparejan', function () {

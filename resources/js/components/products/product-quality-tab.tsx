@@ -29,6 +29,8 @@ export type ProductDocumentItem = {
     file_name: string;
     file_size: number;
     version: number;
+    /** La que vuelve a quedar vigente si se elimina esta; nulo si no hay otra. */
+    previous_version: number | null;
     created_at: string;
 };
 
@@ -60,6 +62,10 @@ export function ProductQualityTab({
         if (
             await confirm({
                 title: '¿Eliminar este documento técnico?',
+                description:
+                    document.previous_version !== null
+                        ? `Volverá a quedar vigente la versión ${document.previous_version}, también en la página pública del QR. No se puede deshacer.`
+                        : 'Es la única versión: la página pública del QR dejará de mostrarlo hasta que se suba otro. No se puede deshacer.',
                 confirmLabel: 'Eliminar',
                 destructive: true,
             })

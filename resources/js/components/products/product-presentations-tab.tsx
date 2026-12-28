@@ -23,6 +23,7 @@ import {
 import { useConfirm } from '@/hooks/use-confirm';
 import type { ProductUnit } from '@/lib/product-unit';
 import { unitNoun } from '@/lib/product-unit';
+import { variantPresentationLabel } from '@/lib/variant-label';
 
 type ProductPresentationsTabProps = {
     productId: number;
@@ -158,16 +159,8 @@ export function ProductPresentationsTab({
                     {
                         key: 'presentation',
                         header: 'Presentación',
-                        cell: (variant) => (
-                            <>
-                                {variant.presentation_label}
-                                {variant.unit_of_measure && (
-                                    <span className="text-muted-foreground">
-                                        {` (${variant.unit_of_measure.symbol})`}
-                                    </span>
-                                )}
-                            </>
-                        ),
+                        cell: (variant) =>
+                            variantPresentationLabel(variant, unit?.symbol),
                     },
                     {
                         key: 'code',

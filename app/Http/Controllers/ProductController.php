@@ -331,7 +331,7 @@ class ProductController extends Controller
             'category:id,name',
             'unitOfMeasure:id,name,symbol,to_kg_conversion',
             'variants' => fn ($query) => $query->with(['unitOfMeasure:id,name,symbol', 'packageRawMaterial:id,code,current_price', 'labelRawMaterial:id,code,current_price'])->withExists(ProductVariant::HISTORY_RELATIONS)->orderBy('code'),
-            'productDocuments' => fn ($query) => $query->current()->latest('id'),
+            'productDocuments' => fn ($query) => $query->latest('id'),
         ]);
 
         if ($canViewFormulas) {
@@ -379,12 +379,17 @@ class ProductController extends Controller
                     'unpriced_materials' => $variant->unpricedMaterialCodes(),
                 ] : []),
             ])->all(),
-            'product_documents' => $product->productDocuments->map(fn (ProductDocument $document): array => [
+            'product_documents' => $product->productDocuments->where('is_current', true)->values()->map(fn (ProductDocument $document): array => [
                 'id' => $document->id,
                 'document_type' => $document->document_type->value,
                 'file_name' => $document->file_name,
                 'file_size' => $document->file_size,
                 'version' => $document->version,
+                // La que vuelve a quedar vigente si se elimina esta (`ProductDocumentService::deleteDocument`).
+                'previous_version' => $product->productDocuments
+                    ->where('document_type', $document->document_type)
+                    ->where('is_current', false)
+                    ->max('version'),
                 'created_at' => $document->created_at,
             ])->all(),
             ...($canViewFormulas ? [

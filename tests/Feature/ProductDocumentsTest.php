@@ -14,6 +14,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -200,4 +201,39 @@ test('a document whose original name does not fit the file name column is reject
     ])->assertSessionHasErrors(['document' => 'El nombre del archivo no puede pasar de 255 caracteres.']);
 
     expect(ProductDocument::query()->count())->toBe(0);
+});
+
+test('deleting the current document brings back the previous version of its type', function () {
+    [$user, $product] = createProductDocumentFixture();
+    $this->actingAs($user);
+    $upload = fn (QrDocumentType $type, string $name) => $this->post(route('products.documents.store', $product), [
+        'document_type' => $type->value,
+        'document' => UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n{$name}"),
+    ])->assertSessionHasNoErrors();
+    $current = fn (QrDocumentType $type): ?ProductDocument => ProductDocument::query()
+        ->where('product_id', $product->id)->where('document_type', $type->value)->current()->first();
+
+    $upload(QrDocumentType::SafetyDataSheet, 'seguridad.pdf');
+    $upload(QrDocumentType::TechnicalDataSheet, 'ficha.pdf');
+    $upload(QrDocumentType::TechnicalDataSheet, 'equivocada.pdf');
+
+    // La ficha del producto manda solo las vigentes, con la versión que volvería.
+    $this->get(route('products.show', $product))->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('product.product_documents', 2)
+        ->where('product.product_documents.0.version', 2)
+        ->where('product.product_documents.0.previous_version', 1)
+        ->where('product.product_documents.1.previous_version', null));
+
+    $this->delete(route('products.documents.destroy', $current(QrDocumentType::TechnicalDataSheet)))
+        ->assertInertiaFlash('success', 'Documento eliminado. La versión 1 vuelve a estar vigente.');
+
+    expect($current(QrDocumentType::TechnicalDataSheet)?->file_name)->toBe('ficha.pdf')
+        ->and($current(QrDocumentType::SafetyDataSheet)?->file_name)->toBe('seguridad.pdf');
+
+    // Sin otra versión, el producto se queda sin ese documento.
+    $this->delete(route('products.documents.destroy', $current(QrDocumentType::TechnicalDataSheet)))
+        ->assertInertiaFlash('success', 'Documento del producto eliminado correctamente.');
+
+    expect($current(QrDocumentType::TechnicalDataSheet))->toBeNull()
+        ->and($current(QrDocumentType::SafetyDataSheet))->not->toBeNull();
 });

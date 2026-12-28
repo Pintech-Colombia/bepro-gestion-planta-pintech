@@ -147,10 +147,9 @@ class StoreInventoryMovementRequest extends FormRequest
                     $validator->errors()->add('batch_id', __('El lote seleccionado no pertenece a la bodega indicada.'));
                 }
 
-                // Una salida no puede fecharse antes de que su lote entrara (una entrada a un lote nuevo lo crea con su fecha).
-                if ($this->input('type') === InventoryMovementType::Exit->value) {
-                    $this->validateMovementNotBeforeBatchEntry($validator, $batch->entry_date);
-                }
+                // Ni una salida ni una corrección de entrada pueden fecharse antes de que su lote entrara. Una entrada sin lote
+                // elegido no llega aquí: crea uno nuevo con su fecha.
+                $this->validateMovementNotBeforeBatchEntry($validator, $batch->entry_date);
             },
         ];
     }

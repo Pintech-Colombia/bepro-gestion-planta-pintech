@@ -95,14 +95,13 @@ export function MovementFormBase({
         [filteredBatches, type],
     );
 
-    // Una salida no puede fecharse antes de que su lote entrara (lo valida el servidor). En una entrada no aplica: un lote
-    // nuevo se crea con la fecha del movimiento.
-    const exitBatch =
-        type === 'exit' && form.data.batch_id
-            ? filteredBatches.find((b) => String(b.id) === form.data.batch_id)
-            : undefined;
+    // Un movimiento no puede fecharse antes de que su lote entrara (lo valida el servidor). Sin lote elegido no aplica: una
+    // entrada a un lote nuevo lo crea con la fecha del movimiento.
+    const chosenBatch = form.data.batch_id
+        ? filteredBatches.find((b) => String(b.id) === form.data.batch_id)
+        : undefined;
     const movementDateFloor = useSelectionDateMin({
-        selectedDate: exitBatch?.entry_date,
+        selectedDate: chosenBatch?.entry_date,
         min: movementDateMin,
         value: form.data.movement_date,
         clear: () => form.setData('movement_date', ''),

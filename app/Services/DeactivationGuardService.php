@@ -40,6 +40,16 @@ class DeactivationGuardService
             return __('No se puede desactivar el producto: tiene stock de producto terminado.');
         }
 
+        // Inactivo, ya no se podría editar la fórmula que lo lleva ni crear otra versión con él.
+        $line = $this->formulaLineInUse('product_id', $product->id);
+
+        if ($line !== null) {
+            return __('No se puede desactivar el producto: la fórmula v:version de :product lo lleva como ingrediente. Cámbiala o desactívala primero.', [
+                'version' => $line->formula->version,
+                'product' => $line->formula->product?->name,
+            ]);
+        }
+
         return null;
     }
 
@@ -60,16 +70,12 @@ class DeactivationGuardService
         }
 
         // Una fórmula activa la usa para costear su línea de producto (P14): sin ella, esa fórmula quedaría sin costo.
-        $costingFormula = FormulaDetail::query()
-            ->where('costing_variant_id', $variant->id)
-            ->whereHas('formula', fn ($query) => $query->where('is_active', true))
-            ->with('formula.product:id,name')
-            ->first();
+        $line = $this->formulaLineInUse('costing_variant_id', $variant->id);
 
-        if ($costingFormula !== null) {
+        if ($line !== null) {
             return __('No se puede desactivar la presentación: la fórmula v:version de :product la usa para costear un ingrediente. Cámbiala allí primero.', [
-                'version' => $costingFormula->formula->version,
-                'product' => $costingFormula->formula->product?->name,
+                'version' => $line->formula->version,
+                'product' => $line->formula->product?->name,
             ]);
         }
 
@@ -103,6 +109,22 @@ class DeactivationGuardService
         }
 
         return null;
+    }
+
+    /**
+     * Una línea de fórmula en uso que apunta a ese registro, con su fórmula y su producto; `null` si no hay. En uso =
+     * fórmula activa de un producto activo: la de referencia de un producto inactivo no se puede desactivar, así que
+     * contarla dejaría sus ingredientes activos para siempre.
+     */
+    private function formulaLineInUse(string $column, int $id): ?FormulaDetail
+    {
+        return FormulaDetail::query()
+            ->where($column, $id)
+            ->whereHas('formula', fn ($query) => $query
+                ->where('is_active', true)
+                ->whereHas('product', fn ($product) => $product->where('is_active', true)))
+            ->with('formula.product:id,name')
+            ->first();
     }
 
     /**

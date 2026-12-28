@@ -52,7 +52,7 @@ y es lo correcto, porque el historial lo referencia.
 
 | Entidad | Desactivar / reactivar | Eliminar (solo sin historial) | Se bloquea desactivar si… |
 | --- | --- | --- | --- |
-| Producto | `products.deactivate` (Admin) | `products.delete` (SuperAdmin). Se lleva sus variantes y documentos si tampoco tienen historial | tiene órdenes de producción en curso, o stock de producto terminado en alguna presentación |
+| Producto | `products.deactivate` (Admin) | `products.delete` (SuperAdmin). Se lleva sus variantes y documentos si tampoco tienen historial | tiene órdenes de producción en curso, stock de producto terminado en alguna presentación, o una fórmula activa de otro producto activo lo lleva como ingrediente |
 | Variante (presentación) | `products.manage_variants` (Admin, Producción) | `products.manage_variants` | tiene stock de producto terminado, o una orden en curso la va a envasar. Con historial (lotes, inventario, órdenes, cotizaciones o pedidos) tampoco cambia su contenido (`ProductVariant::HISTORY_RELATIONS`) |
 | Fórmula | `formulas.activate`: activa o desactiva cada versión; varias pueden estar activas (D-FOR1). Con el producto inactivo solo se desactivan | `formulas.delete` (SuperAdmin). Solo una versión sin costos calculados ni órdenes, y nunca la de referencia de precio | es la **referencia de precio** del producto: antes se marca otra con «Usar para el precio». Una orden en curso conserva sus propios detalles y no necesita que su fórmula siga activa |
 | Materia prima | `raw_materials.deactivate` (Admin) — ya implementado | `raw_materials.delete` (SuperAdmin) — ya implementado | tiene lotes con stock — ya implementado. Solo con su botón: «Editar» no desactiva ni reactiva |
@@ -99,7 +99,7 @@ Se retira el `SoftDeletes` que tenían (código muerto: ninguna ruta los borraba
 | Tabla | Regla |
 | --- | --- |
 | `production_order_line_adjustments`, `production_order_packaging_plan` | Solo mientras la orden está en proceso (ya implementado) |
-| `product_documents`, `qr_documents` | Borrado físico **del registro y del archivo**, con auditoría (hoy no auditan: añadir `LogsActivity`) |
+| `product_documents`, `qr_documents` | Borrado físico **del registro y del archivo**, con auditoría. Al eliminar el documento vigente de un producto vuelve a quedar vigente su versión anterior; con el certificado de un lote no, porque la anterior es la que se corrigió |
 | `formula_details` | Se van con su fórmula (cascada) |
 | `qr_codes` | Siguen a su orden: se desactivan (`is_active`), no se eliminan. Se retira `SoftDeletes` |
 
