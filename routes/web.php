@@ -12,6 +12,7 @@ use App\Http\Controllers\Inventory\FinishedInventoryController;
 use App\Http\Controllers\Inventory\FinishedInventoryMovementController;
 use App\Http\Controllers\Inventory\RawMaterialController;
 use App\Http\Controllers\Inventory\RawMaterialKardexExportController;
+use App\Http\Controllers\Inventory\RawMaterialStockExportController;
 use App\Http\Controllers\Inventory\RawMaterialValuationController;
 use App\Http\Controllers\Inventory\WarehouseController;
 use App\Http\Controllers\InventoryMovementController;
@@ -112,6 +113,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('raw-materials/{raw_material}/kardex/export-excel', RawMaterialKardexExportController::class)
         ->middleware('can:'.Permission::InventoryMovementsView->value)
         ->name('raw-materials.kardex.export-excel');
+    // Existencias por lote, para contar la bodega: con los filtros del listado y sin costos.
+    Route::get('raw-materials/stock/export-excel', RawMaterialStockExportController::class)
+        ->middleware('can:'.Permission::RawMaterialsView->value)
+        ->name('raw-materials.stock.export-excel');
     // Inventario valorizado. Además exige `raw_materials.view`, que revisa el request.
     Route::controller(RawMaterialValuationController::class)
         ->prefix('raw-material-valuation')

@@ -34,5 +34,5 @@ yarn-error.log
 .mcp.json
 skills-lock.json
 
-# Sensitive company files
-docs/Produccion enero 2026.xlsx
+# Sensitive company files (the repository is public): no spreadsheet is ever committed
+*.xlsx

@@ -57,6 +57,7 @@ final class RoleRouteMatrix
 
             // Materias primas e inventario.
             'raw-materials.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production),
+            'raw-materials.stock.export-excel' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production),
             'raw-materials.create' => self::only(SystemRole::SuperAdmin, SystemRole::Admin),
             'inventory-movements.index' => self::only(SystemRole::SuperAdmin, SystemRole::Admin, SystemRole::Production, SystemRole::Operator),
             'finished-inventory.index' => $all,

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\AlertType;
 use App\Enums\RawMaterialType;
+use App\Models\Alert;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
@@ -247,4 +249,27 @@ it('rechaza una tolerancia con formato de porcentaje de Excel en vez de cargar 0
         ->assertFailed();
 
     expect(RawMaterialFamily::query()->count())->toBe(0);
+});
+
+it('avisa del stock bajo de una MP que llega sin lotes', function () {
+    $rows = fullTemplateRows();
+    $rows['Materias primas'][] = ['S-8', 'ADITIVO', 'SECANTE', 'kg', '180', '90', 'SI', ''];
+
+    importTemplate(canonicalTemplate($rows))->assertSuccessful();
+
+    $material = RawMaterial::query()->where('code', 'S-8')->sole();
+    expect(Alert::query()->where('type', AlertType::LowStock)->where('is_resolved', false)->pluck('raw_material_id')->all())
+        ->toBe([$material->id])
+        // Una plantilla sin la columna `precio_referencia` sigue cargando.
+        ->and($material->current_price)->toBeNull();
+});
+
+it('rechaza un precio de referencia en una MP que no controla inventario', function () {
+    $rows = fullTemplateRows();
+    $rows['Materias primas'] = [['AGUA', 'ADITIVO', 'AGUA', 'kg', '0', '90', 'NO', '1000', '', '500']];
+    $rows['Lotes iniciales'] = [];
+
+    importTemplate(canonicalTemplate($rows, ['Materias primas' => ['precio_referencia']]))
+        ->expectsOutputToContain('Materias primas, fila 2')
+        ->assertFailed();
 });
