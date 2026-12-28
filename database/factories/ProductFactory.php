@@ -29,11 +29,18 @@ class ProductFactory extends Factory
             'current_price' => 13.00,
             'price_threshold' => 5.00,
             'is_active' => true,
+            'is_for_sale' => true,
         ];
     }
 
     public function inactive(): static
     {
         return $this->state(fn (): array => ['is_active' => false]);
+    }
+
+    /** Uno que solo va dentro de otros productos (una pasta). */
+    public function notForSale(): static
+    {
+        return $this->state(fn (): array => ['is_for_sale' => false]);
     }
 }

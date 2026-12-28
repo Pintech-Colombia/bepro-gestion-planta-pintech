@@ -38,6 +38,7 @@ type Props = {
         quality_solids_lower: number | string | null;
         quality_solids_upper: number | string | null;
         is_active: boolean;
+        is_for_sale: boolean;
     };
     categories: Option[];
     units: (ProductUnit & { id: number })[];
@@ -79,6 +80,7 @@ export default function ProductsEdit({
             quality_solids_lower: toInput(product.quality_solids_lower),
             quality_solids_upper: toInput(product.quality_solids_upper),
             is_active: product.is_active,
+            is_for_sale: product.is_for_sale,
         });
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {

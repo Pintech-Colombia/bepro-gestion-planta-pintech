@@ -122,7 +122,8 @@ Costos es de solo lectura. El precio de venta al cliente no se digita: se calcul
 (`VariantSalesPriceService::applySalesMargin`). **Sin margen no hay precio de venta:** la lista dice «Sin margen» y no se
 puede cotizar; un 0 % escrito a propósito sí vale. Un borrador que ya lleva un producto sin margen o sin precio interno se
 puede ver y exportar, pero no volver a guardar hasta ponérselo. El precio sube o baja automáticamente cuando cambia el
-costo de referencia; las cotizaciones ya creadas conservan su precio.
+costo de referencia; las cotizaciones ya creadas conservan su precio. Un producto que no se vende (`is_for_sale`) no sale en
+la lista; Costos lo sigue mostrando, marcado «No se vende», porque su costo alimenta el de otros productos.
 
 Esto no altera el costo real FIFO del cierre de OP.
 

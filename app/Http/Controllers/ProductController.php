@@ -204,6 +204,7 @@ class ProductController extends Controller
                 // Propiedad física, no costo: viaja sin costs.view.
                 'reference_kg_per_product_unit' => $product->reference_kg_per_product_unit,
                 'is_active' => $product->is_active,
+                'is_for_sale' => $product->is_for_sale,
             ],
             'hasPriceReferenceFormula' => $product->priceReferenceFormula()->exists(),
             'categories' => ProductCategory::query()->selectable([$product->category_id])->select('id', 'name')->orderBy('name')->get(),
@@ -344,6 +345,7 @@ class ProductController extends Controller
             'name' => $product->name,
             'description' => $product->description,
             'is_active' => $product->is_active,
+            'is_for_sale' => $product->is_for_sale,
             'category' => $product->category ? ['name' => $product->category->name] : null,
             'unit_of_measure' => $product->unitOfMeasure?->asProductUnit(),
             'quality_viscosity_lower' => $product->quality_viscosity_lower,

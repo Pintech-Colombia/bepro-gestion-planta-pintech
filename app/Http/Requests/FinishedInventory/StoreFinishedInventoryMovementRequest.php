@@ -102,6 +102,7 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
 
                 $this->validateBatchBelongsToWarehouse($validator, $batch);
                 $this->validateEntryIsForActiveProduct($validator, $batch);
+                $this->validateSaleIsForSellableProduct($validator, $batch);
                 $this->validateDateNotBeforeBatchEntry($validator, $batch);
             },
         ];
@@ -164,7 +165,7 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
         return FinishedProductBatch::query()
             ->with([
                 'stocks' => fn ($q) => $q->where('warehouse_id', $this->idInput('warehouse_id'))->available(),
-                'product:id,is_active',
+                'product:id,is_active,is_for_sale',
                 'productVariant:id,is_active',
             ])
             ->find($batchId);
@@ -204,6 +205,14 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
 
         if ($batch->product?->is_active === false || $batch->productVariant?->is_active === false) {
             $validator->errors()->add('finished_product_batch_id', __('No se puede ingresar stock a un producto o presentación inactivos.'));
+        }
+    }
+
+    /** Un producto que no se vende sale por muestra, deterioro, ajuste o dentro de una OP, nunca por «Venta». */
+    private function validateSaleIsForSellableProduct(Validator $validator, FinishedProductBatch $batch): void
+    {
+        if ($this->selectedReason() === FinishedInventoryMovementReason::Sale && $batch->product?->is_for_sale === false) {
+            $validator->errors()->add('reason', __('Este producto está marcado como que no se vende. Elige otra razón o marca «Se vende» en el producto.'));
         }
     }
 }

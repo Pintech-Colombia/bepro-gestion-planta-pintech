@@ -35,6 +35,7 @@ class CostController extends Controller
                 'cif_percentage',
                 'current_price',
                 'sales_margin',
+                'is_for_sale',
             ])
             ->active()
             ->orderBy('name')
@@ -53,6 +54,7 @@ class CostController extends Controller
                     'cif_percentage' => $product->cif_percentage,
                     'current_price' => $product->current_price,
                     'sales_margin' => $product->sales_margin,
+                    'is_for_sale' => $product->is_for_sale,
                     'sales_price' => $salesPrice !== null ? (int) $salesPrice : null,
                 ];
             });

@@ -10,8 +10,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Las líneas de un pedido (producto, presentación, cantidad y color): las mismas reglas al crearlo y al editar sus
- * líneas. Al editar, los productos y presentaciones que el pedido ya tiene se aceptan aunque estén inactivos, para que
- * un pedido abierto siga su curso (docs/POLITICA_ELIMINACION.md §3.1); al crear no hay ninguno.
+ * líneas. Al editar, los productos y presentaciones que el pedido ya tiene se aceptan aunque estén inactivos o
+ * ya no se vendan, para que un pedido abierto siga su curso (docs/POLITICA_ELIMINACION.md §3.1); al crear no hay ninguno.
  */
 trait SalesOrderItemRules
 {
@@ -31,7 +31,9 @@ trait SalesOrderItemRules
                 'required',
                 'integer',
                 Rule::exists('products', 'id')->where(fn ($query) => $query
+                    // Lo mismo que ofrece el formulario (`Product::scopeSellable`).
                     ->where('is_active', true)
+                    ->where('is_for_sale', true)
                     ->orWhereIn('id', $keptProductIds)),
             ],
             'items.*.product_variant_id' => [

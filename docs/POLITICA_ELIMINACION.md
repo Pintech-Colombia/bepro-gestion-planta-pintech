@@ -74,6 +74,10 @@ orden en curso va a usar. Después ningún selector lo ofrecería y ese valor qu
 **Movimientos de producto terminado:** no se aceptan entradas a un producto o presentación inactivos; las salidas y los
 traslados sí, para poder dar salida a lo que quede.
 
+**«Se vende» no es desactivar:** un producto que solo va dentro de otros (una pasta) sigue activo y se desmarca
+`products.is_for_sale`. Deja de ofrecerse en la lista de precios, las cotizaciones y los pedidos, y no sale por «Venta»; los
+documentos que ya lo tienen conservan su línea, igual que con los inactivos.
+
 **Reactivar** está permitido, con el mismo permiso que desactivar. Única excepción: un producto o una fórmula que lleva como
 ingrediente un producto inactivo, o que se costea con una presentación inactiva. Primero se activa esa pieza; si no, su
 costo y su precio quedarían viejos sin aviso.

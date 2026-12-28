@@ -279,6 +279,7 @@ historial.
 | `quality_solids_lower` | DECIMAL(4,1) | sí |  |
 | `quality_solids_upper` | DECIMAL(4,1) | sí |  |
 | `is_active` | BOOLEAN |  | default `true` |
+| `is_for_sale` | BOOLEAN |  | default `true`. En `false` (una pasta que solo va dentro de otros productos) no sale en la lista de precios ni se cotiza, se pide o sale por «Venta»; sigue en fórmulas, OP, inventario y costos (`Product::scopeSellable`) |
 | `created_at` | TIMESTAMP | sí |  |
 | `updated_at` | TIMESTAMP | sí |  |
 

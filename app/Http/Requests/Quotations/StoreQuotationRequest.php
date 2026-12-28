@@ -104,7 +104,9 @@ class StoreQuotationRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('products', 'id')->where(fn ($query) => $query
+                    // Lo mismo que ofrece el formulario (`Product::scopeSellable`).
                     ->where('is_active', true)
+                    ->where('is_for_sale', true)
                     ->orWhereIn('id', $kept['product_ids'])),
             ],
             'items.*.product_variant_id' => [

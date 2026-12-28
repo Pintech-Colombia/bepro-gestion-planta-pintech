@@ -142,7 +142,7 @@ it('sends only an explicit list of product and variant fields to users without c
         ->get(route('products.show', $this->product))
         ->assertInertia(fn (Assert $page) => $page
             ->where('product', fn ($product) => collect($product)->keys()->sort()->values()->all() === collect([
-                'id', 'name', 'description', 'is_active', 'category', 'unit_of_measure',
+                'id', 'name', 'description', 'is_active', 'is_for_sale', 'category', 'unit_of_measure',
                 'quality_viscosity_lower', 'quality_viscosity_upper', 'quality_fineness_lower', 'quality_fineness_upper',
                 'quality_solids_lower', 'quality_solids_upper', 'reference_kg_per_product_unit', 'variants', 'product_documents',
             ])->sort()->values()->all())

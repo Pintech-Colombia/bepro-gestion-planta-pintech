@@ -227,6 +227,7 @@ return [
         'sales_margin' => 'margen de venta',
         'cif_percentage' => 'porcentaje CIF',
         'price_threshold' => 'umbral de precio',
+        'is_for_sale' => 'se vende',
         'minimum_stock' => 'stock mínimo',
         'alert_days_before_expiry' => 'días de alerta antes de vencer',
         'price_variation_threshold' => 'umbral de variación de precio',
