@@ -17,7 +17,9 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
+use RuntimeException;
 
 use function Pest\Laravel\actingAs;
 
@@ -61,6 +63,44 @@ test('admin can create a product variant', function () {
         'code' => '12345678',
         'presentation_label' => '1 gal',
     ]);
+});
+
+test('a new variant belongs to the product of the URL, not to the one sent', function () {
+    [$user, $product] = setupVariantManagementDependencies();
+    $other = Product::factory()->create();
+
+    actingAs($user)
+        ->post(route('products.variants.store', $product), [
+            'product_id' => $other->id,
+            'code' => '12345678',
+            'presentation_value' => 1,
+            'presentation_label' => '1 gal',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(ProductVariant::query()->where('code', '12345678')->sole()->product_id)->toBe($product->id);
+});
+
+test('a variant whose cost and price cannot be saved is not created', function () {
+    [$user, $product] = setupVariantManagementDependencies();
+    $product->update(['current_cost' => '10']);
+
+    // Su costo y su precio se guardan después de crearla.
+    $createdBeforeFailing = null;
+    ProductVariant::updating(function () use (&$createdBeforeFailing): void {
+        $createdBeforeFailing = ProductVariant::query()->count();
+
+        throw new RuntimeException('falla al guardar el costo');
+    });
+
+    expect(fn () => $this->withoutExceptionHandling()->actingAs($user)->post(route('products.variants.store', $product), [
+        'code' => '12345678',
+        'presentation_value' => 1,
+        'presentation_label' => '1 gal',
+    ]))->toThrow(RuntimeException::class, 'falla al guardar el costo');
+
+    expect($createdBeforeFailing)->toBe(1)
+        ->and(ProductVariant::query()->count())->toBe(0);
 });
 
 test('admin can update a product variant', function () {
@@ -118,6 +158,23 @@ test('the content of a presentation with history does not change, the rest does'
     $stock->delete();
     $edit('5', 'Cuñete')->assertSessionHasNoErrors();
     expect((float) $variant->fresh()->presentation_value)->toBe(5.0);
+});
+
+test('the content does not change if the history appears after the form was validated', function () {
+    [, $product, $uom] = setupVariantManagementDependencies();
+    $created = ProductVariant::factory()->create(['product_id' => $product->id, 'unit_of_measure_id' => $uom->id, 'presentation_value' => 1, 'presentation_label' => '1 gal']);
+
+    // Lo que vio la petición: todavía sin historial. El stock llega después.
+    $validated = ProductVariant::query()->withExists(ProductVariant::HISTORY_RELATIONS)->findOrFail($created->id);
+    expect($validated->contentChangeBlocked('5'))->toBeFalse();
+    FinishedInventory::factory()->create(['product_variant_id' => $created->id]);
+
+    expect(fn () => app(UpdateProductVariantAction::class)->execute($product, $validated, ['presentation_value' => '5', 'presentation_label' => 'Cuñete']))
+        ->toThrow(ValidationException::class, UpdateProductVariantAction::HISTORY_LOCKS_CONTENT_MESSAGE);
+
+    expect($created->fresh())
+        ->presentation_value->toBe('1.0000')
+        ->presentation_label->toBe('1 gal');
 });
 
 test('admin can delete a product variant', function () {

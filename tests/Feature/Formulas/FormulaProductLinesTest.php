@@ -401,6 +401,25 @@ it('cambiar el peso de referencia del blanco recalcula RAL 7016', function () {
     expect($this->ral->fresh()->current_cost)->toBe('44300.0000');
 });
 
+it('editar el peso de referencia o la unidad de un producto encola los que lo llevan en su fórmula', function (?string $weightBefore, Closure $change) {
+    // Sin fórmula propia: con ella la unidad ya no se puede cambiar.
+    $this->third->update(['reference_kg_per_product_unit' => $weightBefore]);
+    formulaWith($this->ral, [['product_id' => $this->third->id, 'costing_basis' => 'bulk', 'quantity' => '1', 'unit_of_measure_id' => $this->kg->id]]);
+    Queue::fake();
+
+    $this->put(route('products.update', $this->third), [
+        ...$this->third->only(['name', 'category_id', 'unit_of_measure_id', 'cif_percentage', 'price_threshold', 'is_active']),
+        ...$change(),
+    ])->assertSessionHasNoErrors();
+
+    Queue::assertPushed(RecalculateProductDependentCosts::class, 1);
+    Queue::assertPushed(RecalculateProductDependentCosts::class, fn (RecalculateProductDependentCosts $job) => $job->productId === $this->third->id);
+})->with([
+    'el peso' => ['4.5', fn () => ['reference_kg_per_product_unit' => '5']],
+    // Sin peso antes ni después: lo único que cambia es la unidad.
+    'la unidad' => [null, fn () => ['unit_of_measure_id' => test()->kg->id]],
+]);
+
 it('un cambio en el envase de la presentación con que se costea el blanco llega a RAL 7016', function (Closure $change) {
     $container = fn (string $price): RawMaterial => RawMaterial::factory()->create([
         'category_id' => RawMaterialCategory::factory()->container(),
@@ -437,6 +456,22 @@ it('si una línea no se puede costear, el producto conserva su costo', function 
     app(ProductionCostRecalculationService::class)->recalculateForProductOrLog($this->ral->id);
 
     expect($this->ral->fresh()->current_cost)->toBe('47000.0000');
+});
+
+it('si una línea no se puede costear, el CIF nuevo se guarda igual y el precio sale del costo que ya tiene', function () {
+    ralWithWhite();
+    $this->white->update(['reference_kg_per_product_unit' => null]);
+
+    $this->put(route('products.update', $this->ral), [
+        ...$this->ral->only(['name', 'category_id', 'unit_of_measure_id', 'price_threshold', 'is_active']),
+        'cif_percentage' => '30',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('products.index'));
+
+    // 47.000 × 1,30.
+    expect($this->ral->fresh())
+        ->cif_percentage->toBe('30.00')
+        ->current_cost->toBe('47000.0000')
+        ->current_price->toBe('61100.0000');
 });
 
 // --- Bloqueos ---

@@ -280,8 +280,9 @@ it('costea la presentación con su envase y su etiqueta al guardarla, sin tocar 
         'label_raw_material_id' => $this->label->id,
     ])->assertSessionHasNoErrors();
 
-    // Granel del producto: 10.000 por galón. 10.000 × 5 + 2.000 + 300.
+    // Granel del producto: 10.000 por galón. 10.000 × 5 + 2.000 + 300; × 1,10 de CIF = 57.530.
     expect(ProductVariant::query()->where('code', '44444444')->sole()->current_cost)->toBe('52300.0000')
+        ->and(ProductVariant::query()->where('code', '44444444')->sole()->current_price)->toBe('57530.0000')
         ->and(ProductionCost::query()->where('product_id', $this->product->id)->exists())->toBeFalse();
 });
 
@@ -566,6 +567,30 @@ it('al cambiar el CIF de un producto sin fórmula recalcula su precio y el de su
         ->current_cost->toBe('12300.0000')
         ->current_price->toBe('14760.0000');
 });
+
+it('sin fórmula, un cambio de CIF o de umbral mueve los precios aunque la variación no llegue al umbral', function (string $cif, string $threshold, string $productPrice, string $variantPrice) {
+    // Precios 1 % por debajo de lo que da su costo con el CIF del 10 %.
+    $this->product->update(['price_threshold' => '5', 'current_price' => '10890']);
+    $this->variant->update(['current_cost' => '12300', 'current_price' => '13394.7']);
+
+    $this->put(route('products.update', $this->product), [
+        'name' => $this->product->name,
+        'category_id' => $this->product->category_id,
+        'unit_of_measure_id' => $this->product->unit_of_measure_id,
+        'cif_percentage' => $cif,
+        'price_threshold' => $threshold,
+    ])->assertSessionHasNoErrors();
+
+    expect($this->product->fresh())
+        ->current_cost->toBe('10000.0000')
+        ->current_price->toBe($productPrice)
+        ->and($this->variant->fresh())
+        ->current_cost->toBe('12300.0000')
+        ->current_price->toBe($variantPrice);
+})->with([
+    'cambia el CIF' => ['11', '5', '11100.0000', '13653.0000'],
+    'cambia el umbral' => ['10', '8', '11000.0000', '13530.0000'],
+]);
 
 it('sin CIF no calcula precio, ni en el producto sin fórmula ni en sus presentaciones', function () {
     // El formulario exige el CIF, pero la columna lo admite vacío. Antes el controlador lo tomaba como 0 y fijaba el
