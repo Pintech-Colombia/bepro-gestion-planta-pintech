@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Quotations;
 
 use App\Enums\NumberType;
 use App\Models\ProductVariant;
+use App\Services\DecimalCalculator;
+use App\Services\VariantSalesPriceService;
 
 /**
  * Precios de la cotización (PR 4b de la auditoría 3.6). Lo que ve el cliente es lo que se guarda: el precio unitario va

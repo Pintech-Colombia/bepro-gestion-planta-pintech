@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Actions\SalesOrders\CreateSalesOrderAction;
-use App\Enums\NumberType;
 use App\Enums\QuotationStatus;
-use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\SalesOrder;
 use App\Models\User;
+use App\Services\Quotations\QuotationLineBuilder;
 use App\Support\LinePairing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 class QuotationService
 {
     public function __construct(
-        private readonly QuotationPricingService $pricingService,
+        private readonly QuotationLineBuilder $lineBuilder,
         private readonly TimezoneService $timezone,
         private readonly DecimalCalculator $calculator,
         private readonly CreateSalesOrderAction $createSalesOrder,
@@ -33,7 +32,7 @@ class QuotationService
     {
         return DB::transaction(function () use ($data, $user): Quotation {
             $ivaPercentage = isset($data['iva_percentage']) ? (string) $data['iva_percentage'] : '19';
-            ['items' => $preparedItems, 'totals' => $totals] = $this->price($data['items'] ?? [], $ivaPercentage);
+            ['items' => $preparedItems, 'totals' => $totals] = $this->lineBuilder->price($data['items'] ?? [], $ivaPercentage);
 
             $quotation = Quotation::create([
                 'client_id' => $data['client_id'],
@@ -84,7 +83,7 @@ class QuotationService
             }
 
             $ivaPercentage = isset($data['iva_percentage']) ? (string) $data['iva_percentage'] : '19';
-            ['items' => $preparedItems, 'totals' => $totals] = $this->price(
+            ['items' => $preparedItems, 'totals' => $totals] = $this->lineBuilder->price(
                 $data['items'] ?? [],
                 $ivaPercentage,
                 $lockedQuotation->keptRecords()['variant_ids'],
@@ -187,7 +186,7 @@ class QuotationService
     }
 
     /**
-     * @param  array<string, mixed>  $item  una línea de `prepareItems`
+     * @param  array<string, mixed>  $item  una línea de `QuotationLineBuilder::price`
      * @return array<string, mixed>
      */
     private function itemAttributes(array $item, int $index): array
@@ -234,125 +233,6 @@ class QuotationService
 
             return $lockedQuotation->fresh();
         });
-    }
-
-    /**
-     * Vista previa del formulario: los mismos precios y totales que se guardarían, sin guardar nada. El front no calcula
-     * dinero; muestra lo que devuelve este método (PR 4b de la auditoría 3.6).
-     *
-     * @param  array<int, array<string, mixed>>  $items
-     * @param  array<int, int>  $keptVariantIds
-     * @return array{items: array<int, array{list_unit_price: string, price_adjustment_pct: string, unit_price: string, subtotal: string}>, totals: array{subtotal: string, iva_amount: string, total: string}}
-     */
-    public function previewPricing(array $items, string $ivaPercentage, array $keptVariantIds = []): array
-    {
-        ['items' => $prepared, 'totals' => $totals] = $this->price($items, $ivaPercentage, $keptVariantIds);
-
-        return [
-            'items' => array_map(fn (array $item): array => [
-                'list_unit_price' => $item['list_unit_price'],
-                'price_adjustment_pct' => $item['price_adjustment_pct'],
-                'unit_price' => $item['unit_price'],
-                'subtotal' => $item['subtotal'],
-            ], $prepared),
-            'totals' => $totals,
-        ];
-    }
-
-    /**
-     * Precios de las líneas y totales del documento, comprobando que quepan en sus columnas (COT-02): una cantidad o un
-     * precio enormes dan un error de validación y no un 500 al guardar en PostgreSQL.
-     *
-     * @param  array<int, array<string, mixed>>  $items
-     * @param  array<int, int>  $keptVariantIds
-     * @return array{items: array<int, array<string, mixed>>, totals: array{subtotal: string, iva_amount: string, total: string}}
-     */
-    private function price(array $items, string $ivaPercentage, array $keptVariantIds = []): array
-    {
-        $prepared = $this->prepareItems($items, $keptVariantIds);
-        $totals = $this->pricingService->calculateQuotationTotals($prepared, $ivaPercentage);
-
-        foreach ($prepared as $index => $item) {
-            NumberType::Money->ensureFits(
-                $item['subtotal'],
-                "items.{$index}.quantity",
-                __('El subtotal de esta línea es demasiado grande. Revisa la cantidad y el precio.'),
-            );
-        }
-
-        NumberType::Money->ensureFits(
-            $totals['total'],
-            'items',
-            __('El total de la cotización es demasiado grande. Revisa las cantidades y los precios.'),
-        );
-
-        return ['items' => $prepared, 'totals' => $totals];
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $items
-     * @param  array<int, int>  $keptVariantIds  Presentaciones que la cotización ya tenía: válidas aunque estén inactivas.
-     * @return array<int, array<string, mixed>>
-     */
-    private function prepareItems(array $items, array $keptVariantIds = []): array
-    {
-        $variantIds = array_unique(array_map(
-            fn (array $item): int => (int) $item['product_variant_id'],
-            $items
-        ));
-
-        $variants = ProductVariant::query()
-            ->with('product:id,description,name,sales_margin')
-            ->whereIn('id', $variantIds)
-            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $keptVariantIds))
-            ->get()
-            ->keyBy('id');
-
-        $prepared = [];
-
-        foreach ($items as $item) {
-            $variant = $variants->get((int) $item['product_variant_id']);
-
-            if ($variant === null || $variant->product_id !== (int) $item['product_id']) {
-                throw ValidationException::withMessages([
-                    'items' => __('Una o más presentaciones no son válidas para el producto seleccionado.'),
-                ]);
-            }
-
-            $listUnitPrice = $this->pricingService->resolveListUnitPrice($variant);
-
-            if ($listUnitPrice === null) {
-                $message = $variant->current_price === null
-                    ? __('El producto :name no tiene precio de venta configurado.', ['name' => $variant->display_name])
-                    : __('El producto :name no tiene margen de venta. Pide a un administrador que lo ponga en la lista de precios.', ['name' => $variant->display_name]);
-
-                throw ValidationException::withMessages(['items' => $message]);
-            }
-
-            $pricing = $this->pricingService->resolveItemPricing(
-                $listUnitPrice,
-                isset($item['price_adjustment_pct']) ? (string) $item['price_adjustment_pct'] : null,
-                isset($item['unit_price']) ? (string) $item['unit_price'] : null,
-            );
-
-            $quantity = (string) $item['quantity'];
-            $subtotal = $this->pricingService->calculateLineSubtotal($quantity, $pricing['unit_price']);
-
-            $prepared[] = [
-                'product_id' => (int) $item['product_id'],
-                'product_variant_id' => (int) $item['product_variant_id'],
-                'type' => $item['type'] ?? null,
-                'description' => $item['description'] ?? $variant->product?->description ?? $variant->product?->name,
-                'color' => $item['color'] ?? null,
-                'quantity' => $quantity,
-                'list_unit_price' => $pricing['list_unit_price'],
-                'price_adjustment_pct' => $pricing['price_adjustment_pct'],
-                'unit_price' => $pricing['unit_price'],
-                'subtotal' => $subtotal,
-            ];
-        }
-
-        return $prepared;
     }
 
     /**
@@ -428,43 +308,5 @@ class QuotationService
         // Igual que el lote de la OP: subir el número inicial surte efecto aunque ya existan cotizaciones (por ejemplo,
         // de prueba), y bajarlo nunca repite un número.
         return $lastNumber === null ? $startNumber : max((int) $lastNumber + 1, $startNumber);
-    }
-
-    /**
-     * Catálogo del formulario: productos y presentaciones activos, más los que la cotización ya usa al editarla.
-     *
-     * @param  array{client_id: int|null, product_ids: array<int, int>, variant_ids: array<int, int>}|null  $kept
-     * @return array<int, array<string, mixed>>
-     */
-    public function catalogProducts(?array $kept = null): array
-    {
-        $keptProductIds = $kept['product_ids'] ?? [];
-        $keptVariantIds = $kept['variant_ids'] ?? [];
-
-        return Product::query()
-            ->with([
-                'variants' => fn ($query) => $query
-                    ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keptVariantIds))
-                    ->orderedByPresentation(),
-            ])
-            ->where(fn ($query) => $query->sellable()->orWhereIn('id', $keptProductIds))
-            ->orderBy('name')
-            ->get(['id', 'name', 'description', 'sales_margin'])
-            ->map(fn (Product $product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'description' => $product->description,
-                'variants' => $product->variants->map(function (ProductVariant $variant) {
-                    $listPrice = $this->pricingService->resolveListUnitPrice($variant);
-
-                    return [
-                        'id' => $variant->id,
-                        'presentation_label' => $variant->presentation_label,
-                        'presentation_value' => $variant->presentation_value,
-                        'sales_price' => $listPrice !== null ? (float) $listPrice : null,
-                    ];
-                }),
-            ])
-            ->all();
     }
 }
