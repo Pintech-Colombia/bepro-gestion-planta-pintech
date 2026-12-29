@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Actions\Quotations\ConvertQuotationToOrderAction;
 use App\Actions\Quotations\UpdateQuotationAction;
+use App\Actions\Quotations\UpdateQuotationStatusAction;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\QuotationItemType;
@@ -20,7 +22,6 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Services\Quotations\QuotationPdfData;
 use App\Services\Quotations\QuotationPdfRenderer;
-use App\Services\QuotationService;
 use App\Services\VariantSalesPriceService;
 use App\Support\EnumOptions;
 use App\Support\ImageDataUri;
@@ -733,14 +734,14 @@ it('fails validation when client is inactive', function () {
         ->assertInvalid(['client_id']);
 });
 
-it('allows updating quotation status via service', function () {
+it('allows updating quotation status via action', function () {
     $quotation = Quotation::factory()->create([
         'client_id' => $this->client->id,
         'created_by' => $this->comercialUser->id,
         'status' => QuotationStatus::Draft,
     ]);
 
-    app(QuotationService::class)->updateStatus($quotation, QuotationStatus::Sent);
+    app(UpdateQuotationStatusAction::class)->execute($quotation, QuotationStatus::Sent);
 
     expect($quotation->fresh()->status)->toBe(QuotationStatus::Sent);
 });
@@ -761,7 +762,7 @@ it('prevents changing status of converted quotation', function () {
         ])
         ->assertForbidden();
 
-    expect(fn () => app(QuotationService::class)->updateStatus($quotation, QuotationStatus::Sent))
+    expect(fn () => app(UpdateQuotationStatusAction::class)->execute($quotation, QuotationStatus::Sent))
         ->toThrow(ValidationException::class);
 
     expect($quotation->fresh()->status)->toBe(QuotationStatus::Accepted);
@@ -805,7 +806,7 @@ it('rejects invalid quotation status transitions with a 422 status error', funct
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['status']);
 
-    expect(fn () => app(QuotationService::class)->updateStatus($quotation, $to))
+    expect(fn () => app(UpdateQuotationStatusAction::class)->execute($quotation, $to))
         ->toThrow(ValidationException::class);
 
     expect($quotation->fresh()->status)->toBe($from);
@@ -966,6 +967,36 @@ it('prevents double conversion', function () {
             'required_date' => now()->addDays(5)->format('Y-m-d'),
         ])
         ->assertForbidden();
+});
+
+it('does not convert again a quotation that someone else converted meanwhile', function () {
+    $quotation = Quotation::factory()->create([
+        'client_id' => $this->client->id,
+        'created_by' => $this->comercialUser->id,
+        'status' => QuotationStatus::Accepted,
+    ]);
+    $quotation->items()->create([
+        'product_id' => $this->product->id,
+        'product_variant_id' => $this->variant->id,
+        'quantity' => 1,
+        'list_unit_price' => 83940,
+        'price_adjustment_pct' => 0,
+        'unit_price' => 83940,
+        'subtotal' => 83940,
+        'sort_order' => 1,
+    ]);
+    $data = ['priority' => 'high', 'required_date' => now()->addDays(5)->format('Y-m-d'), 'shipping_address' => 'Calle 1 # 2-3, Cali'];
+    // Las dos personas la leyeron aceptada y sin convertir; la segunda llega cuando la primera ya terminó. Por la ruta no se
+    // ve: la policy responde 403 antes de llegar a la revisión con la fila bloqueada.
+    $stale = Quotation::query()->findOrFail($quotation->id);
+
+    $order = app(ConvertQuotationToOrderAction::class)->execute($quotation, $data, $this->comercialUser);
+
+    expect(fn () => app(ConvertQuotationToOrderAction::class)->execute($stale, $data, $this->comercialUser))
+        ->toThrow(ValidationException::class, 'Esta cotización ya fue convertida en un pedido.');
+
+    expect(SalesOrder::query()->pluck('id')->all())->toBe([$order->id])
+        ->and($quotation->fresh()->convert_to_order_id)->toBe($order->id);
 });
 
 it('prevents other comercial from converting quotation', function () {

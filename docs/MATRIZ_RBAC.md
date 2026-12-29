@@ -190,7 +190,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 | Orden en `pending_review`: **solo quien puede revisar** (`complete`) sigue operando | Hoy: `hasRole('operador')` → se reescribe sin rol |
 | Orden: agregar o quitar un saldo de PT en `pending` o `in_progress`; en `pending_review`, solo quien puede revisar (§8.9) | `ProductionOrderPolicy::planRemnant` |
 | Orden: toda escritura en una orden abierta bloquea la fila y vuelve a evaluar la habilidad con el estado bloqueado (el estado pudo cambiar mientras esperaba) | `ProductionOrderLock` |
-| Pedido: todo pedido nace «Por aprobar» (`pending_approval`), también el que viene de una cotización | `SalesOrderController::store`, `QuotationService::convertToOrder` |
+| Pedido: todo pedido nace «Por aprobar» (`pending_approval`), también el que viene de una cotización | `SalesOrderController::store`, `ConvertQuotationToOrderAction` |
 | Pedido: `edit` en «Por aprobar», «Retenido» o «Pendiente»; las transiciones de estado siguen `SalesOrderStatus::nextTransitions()` («Por aprobar» no tiene ninguna; «Retenido» solo pasa a cancelado, y solo con `sales_orders.approve`) | `SalesOrderPolicy::update/updateStatus`, `UpdateSalesOrderStatusRequest` |
 | Pedido: aprobar en «Por aprobar» o «Retenido»; retener solo en «Por aprobar» (con motivo). Aprobar un retenido conserva los datos de la retención | `SalesOrderPolicy::approve/hold` |
 | Pedido: aprobar parcial parte el pedido: lo no aprobado pasa a un pedido nuevo retenido, enlazado al original (mismo cliente y creador, la nota como motivo). Exige al menos una unidad aprobada y al menos una que pase al resto | `ApproveSalesOrderAction`, `SplitSalesOrderRemainder` |

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Actions\Quotations;
 
 use App\Actions\SalesOrders\CreateSalesOrderAction;
 use App\Enums\QuotationStatus;
@@ -13,40 +13,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-class QuotationService
+class ConvertQuotationToOrderAction
 {
     public function __construct(
         private readonly CreateSalesOrderAction $createSalesOrder,
     ) {}
-
-    public function updateStatus(Quotation $quotation, QuotationStatus $status): Quotation
-    {
-        return DB::transaction(function () use ($quotation, $status): Quotation {
-            $lockedQuotation = Quotation::query()->where('id', $quotation->id)->lockForUpdate()->first();
-
-            if ($lockedQuotation === null) {
-                throw ValidationException::withMessages([
-                    'status' => __('La cotización ya no existe.'),
-                ]);
-            }
-
-            if ($lockedQuotation->convert_to_order_id !== null) {
-                throw ValidationException::withMessages([
-                    'status' => __('No se puede cambiar el estado de una cotización convertida en pedido.'),
-                ]);
-            }
-
-            if (! $lockedQuotation->status->canTransitionTo($status)) {
-                throw ValidationException::withMessages([
-                    'status' => __('La transición de estado no es válida.'),
-                ]);
-            }
-
-            $lockedQuotation->update(['status' => $status]);
-
-            return $lockedQuotation->fresh();
-        });
-    }
 
     /**
      * Convierte la cotización aceptada en un pedido con CreateSalesOrderAction, la misma que crea un pedido directo: nace
@@ -56,7 +27,7 @@ class QuotationService
      *
      * @param  array<string, mixed>  $data
      */
-    public function convertToOrder(Quotation $quotation, array $data, ?User $actor = null): SalesOrder
+    public function execute(Quotation $quotation, array $data, ?User $actor = null): SalesOrder
     {
         return DB::transaction(function () use ($quotation, $data, $actor): SalesOrder {
             $lockedQuotation = Quotation::query()->where('id', $quotation->id)->lockForUpdate()->first();

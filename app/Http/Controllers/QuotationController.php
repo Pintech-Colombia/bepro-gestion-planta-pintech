@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\Quotations\ConvertQuotationToOrderAction;
 use App\Actions\Quotations\CreateQuotationAction;
 use App\Actions\Quotations\UpdateQuotationAction;
+use App\Actions\Quotations\UpdateQuotationStatusAction;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\QuotationItemType;
@@ -25,7 +27,6 @@ use App\Models\User;
 use App\Services\Quotations\QuotationLineBuilder;
 use App\Services\Quotations\QuotationPdfRenderer;
 use App\Services\Quotations\QuotationProductCatalog;
-use App\Services\QuotationService;
 use App\Support\EnumOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -38,7 +39,8 @@ class QuotationController extends Controller
     public function __construct(
         private readonly CreateQuotationAction $createQuotation,
         private readonly UpdateQuotationAction $updateQuotation,
-        private readonly QuotationService $quotationService,
+        private readonly UpdateQuotationStatusAction $updateQuotationStatus,
+        private readonly ConvertQuotationToOrderAction $convertQuotationToOrder,
         private readonly QuotationLineBuilder $lineBuilder,
         private readonly QuotationProductCatalog $productCatalog,
         private readonly QuotationPdfRenderer $quotationPdfRenderer,
@@ -196,7 +198,7 @@ class QuotationController extends Controller
     public function updateStatus(UpdateQuotationStatusRequest $request, Quotation $quotation): RedirectResponse
     {
         $status = QuotationStatus::from($request->validated('status'));
-        $this->quotationService->updateStatus($quotation, $status);
+        $this->updateQuotationStatus->execute($quotation, $status);
 
         Inertia::flash('success', __('Estado de la cotización actualizado.'));
 
@@ -205,7 +207,7 @@ class QuotationController extends Controller
 
     public function convertToOrder(ConvertQuotationToOrderRequest $request, Quotation $quotation): RedirectResponse
     {
-        $order = $this->quotationService->convertToOrder(
+        $order = $this->convertQuotationToOrder->execute(
             $quotation,
             $request->validated(),
             $request->user(),

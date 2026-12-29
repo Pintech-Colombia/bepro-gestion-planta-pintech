@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Quotations\ConvertQuotationToOrderAction;
 use App\Actions\SalesOrders\HoldSalesOrderAction;
 use App\Enums\Permission;
 use App\Enums\QuotationStatus;
@@ -12,6 +13,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
+use App\Models\QuotationItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\UnitOfMeasure;
@@ -183,6 +185,39 @@ it('crea por aprobar el pedido que viene de una cotización y avisa a la coordin
         ->and(Activity::query()->where('subject_type', SalesOrderItem::class)->count())->toBe(0);
 });
 
+it('no deja nada si la conversión falla al marcar la cotización, con el pedido ya creado', function () {
+    $variant = approvalTestVariant();
+    $quotation = Quotation::factory()->create(['created_by' => $this->commercial->id, 'status' => QuotationStatus::Accepted]);
+    QuotationItem::factory()->create([
+        'quotation_id' => $quotation->id,
+        'product_id' => $variant->product_id,
+        'product_variant_id' => $variant->id,
+    ]);
+
+    // Marcar la cotización es lo último que hace la conversión: CreateSalesOrderAction ya terminó, con su propia transacción.
+    // Lo que se prueba es la de afuera.
+    $createdBeforeFailing = null;
+    Quotation::updating(function () use (&$createdBeforeFailing): void {
+        $createdBeforeFailing = [SalesOrder::query()->count(), SalesOrderItem::query()->count()];
+
+        throw new RuntimeException('falla al marcar la cotización');
+    });
+
+    expect(fn () => app(ConvertQuotationToOrderAction::class)->execute($quotation, [
+        'priority' => 'high',
+        'required_date' => plantToday(),
+        'shipping_address' => 'Calle 1 # 2-3, Cali',
+    ], $this->commercial))->toThrow(RuntimeException::class, 'falla al marcar la cotización');
+
+    expect($createdBeforeFailing)->toBe([1, 1])
+        ->and(SalesOrder::query()->count())->toBe(0)
+        ->and(SalesOrderItem::query()->count())->toBe(0)
+        ->and(notifiedUserIds(SalesOrderAwaitingApproval::class))->toBe([])
+        ->and($quotation->fresh())
+        ->status->toBe(QuotationStatus::Accepted)
+        ->convert_to_order_id->toBeNull();
+});
+
 it('nace por aprobar también si se inserta sin estado (default de la columna)', function () {
     $order = orderFor($this->commercial, SalesOrderStatus::Pending);
     DB::table('sales_orders')->insert([
@@ -305,7 +340,7 @@ it('retiene un pedido y avisa solo a quien lo creó', function () {
 it('avisa de la retención al creador de la cotización, no a quien la convirtió', function () {
     $quotationAuthor = userWithRole(SystemRole::Commercial);
     $quotation = Quotation::factory()->create(['created_by' => $quotationAuthor->id, 'status' => QuotationStatus::Accepted]);
-    // Como en convertToOrder: el pedido convertido figura a nombre del creador de la cotización.
+    // Como en ConvertQuotationToOrderAction: el pedido convertido figura a nombre del creador de la cotización.
     $order = orderFor($quotationAuthor, SalesOrderStatus::PendingApproval, ['quotation_id' => $quotation->id]);
 
     $this->actingAs($this->coordinator)
