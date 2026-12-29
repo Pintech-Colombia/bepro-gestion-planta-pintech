@@ -160,6 +160,35 @@ it('filters by product_id and returns product_name in filters prop', function ()
     );
 });
 
+it('never shows the stock of an inactive warehouse nor an empty row, whatever the filter', function (Closure $filters, Closure $hide): void {
+    actingAs($this->admin);
+    $ids = fn (): array => array_column(
+        get(route('finished-inventory.index', $filters()))->assertOk()->viewData('page')['props']['inventory']['data'],
+        'id',
+    );
+
+    // Primero aparece: el filtro sí coincide, y lo que oculta la fila es la bodega o la cantidad.
+    expect($ids())->toContain($this->inventoryA->id);
+    $hide();
+    expect($ids())->not->toContain($this->inventoryA->id);
+})->with([
+    'no filter' => [fn (): array => []],
+    'its warehouse' => [fn (): array => ['warehouse_id' => test()->warehouseA->id]],
+    'its product' => [fn (): array => ['product_id' => test()->productA->id]],
+    'its name' => [fn (): array => ['search' => 'Barniz']],
+])->with([
+    'inactive warehouse' => [fn () => test()->warehouseA->update(['is_active' => false])],
+    'empty row' => [fn () => test()->inventoryA->update(['quantity' => 0])],
+]);
+
+it('returns only the validated filters, and product_name is null without a product', function (): void {
+    actingAs($this->admin);
+
+    get(route('finished-inventory.index', ['search' => 'Barniz', 'foo' => 'bar']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('filters', ['search' => 'Barniz', 'product_name' => null]));
+});
+
 it('combines search and warehouse_id', function (): void {
     actingAs($this->admin);
 

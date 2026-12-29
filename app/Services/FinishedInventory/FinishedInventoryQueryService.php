@@ -2,11 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\FinishedInventory;
 
 use App\Enums\Permission;
-use App\Filters\FinishedInventoryFilter;
-use App\Http\Requests\Inventory\IndexFinishedInventoryRequest;
 use App\Models\FinishedInventory;
 use App\Models\FinishedProductBatch;
 use App\Models\Product;
@@ -20,10 +18,13 @@ class FinishedInventoryQueryService
     /**
      * Las existencias de todas las bodegas activas: cuánto hay y dónde no depende de las bodegas asignadas, que solo limitan
      * los movimientos (docs/MATRIZ_RBAC.md §4).
+     *
+     * @param  Builder<FinishedInventory>|null  $finishedInventory  Las existencias ya filtradas; sin ella, todas.
+     * @return Builder<FinishedInventory>
      */
-    private function stockQuery(): Builder
+    private function stockQuery(?Builder $finishedInventory = null): Builder
     {
-        return FinishedInventory::query()->whereIn('warehouse_id', Warehouse::query()->active()->select('id'));
+        return ($finishedInventory ?? FinishedInventory::query())->whereIn('warehouse_id', Warehouse::query()->active()->select('id'));
     }
 
     /**
@@ -49,11 +50,13 @@ class FinishedInventoryQueryService
     }
 
     /**
+     * @param  Builder<FinishedInventory>  $finishedInventory  Las existencias ya filtradas.
+     * @param  array<string, mixed>  $filters  Lo validado: solo para devolverlo a la pantalla, no filtra.
      * @return array<string, mixed>
      */
-    public function buildIndexData(User $user, IndexFinishedInventoryRequest $request): array
+    public function buildIndexData(User $user, Builder $finishedInventory, array $filters): array
     {
-        $baseQuery = $this->stockQuery()
+        $query = $this->stockQuery($finishedInventory)
             ->where('quantity', '>', 0)
             ->with([
                 'product:id,name,category_id,unit_of_measure_id',
@@ -63,8 +66,6 @@ class FinishedInventoryQueryService
                 'warehouse:id,name,city,type',
             ])
             ->latest('id');
-
-        $query = (new FinishedInventoryFilter($request))->apply($baseQuery);
 
         // El costo de traslado solo con costs.view (docs/MATRIZ_RBAC.md, principio 1); la OP enlaza solo con
         // production_orders.view.
@@ -112,12 +113,12 @@ class FinishedInventoryQueryService
             ->map(fn (Warehouse $warehouse): array => ['value' => (string) $warehouse->id, 'label' => $warehouse->name])
             ->all();
 
-        $productId = $request->validated('product_id');
+        $productId = $filters['product_id'] ?? null;
 
         return [
             'inventory' => $inventory,
             'warehouseOptions' => $warehouseOptions,
-            'filters' => array_merge($request->validated(), [
+            'filters' => array_merge($filters, [
                 'product_name' => $productId !== null ? Product::query()->whereKey($productId)->value('name') : null,
             ]),
             // El producto enlaza a su detalle, que pide otro permiso: sin él, el nombre queda como texto.

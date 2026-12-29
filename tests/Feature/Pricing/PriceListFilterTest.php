@@ -159,6 +159,33 @@ it('does not find a product by an inactive presentation, but still does by its n
     'product name' => ['Laca', 1],
 ]);
 
+it('never finds an inactive product nor one that is not for sale, whatever the search matches', function (string $search, array $hidden): void {
+    actingAs($this->admin);
+    $found = fn (int $count) => get(route('prices.index', ['search' => $search]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('products.data', $count));
+
+    // Primero aparece: la búsqueda sí coincide, y lo que lo oculta es el estado del producto.
+    $found(1);
+    $this->productB->update($hidden);
+    $found(0);
+})->with([
+    'name' => ['Laca'],
+    'variant code' => ['var-acrylic'],
+    'presentation' => ['Cubeta'],
+])->with([
+    'inactive' => [['is_active' => false]],
+    'not for sale' => [['is_for_sale' => false]],
+]);
+
+it('returns only the validated filters', function (): void {
+    actingAs($this->admin);
+
+    get(route('prices.index', ['search' => 'Esmalte', 'other' => 'ignored']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('filters', ['search' => 'Esmalte']));
+});
+
 it('preserves query string in pagination links', function (): void {
     actingAs($this->admin);
 

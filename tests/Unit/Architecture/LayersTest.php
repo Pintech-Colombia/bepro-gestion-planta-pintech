@@ -10,9 +10,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Models\InventoryMovement;
 use App\Services\AlertService;
 use App\Services\DecimalCalculator;
-use App\Services\FinishedInventoryQueryService;
 use App\Services\PaintDevelopmentRequestService;
-use App\Services\PriceListService;
 use App\Services\Production\ProductionOrderCostSummary;
 use App\Services\Production\ProductionOrderLock;
 use App\Services\TimezoneService;
@@ -30,11 +28,6 @@ use Illuminate\Support\Facades\Session;
 
 const SERVICES_CALLING_ACTIONS = [
     ProductionOrderCostSummary::class,
-];
-
-const SERVICES_USING_HTTP = [
-    PriceListService::class,
-    FinishedInventoryQueryService::class,
 ];
 
 const CLASSES_READING_REQUEST = [
@@ -75,8 +68,7 @@ arch('un Service no llama Actions')
 
 arch('un Service no depende de la capa HTTP')
     ->expect('App\Services')
-    ->not->toUse('App\Http')
-    ->ignoring(SERVICES_USING_HTTP);
+    ->not->toUse('App\Http');
 
 arch('una Action no depende de la capa HTTP')
     ->expect('App\Actions')
@@ -132,7 +124,6 @@ test('una excepción que ya no hace falta sale de su lista', function (string $c
 })->with(function (): iterable {
     $lists = [
         'llama Actions' => [SERVICES_CALLING_ACTIONS, '/^use App\\\\Actions\\\\/m'],
-        'usa HTTP' => [SERVICES_USING_HTTP, '/^use App\\\\Http\\\\/m'],
         'lee la petición' => [CLASSES_READING_REQUEST, '/(?<![\w>:$\\\\])(request|auth|session)\(/'],
         'abre transacciones' => [CONTROLLERS_OPENING_TRANSACTIONS, '/\bDB::/'],
         'usa AlertService' => [MODELS_USING_ALERTS, '/^use App\\\\Services\\\\AlertService;/m'],
