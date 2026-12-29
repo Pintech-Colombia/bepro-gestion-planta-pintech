@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\SystemRole;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
+use App\Models\ShrinkWrap;
 use App\Models\ShrinkWrapType;
 use App\Models\ShrinkWrapTypeItem;
 use App\Services\RawMaterialUsageService;
@@ -265,6 +266,32 @@ it('audita el borrado de cada línea de la receta al eliminar un tipo', function
 
     expect(Activity::query()->where('subject_type', ShrinkWrapTypeItem::class)->where('subject_id', $item->id)->where('event', 'deleted')->exists())
         ->toBeTrue();
+});
+
+it('audita todas las líneas de la receta, y no solo la primera, al eliminar un tipo', function () {
+    actingAsRole(SystemRole::Admin);
+    $type = ShrinkWrapType::factory()->create();
+    $items = collect([$this->bag, $this->tray])->map(fn (RawMaterial $material): ShrinkWrapTypeItem => ShrinkWrapTypeItem::factory()
+        ->create(['shrink_wrap_type_id' => $type->id, 'raw_material_id' => $material->id]));
+
+    $this->delete(route('catalogs.shrink-wrap-types.destroy', $type));
+
+    expect(Activity::query()->where('subject_type', ShrinkWrapTypeItem::class)->where('event', 'deleted')->orderBy('subject_id')->pluck('subject_id')->all())
+        ->toBe($items->pluck('id')->all());
+});
+
+it('no borra nada ni audita un borrado al rechazar un tipo que ya se usó', function () {
+    actingAsRole(SystemRole::Admin);
+    $type = ShrinkWrapType::factory()->create();
+    ShrinkWrapTypeItem::factory()->create(['shrink_wrap_type_id' => $type->id, 'raw_material_id' => $this->bag->id]);
+    ShrinkWrap::factory()->create(['shrink_wrap_type_id' => $type->id]);
+
+    $this->delete(route('catalogs.shrink-wrap-types.destroy', $type))
+        ->assertInertiaFlash('error', 'El tipo de termoencogido ya se usó. Desactívalo en su lugar.');
+
+    expect($type->fresh())->not->toBeNull()
+        ->and($type->items()->count())->toBe(1)
+        ->and(Activity::query()->whereIn('subject_type', [ShrinkWrapType::class, ShrinkWrapTypeItem::class])->where('event', 'deleted')->exists())->toBeFalse();
 });
 
 it('detecta la actividad aunque solo venga cargado alguno de sus indicadores', function () {

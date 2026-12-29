@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Actions\RawMaterials\ReactivateRawMaterialAction;
+use App\Actions\RawMaterials\RemoveRawMaterialAction;
 use App\Actions\RawMaterials\UpdateRawMaterialAction;
-use App\Actions\Shared\DeleteUnusedRecordAction;
 use App\Enums\AlertSeverity;
 use App\Enums\Permission;
 use App\Filters\RawMaterialFilter;
@@ -20,17 +21,15 @@ use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\RawMaterialFamily;
 use App\Models\UnitOfMeasure;
-use App\Models\User;
-use App\Services\AlertService;
 use App\Services\DecimalCalculator;
 use App\Services\Inventory\RawMaterialAnalysisService;
 use App\Services\Inventory\RawMaterialKardexService;
 use App\Services\RawMaterialUsageService;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,13 +37,13 @@ use Inertia\Response;
 class RawMaterialController extends Controller
 {
     public function __construct(
-        private readonly DeleteUnusedRecordAction $deleteUnused,
         private readonly UpdateRawMaterialAction $updateRawMaterial,
+        private readonly RemoveRawMaterialAction $removeRawMaterial,
+        private readonly ReactivateRawMaterialAction $reactivateRawMaterial,
         private readonly RawMaterialUsageService $usage,
         private readonly DecimalCalculator $calculator,
         private readonly RawMaterialAnalysisService $analysis,
         private readonly RawMaterialKardexService $kardex,
-        private readonly AlertService $alertService,
     ) {}
 
     /**
@@ -110,9 +109,9 @@ class RawMaterialController extends Controller
                         // Activa: se desactiva o se elimina. Inactiva: solo se puede eliminar, si nunca se usó.
                         'delete' => $rawMaterial->is_active
                             ? Gate::forUser($user)->allows('deactivate', $rawMaterial)
-                            : $this->deletesPermanently($user, $rawMaterial, $hasActivity),
+                            : $this->usage->deletesPermanently($user, $rawMaterial, $hasActivity),
                         'reactivate' => Gate::forUser($user)->allows('reactivate', $rawMaterial) && ! $rawMaterial->is_active,
-                        'deletePermanently' => $this->deletesPermanently($user, $rawMaterial, $hasActivity),
+                        'deletePermanently' => $this->usage->deletesPermanently($user, $rawMaterial, $hasActivity),
                     ],
                 ];
             });
@@ -304,9 +303,9 @@ class RawMaterialController extends Controller
                 'update' => Gate::allows('update', $rawMaterial),
                 'delete' => $rawMaterial->is_active
                     ? Gate::allows('deactivate', $rawMaterial)
-                    : $this->deletesPermanently($request->user(), $rawMaterial, $hasActivity),
+                    : $this->usage->deletesPermanently($request->user(), $rawMaterial, $hasActivity),
                 'reactivate' => Gate::allows('reactivate', $rawMaterial) && ! $rawMaterial->is_active,
-                'deletePermanently' => $this->deletesPermanently($request->user(), $rawMaterial, $hasActivity),
+                'deletePermanently' => $this->usage->deletesPermanently($request->user(), $rawMaterial, $hasActivity),
                 'viewCosts' => $canViewCosts,
                 'viewProductionOrders' => $request->user()?->can(Permission::ProductionOrdersView->value) ?? false,
                 'viewShrinkWraps' => $request->user()?->can(Permission::ShrinkWrapsView->value) ?? false,
@@ -371,66 +370,33 @@ class RawMaterialController extends Controller
 
         $user = $request->user();
 
-        return DB::transaction(function () use ($rawMaterial, $user): RedirectResponse {
-            /** @var RawMaterial $lockedRawMaterial */
-            $lockedRawMaterial = RawMaterial::query()
-                ->lockForUpdate()
-                ->findOrFail($rawMaterial->id);
+        try {
+            $deleted = $this->removeRawMaterial->execute($rawMaterial, $user);
+        } catch (DomainException $exception) {
+            Inertia::flash('error', $exception->getMessage());
 
-            $hasActivity = $this->usage->hasActivity($lockedRawMaterial);
+            return back();
+        }
 
-            // Misma decisión que muestran el listado y el detalle. Las claves foráneas siguen de red (docs/POLITICA_ELIMINACION.md
-            // §4): si aun así tiene historial, el borrado no ocurre y se desactiva.
-            if ($this->deletesPermanently($user, $lockedRawMaterial, $hasActivity) && $this->deleteUnused->execute($lockedRawMaterial)) {
-                Inertia::flash('success', __('Materia prima eliminada físicamente exitosamente.'));
+        Inertia::flash('success', $deleted
+            ? __('Materia prima eliminada físicamente exitosamente.')
+            : __('Materia prima desactivada exitosamente (conserva historial).'));
 
-                return redirect()
-                    ->route('raw-materials.index');
-            }
-
-            if (! $lockedRawMaterial->is_active) {
-                Inertia::flash('error', $hasActivity
-                    ? __('La materia prima tiene historial: no se puede eliminar y ya se encuentra inactiva.')
-                    : __('La materia prima ya se encuentra inactiva.'));
-
-                return back();
-            }
-
-            $hasAvailableBatches = $lockedRawMaterial->inventoryBatches()
-                ->available()
-                ->exists();
-
-            if ($hasAvailableBatches) {
-                Inertia::flash('error', __('No se puede desactivar ni eliminar la materia prima porque tiene lotes activos con stock disponible.'));
-
-                return back();
-            }
-
-            $lockedRawMaterial->update(['is_active' => false]);
-            // Inactiva y sin saldo no tendrá otro movimiento que cierre su alerta de stock bajo.
-            $this->alertService->evaluateLowStock((int) $lockedRawMaterial->id);
-
-            Inertia::flash('success', __('Materia prima desactivada exitosamente (conserva historial).'));
-
-            return redirect()
-                ->route('raw-materials.index');
-        }, attempts: 3);
+        return redirect()
+            ->route('raw-materials.index');
     }
 
     public function reactivate(RawMaterial $rawMaterial): RedirectResponse
     {
         $this->authorize('reactivate', $rawMaterial);
 
-        if ($rawMaterial->is_active) {
-            Inertia::flash('error', __('La materia prima ya se encuentra activa.'));
+        try {
+            $this->reactivateRawMaterial->execute($rawMaterial);
+        } catch (DomainException $exception) {
+            Inertia::flash('error', $exception->getMessage());
 
             return back();
         }
-
-        DB::transaction(function () use ($rawMaterial): void {
-            $rawMaterial->update(['is_active' => true]);
-            $this->alertService->evaluateLowStock((int) $rawMaterial->id);
-        });
 
         Inertia::flash('success', __('Materia prima reactivada exitosamente.'));
 
@@ -466,14 +432,5 @@ class RawMaterialController extends Controller
                 'type_label' => $category->type->label(),
             ])
             ->all();
-    }
-
-    /**
-     * Si «eliminar» borra la materia prima de verdad: exige raw_materials.delete y que nunca se haya usado. Si no,
-     * destroy() la desactiva. Única fuente de esa decisión para el listado, el detalle y destroy().
-     */
-    private function deletesPermanently(?User $user, RawMaterial $rawMaterial, bool $hasActivity): bool
-    {
-        return $user !== null && Gate::forUser($user)->allows('delete', $rawMaterial) && ! $hasActivity;
     }
 }

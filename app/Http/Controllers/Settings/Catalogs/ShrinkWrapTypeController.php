@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings\Catalogs;
 
-use App\Actions\Shared\DeleteUnusedRecordAction;
+use App\Actions\ShrinkWraps\DeleteShrinkWrapTypeAction;
 use App\Actions\ShrinkWraps\SaveShrinkWrapTypeAction;
 use App\Enums\RawMaterialType;
 use App\Filters\ShrinkWrapTypeFilter;
@@ -28,7 +28,7 @@ class ShrinkWrapTypeController extends Controller
 {
     public function __construct(
         private readonly SaveShrinkWrapTypeAction $saveType,
-        private readonly DeleteUnusedRecordAction $deleteUnused,
+        private readonly DeleteShrinkWrapTypeAction $deleteType,
     ) {}
 
     public function index(IndexShrinkWrapTypeRequest $request): Response
@@ -110,15 +110,7 @@ class ShrinkWrapTypeController extends Controller
     {
         $this->authorize('delete', $shrinkWrapType);
 
-        // Solo si nunca se usó (docs/POLITICA_ELIMINACION.md): la clave foránea RESTRICT de los registros decide. La receta
-        // se borra antes por Eloquent, en la misma transacción, para que la auditoría registre cada línea; la cascada de
-        // la base lo haría sin avisar. Si el tipo resulta usado, la transacción revierte también esas líneas.
-        $deleted = $this->deleteUnused->execute(
-            $shrinkWrapType,
-            fn (ShrinkWrapType $locked) => $locked->items()->get()->each(fn (ShrinkWrapTypeItem $item) => $item->delete()),
-        );
-
-        if (! $deleted) {
+        if (! $this->deleteType->execute($shrinkWrapType)) {
             Inertia::flash('error', __('El tipo de termoencogido ya se usó. Desactívalo en su lugar.'));
 
             return back();

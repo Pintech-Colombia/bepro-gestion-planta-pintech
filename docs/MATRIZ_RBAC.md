@@ -198,7 +198,7 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 | Pedido: aprobar y editar productos llevan la huella de las líneas que se veían; si cambiaron (otra edición o una aprobación parcial), error «El pedido cambió mientras lo tenías abierto» y no se guarda nada | `SalesOrder::linesVersion`, `SalesOrderDecisionLock::lockSeen` |
 | Movimientos de PT: sin `warehouses.view_all`, solo se ven los de las bodegas asignadas y solo se registra en las activas; el destino de un traslado es libre. Completar una OP no pasa por aquí | `Warehouse::scopeVisibleTo`, `FinishedInventoryMovement::scopeVisibleTo`, `FinishedInventoryMovementPolicy`, `StoreFinishedInventoryMovementRequest` |
 | Movimiento MP generado por una orden (`production_order_id`) no se toca | `InventoryMovementPolicy` |
-| Desactivar materia prima: se niega si hay lotes con stock | `RawMaterialController::destroy` |
+| Desactivar materia prima: se niega si hay lotes con stock | `RemoveRawMaterialAction` (`DeactivationGuardService::rawMaterialBlocker`) |
 
 ## 5. Accesos implícitos (sin permiso) y notas de implementación
 

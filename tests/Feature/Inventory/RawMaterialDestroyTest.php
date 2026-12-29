@@ -12,14 +12,17 @@ use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductionOrder;
+use App\Models\ProductionOrderConsumptionReason;
 use App\Models\ProductionOrderDetail;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\AlertService;
+use App\Services\RawMaterialUsageService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Permission\Models\Role;
 
@@ -324,6 +327,134 @@ describe('Raw Material Destroy', function () {
             'is_active' => false,
         ]);
     });
+
+    it('deactivates when the foreign key rejects a deletion the usage list did not foresee', function () {
+        // Un motivo de sobreconsumo apunta a la materia prima, pero no está en la lista de usos: solo lo frena la base.
+        ProductionOrderConsumptionReason::create([
+            'production_order_id' => ProductionOrder::factory()->create()->id,
+            'raw_material_id' => $this->rawMaterial->id,
+            'reason' => 'Se derramó',
+            'created_by' => $this->admin->id,
+        ]);
+        expect(app(RawMaterialUsageService::class)->hasActivity($this->rawMaterial->fresh()))->toBeFalse();
+
+        $this->actingAs(userWithRole(SystemRole::SuperAdmin))
+            ->delete(route('raw-materials.destroy', $this->rawMaterial))
+            ->assertRedirect(route('raw-materials.index'))
+            ->assertInertiaFlash('success', 'Materia prima desactivada exitosamente (conserva historial).');
+
+        expect($this->rawMaterial->fresh()?->is_active)->toBeFalse();
+    });
+
+    it('tells an inactive raw material with history apart from one that is only inactive', function () {
+        $this->rawMaterial->update(['is_active' => false]);
+
+        $this->actingAs($this->admin)
+            ->delete(route('raw-materials.destroy', $this->rawMaterial))
+            ->assertInertiaFlash('error', 'La materia prima ya se encuentra inactiva.');
+
+        InventoryBatch::factory()->create([
+            'raw_material_id' => $this->rawMaterial->id,
+            'warehouse_id' => $this->warehouse->id,
+            'remaining_quantity' => 0,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->delete(route('raw-materials.destroy', $this->rawMaterial))
+            ->assertInertiaFlash('error', 'La materia prima tiene historial: no se puede eliminar y ya se encuentra inactiva.');
+
+        expect($this->rawMaterial->fresh()?->is_active)->toBeFalse();
+    });
+
+    it('explains that a batch with stock blocks both deactivating and deleting', function (SystemRole $role) {
+        InventoryBatch::factory()->create([
+            'raw_material_id' => $this->rawMaterial->id,
+            'warehouse_id' => $this->warehouse->id,
+            'remaining_quantity' => 50,
+        ]);
+
+        $this->actingAs(userWithRole($role))
+            ->delete(route('raw-materials.destroy', $this->rawMaterial))
+            ->assertInertiaFlash('error', 'No se puede desactivar ni eliminar la materia prima porque tiene lotes activos con stock disponible.');
+
+        expect($this->rawMaterial->fresh()?->is_active)->toBeTrue();
+    })->with([SystemRole::Admin, SystemRole::SuperAdmin]);
+
+    it('keeps the state when the low stock review fails', function (bool $isActive, string $method, string $route) {
+        $this->rawMaterial->update(['is_active' => $isActive]);
+        $this->mock(AlertService::class)
+            ->shouldReceive('evaluateLowStock')->once()->andThrow(new RuntimeException('Falló la alerta'));
+
+        expect(fn () => $this->withoutExceptionHandling()->actingAs($this->admin)->{$method}(route($route, $this->rawMaterial)))
+            ->toThrow(RuntimeException::class, 'Falló la alerta');
+
+        expect($this->rawMaterial->fresh()->is_active)->toBe($isActive);
+    })->with([
+        'deactivating' => [true, 'delete', 'raw-materials.destroy'],
+        'reactivating' => [false, 'patch', 'raw-materials.reactivate'],
+    ]);
+
+    it('only warns when reactivating a raw material that is already active', function () {
+        $this->actingAs($this->admin)
+            ->patch(route('raw-materials.reactivate', $this->rawMaterial))
+            ->assertInertiaFlash('error', 'La materia prima ya se encuentra activa.');
+
+        // Sin saldo y con mínimo 10, revisar la alerta la habría creado.
+        expect($this->rawMaterial->fresh()->is_active)->toBeTrue()
+            ->and(Alert::query()->where('raw_material_id', $this->rawMaterial->id)->exists())->toBeFalse();
+    });
+
+    // Carrera: otra persona cambia el estado después de que la petición leyó la materia prima y antes de que la bloquee.
+    it('decides with the locked row and not with what the request read', function (bool $isActive, string $method, string $route, string $message) {
+        $this->rawMaterial->update(['is_active' => $isActive]);
+        $changed = false;
+        RawMaterial::retrieved(function (RawMaterial $read) use (&$changed, $isActive): void {
+            if (! $changed) {
+                $changed = true;
+                DB::table('raw_materials')->where('id', $read->id)->update(['is_active' => ! $isActive]);
+            }
+        });
+
+        $this->actingAs($this->admin)
+            ->{$method}(route($route, $this->rawMaterial))
+            ->assertInertiaFlash('error', $message);
+
+        expect($this->rawMaterial->fresh()->is_active)->toBe(! $isActive);
+    })->with([
+        'deactivating' => [true, 'delete', 'raw-materials.destroy', 'La materia prima ya se encuentra inactiva.'],
+        'reactivating' => [false, 'patch', 'raw-materials.reactivate', 'La materia prima ya se encuentra activa.'],
+    ]);
+
+    it('locks the raw material before checking its batches and history', function () {
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->actingAs($this->admin)->delete(route('raw-materials.destroy', $this->rawMaterial));
+
+        $lock = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'from "raw_materials"') && str_contains($sql, 'for update'));
+        $check = collect($queries)->search(fn (string $sql): bool => str_contains($sql, '"inventory_batches"'));
+
+        expect($lock)->not->toBeFalse()
+            ->and($check)->toBeGreaterThan($lock);
+    })->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
+
+    it('locks the raw material when reactivating it', function () {
+        $this->rawMaterial->update(['is_active' => false]);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->actingAs($this->admin)->patch(route('raw-materials.reactivate', $this->rawMaterial));
+
+        $lock = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'from "raw_materials"') && str_contains($sql, 'for update'));
+        $update = collect($queries)->search(fn (string $sql): bool => str_starts_with($sql, 'update "raw_materials"'));
+
+        expect($lock)->not->toBeFalse()
+            ->and($update)->toBeGreaterThan($lock);
+    })->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
     it('index correctly computes has_available_stock and has_activity under different conditions', function () {
         // 1. Sin actividad

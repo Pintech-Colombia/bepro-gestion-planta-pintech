@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\QrDocumentType;
 use App\Enums\RemnantStatus;
 use App\Enums\SystemRole;
+use App\Models\FinishedInventory;
 use App\Models\Formula;
 use App\Models\InventoryBatch;
 use App\Models\Product;
@@ -12,6 +13,7 @@ use App\Models\ProductDocument;
 use App\Models\ProductionOrder;
 use App\Models\ProductionRemnant;
 use App\Models\Warehouse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -91,6 +93,81 @@ it('no desactiva una bodega con saldos de producción disponibles, pero sí con 
         ->assertRedirect(route('warehouses.index'));
     expect($warehouse->fresh()->is_active)->toBeFalse();
 });
+
+it('dice por qué no desactiva una bodega y no guarda nada de lo demás', function (Closure $busyWarehouse, string $message) {
+    actingAsRole(SystemRole::Admin);
+    $warehouse = $busyWarehouse();
+    $before = $warehouse->fresh()->only(['name', 'city', 'is_active']);
+
+    $this->put(route('warehouses.update', $warehouse), [
+        ...warehouseUpdatePayload($warehouse, false),
+        'name' => 'BODEGA RENOMBRADA',
+        'city' => 'Neiva',
+    ])->assertInertiaFlash('error', $message);
+
+    expect($before['is_active'])->toBeTrue()
+        ->and($warehouse->fresh()->only(['name', 'city', 'is_active']))->toBe($before);
+})->with([
+    'stock de materia prima' => [
+        fn (): Warehouse => InventoryBatch::factory()->create(['initial_quantity' => 10, 'remaining_quantity' => 10])->warehouse,
+        'No se puede desactivar la bodega: tiene stock de materia prima o de producto terminado.',
+    ],
+    'stock de producto terminado' => [
+        fn (): Warehouse => FinishedInventory::factory()->create(['quantity' => 5])->warehouse,
+        'No se puede desactivar la bodega: tiene stock de materia prima o de producto terminado.',
+    ],
+    'saldos disponibles' => [
+        function (): Warehouse {
+            $order = ProductionOrder::factory()->completed()->create();
+
+            return ProductionRemnant::factory()->create([
+                'source_order_id' => $order->id,
+                'product_id' => $order->product_id,
+                'warehouse_id' => $order->warehouse_id,
+                'created_by' => $order->created_by,
+            ])->warehouse;
+        },
+        'No se puede desactivar la bodega: tiene saldos de producción disponibles.',
+    ],
+    'órdenes en curso' => [
+        fn (): Warehouse => ProductionOrder::factory()->pending()->create()->warehouse,
+        'No se puede desactivar la bodega: tiene órdenes de producción en curso.',
+    ],
+]);
+
+it('edita una bodega con stock mientras no la desactive', function (bool $isActive, array $status) {
+    actingAsRole(SystemRole::Admin);
+    $warehouse = Warehouse::factory()->create(['is_active' => $isActive]);
+    InventoryBatch::factory()->create(['warehouse_id' => $warehouse->id, 'initial_quantity' => 10, 'remaining_quantity' => 10]);
+
+    $this->put(route('warehouses.update', $warehouse), ['name' => 'BODEGA RENOMBRADA', 'city' => 'Neiva', ...$status])
+        ->assertRedirect(route('warehouses.index'))
+        ->assertInertiaFlash('success', 'Bodega actualizada exitosamente.');
+
+    expect($warehouse->fresh()->only(['name', 'city', 'is_active']))
+        ->toBe(['name' => 'BODEGA RENOMBRADA', 'city' => 'Neiva', 'is_active' => $isActive]);
+})->with([
+    'activa que sigue activa' => [true, ['is_active' => true]],
+    'activa, sin enviar el estado' => [true, []],
+    'inactiva que sigue inactiva' => [false, ['is_active' => false]],
+]);
+
+it('bloquea la bodega antes de revisar si se puede desactivar', function () {
+    actingAsRole(SystemRole::Admin);
+    $warehouse = Warehouse::factory()->create();
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = strtolower($query->sql);
+    });
+
+    $this->put(route('warehouses.update', $warehouse), warehouseUpdatePayload($warehouse, false));
+
+    $lock = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'from "warehouses"') && str_contains($sql, 'for update'));
+    $check = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'from "inventory_batches"'));
+
+    expect($lock)->not->toBeFalse()
+        ->and($check)->toBeGreaterThan($lock);
+})->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
 it('elimina una fórmula sin historial con sus ingredientes y rechaza una usada en una orden', function () {
     actingAsRole(SystemRole::SuperAdmin);

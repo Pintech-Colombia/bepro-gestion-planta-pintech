@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Inventory;
 
 use App\Actions\Shared\DeleteUnusedRecordAction;
 use App\Actions\Warehouses\AssignWarehouseUsersAction;
+use App\Actions\Warehouses\UpdateWarehouseAction;
 use App\Filters\WarehouseFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\IndexWarehouseRequest;
@@ -15,10 +16,9 @@ use App\Http\Requests\Warehouses\StoreWarehouseRequest;
 use App\Http\Requests\Warehouses\UpdateWarehouseRequest;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\DeactivationGuardService;
 use App\Services\WarehouseContextService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,7 +27,7 @@ class WarehouseController extends Controller
 {
     public function __construct(
         private readonly WarehouseContextService $warehouseContextService,
-        private readonly DeactivationGuardService $deactivationGuard,
+        private readonly UpdateWarehouseAction $updateWarehouse,
         private readonly DeleteUnusedRecordAction $deleteUnused,
         private readonly AssignWarehouseUsersAction $assignWarehouseUsers,
     ) {}
@@ -132,26 +132,10 @@ class WarehouseController extends Controller
     {
         $this->authorize('update', $warehouse);
 
-        $validated = $request->validated();
-        $deactivating = array_key_exists('is_active', $validated) && ! $validated['is_active'] && $warehouse->is_active;
-
-        $blocker = DB::transaction(function () use ($warehouse, $validated, $deactivating): ?string {
-            // Misma serialización que en productos: CreateProductionOrderAction bloquea la bodega en modo compartido.
-            if ($deactivating) {
-                $blocker = $this->deactivationGuard->warehouseBlocker(Warehouse::query()->lockForUpdate()->findOrFail($warehouse->id));
-
-                if ($blocker !== null) {
-                    return $blocker;
-                }
-            }
-
-            $warehouse->update($validated);
-
-            return null;
-        });
-
-        if ($blocker !== null) {
-            Inertia::flash('error', $blocker);
+        try {
+            $this->updateWarehouse->execute($warehouse, $request->validated());
+        } catch (DomainException $exception) {
+            Inertia::flash('error', $exception->getMessage());
 
             return back();
         }

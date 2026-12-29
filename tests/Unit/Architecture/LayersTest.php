@@ -7,8 +7,6 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\SalesOrders\SalesOrderDecisionLock;
 use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Http\Controllers\Auth\NewPasswordController;
-use App\Http\Controllers\Inventory\RawMaterialController;
-use App\Http\Controllers\Inventory\WarehouseController;
 use App\Models\InventoryMovement;
 use App\Services\AlertService;
 use App\Services\DecimalCalculator;
@@ -47,8 +45,6 @@ const CLASSES_READING_REQUEST = [
 ];
 
 const CONTROLLERS_OPENING_TRANSACTIONS = [
-    RawMaterialController::class,
-    WarehouseController::class,
     // Permanente: envuelve el controlador de Fortify, que guarda la contraseña y borra el enlace por separado.
     NewPasswordController::class,
 ];
