@@ -232,7 +232,7 @@ class SalesOrder extends Model
 
     /**
      * Si se puede aprobar parcial: hace falta al menos una unidad que salga y una que pase al resto. La ventana de
-     * aprobar oculta la casilla si no; `SplitSalesOrderRemainder` lo vuelve a exigir con las líneas bloqueadas.
+     * aprobar oculta la casilla si no; `SalesOrderRemainderSplitter` lo vuelve a exigir con las líneas bloqueadas.
      */
     public function canBeSplit(): bool
     {

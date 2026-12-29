@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Enums\ProductionOrderStatus;
@@ -26,6 +25,7 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\AlertService;
+use App\Services\Production\ProductionOrderExportData;
 use App\Services\RawMaterialUsageService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Queue;
@@ -354,7 +354,7 @@ it('cuenta la etiqueta del plan de una OP abierta como uso, para el control de i
 // usuario, 2026-11-23).
 it('el PDF y el Excel de la OP muestran la presentación sin el envase ni la etiqueta', function () {
     packagingPlanFor($this->order, $this->variant);
-    $order = app(BuildProductionOrderExportDataAction::class)->execute($this->order->fresh());
+    $order = app(ProductionOrderExportData::class)->forOrder($this->order->fresh());
 
     $pdf = view('pdf.production-order', ['order' => $order, 'logoBase64' => null, 'generatedAt' => 'hoy'])->render();
     $excel = view('excel.production-order', ['order' => $order])->render();
@@ -569,7 +569,7 @@ it('una OP completada no muestra el envase que se le asignó a la presentación 
 
     $this->variant->update(['package_raw_material_id' => $this->container->id]);
 
-    $order = app(BuildProductionOrderExportDataAction::class)->execute($this->order->fresh());
+    $order = app(ProductionOrderExportData::class)->forOrder($this->order->fresh());
 
     expect($order['packaging_plans'][0]['package_code'])->toBeNull()
         ->and($order['packaging_plans'][0]['label_code'])->toBe('ETQ-GALON');

@@ -183,10 +183,10 @@ todas. No hay `app/Modules`: una persona no necesita límites tan fuertes, y mov
 
 ## 9. Código anterior a la regla
 
-Todavía hay módulos que escriben desde el controlador o desde un Service, y clases en `Actions` que solo leen (`Build…`,
-`Preview…`). Funcionan, pero **no son ejemplo a seguir**. Los que el test puede detectar están en sus listas de
-excepciones, que solo pueden bajar. Se corrigen por módulo, en su propia rama y sin cambiar comportamiento. Antes de mover
-un módulo se buscan las reglas que no tienen test y se cubren primero.
+Todavía hay módulos que escriben desde el controlador o desde un Service. Funcionan, pero **no son ejemplo a seguir**. Se
+corrigen por módulo, en su propia rama y sin cambiar comportamiento. Antes de mover un módulo se buscan las reglas que no
+tienen test y se cubren primero. En las listas de excepciones del test ya no queda código por corregir: las que hay son
+permanentes y cada una dice por qué.
 
 El test **no** ve: un controlador que guarda dos registros sin transacción, un caso de uso escrito dentro de un Service, una
 Action que solo lee ni un controlador que decide qué hijos se borran. Eso se revisa a mano con §7.

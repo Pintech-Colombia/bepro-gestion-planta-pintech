@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\RemnantMovementType;
 use App\Enums\RemnantStatus;
@@ -24,6 +23,7 @@ use App\Models\RemnantConsumption;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Production\ProductionOrderExportData;
 use App\Services\Production\RemnantDrawdown;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -941,7 +941,7 @@ it('the pdf and the excel of a pending order print its planned remnants as sourc
     $this->targetOrder->update(['status' => ProductionOrderStatus::Pending]);
     planRemnant($this, $this->targetOrder, $this->remnant, '12.5', 'Tanque 3')->assertSessionHasNoErrors();
 
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($this->targetOrder->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($this->targetOrder->fresh());
     $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $payload])->render();
 

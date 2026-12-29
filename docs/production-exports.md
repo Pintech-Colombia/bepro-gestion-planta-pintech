@@ -46,7 +46,7 @@ que el PDF.
 - **Clase**: `app/Exports/ProductionOrderExport.php` (`FromView`, `ShouldAutoSize`, `WithColumnWidths`, `WithDrawings`
   para el logo, `WithTitle`).
 - **Vista**: `resources/views/excel/production-order.blade.php`.
-- **Datos**: `app/Actions/Production/BuildProductionOrderExportDataAction.php` (compartidos con el PDF; los costos solo
+- **Datos**: `app/Services/Production/ProductionOrderExportData.php` (compartidos con el PDF; los costos solo
   con `costs.view`).
 
 ### Cómo editar el Excel

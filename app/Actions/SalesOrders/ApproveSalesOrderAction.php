@@ -7,21 +7,23 @@ namespace App\Actions\SalesOrders;
 use App\Enums\SalesOrderStatus;
 use App\Models\SalesOrder;
 use App\Models\User;
+use App\Services\SalesOrders\SalesOrderDecisionLock;
 use App\Services\SalesOrders\SalesOrderNotifier;
+use App\Services\SalesOrders\SalesOrderRemainderSplitter;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Aprueba un pedido «Por aprobar» o «Retenido»: pasa a «Pendiente» y la planta lo ve como pedido por hacer. De un
  * pedido retenido se conservan los datos de la retención.
  *
- * Parcial parte el pedido (`SplitSalesOrderRemainder`): lo aprobado se queda en él y lo demás pasa a un pedido nuevo
+ * Parcial parte el pedido (`SalesOrderRemainderSplitter`): lo aprobado se queda en él y lo demás pasa a un pedido nuevo
  * «Retenido», con la nota como motivo. Todo en una transacción, con el pedido y sus líneas bloqueados.
  */
 class ApproveSalesOrderAction
 {
     public function __construct(
         private readonly SalesOrderDecisionLock $lock,
-        private readonly SplitSalesOrderRemainder $splitRemainder,
+        private readonly SalesOrderRemainderSplitter $remainderSplitter,
         private readonly SalesOrderNotifier $notifier,
     ) {}
 
@@ -49,7 +51,7 @@ class ApproveSalesOrderAction
             $wasOnHold = $lockedOrder->status === SalesOrderStatus::OnHold;
 
             $remainder = $isPartial
-                ? $this->splitRemainder->split($lockedOrder, $user, (string) $note, $approvedQuantities)
+                ? $this->remainderSplitter->split($lockedOrder, $user, (string) $note, $approvedQuantities)
                 : null;
 
             $lockedOrder->update([

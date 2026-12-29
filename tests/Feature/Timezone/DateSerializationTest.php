@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderShowDataAction;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Enums\SystemRole;
 use App\Models\Client;
@@ -11,6 +10,7 @@ use App\Models\ProductionOrder;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
+use App\Services\Production\ProductionOrderShowData;
 use App\Services\Quotations\QuotationPdfData;
 use App\Services\TimezoneService;
 use Database\Seeders\RolePermissionSeeder;
@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 });
 
-test('BuildProductionOrderShowDataAction serializa fechas de negocio como Y-m-d y timestamps como ISO-8601', function () {
+test('ProductionOrderShowData serializa fechas de negocio como Y-m-d y timestamps como ISO-8601', function () {
     $order = ProductionOrder::factory()->create([
         'planned_date' => '2026-09-10',
         'completion_date' => '2026-09-15',
@@ -33,8 +33,8 @@ test('BuildProductionOrderShowDataAction serializa fechas de negocio como Y-m-d 
         'agitation_start_time' => now(),
     ]);
 
-    $action = app(BuildProductionOrderShowDataAction::class);
-    $data = $action->execute($order, false);
+    $showData = app(ProductionOrderShowData::class);
+    $data = $showData->forOrder($order, false);
 
     // Fechas de negocio deben ser YYYY-MM-DD sin tiempo ni offset
     expect($data['planned_date'])->toBe('2026-09-10');

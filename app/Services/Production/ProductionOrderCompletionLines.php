@@ -92,7 +92,7 @@ class ProductionOrderCompletionLines
 
     /**
      * Lo que salió de lo enviado al entregar la orden, antes de guardarlo: el rendimiento real (envasado + sobrante, lo
-     * mismo que guarda `SaveProductionOrderOperationalDataAction`), los galones del derrame y el peso por unidad (el
+     * mismo que guarda `ProductionOrderOperationalData`), los galones del derrame y el peso por unidad (el
      * enviado o, si no viene, el de la orden). Con esto se mide el lote escalado (`ProductionOrderConsumptionCheck`); el
      * derrame no entra al rendimiento ni al costo.
      *

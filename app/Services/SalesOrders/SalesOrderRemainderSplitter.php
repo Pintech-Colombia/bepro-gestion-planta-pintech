@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\SalesOrders;
+namespace App\Services\SalesOrders;
 
 use App\Enums\SalesOrderStatus;
 use App\Models\SalesOrder;
@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * nuevo. Nunca se borra una línea: por cada producto, lo del original más lo del resto es lo pedido. Solo la llama
  * `ApproveSalesOrderAction`, dentro de su transacción y con el pedido ya bloqueado.
  */
-class SplitSalesOrderRemainder
+class SalesOrderRemainderSplitter
 {
     public const string NOTHING_APPROVED = 'Aprueba al menos una unidad. Si no sale nada, retén el pedido.';
 
@@ -36,7 +36,7 @@ class SplitSalesOrderRemainder
     public function split(SalesOrder $lockedOrder, User $user, string $reason, array $approvedQuantities): SalesOrder
     {
         if (DB::transactionLevel() === 0) {
-            throw new \LogicException('SplitSalesOrderRemainder::split debe llamarse dentro de una transacción.');
+            throw new \LogicException('SalesOrderRemainderSplitter::split debe llamarse dentro de una transacción.');
         }
 
         // Un pedido aprobado parcial que se editó vuelve a aprobación con su resto ya creado: un segundo resto chocaría

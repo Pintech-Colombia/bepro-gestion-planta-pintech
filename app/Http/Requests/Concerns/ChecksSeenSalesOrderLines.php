@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Concerns;
 
-use App\Actions\SalesOrders\SalesOrderDecisionLock;
 use App\Models\SalesOrder;
+use App\Services\SalesOrders\SalesOrderDecisionLock;
 use Illuminate\Validation\Validator;
 
 /**

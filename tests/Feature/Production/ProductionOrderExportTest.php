@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
-use App\Actions\Production\BuildProductionOrderPdfMaterialsAction;
-use App\Actions\Production\BuildProductionOrderShowDataAction;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\SystemRole;
 use App\Exports\ProductionOrderExport;
@@ -18,6 +15,9 @@ use App\Models\RawMaterialCategory;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Production\ProductionOrderExportData;
+use App\Services\Production\ProductionOrderPdfMaterials;
+use App\Services\Production\ProductionOrderShowData;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -156,7 +156,7 @@ test('the production order excel prints on one letter portrait page', function (
     [$order, $user] = createExportTestDependencies();
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order);
+    $payload = app(ProductionOrderExportData::class)->forOrder($order);
     $payload['pdf_materials']['rows'][0]['display_kg'] = '1250.0000';
     $payload['pdf_materials']['rows'][0]['observations'] = ['=1+1'];
     $path = tempnam(sys_get_temp_dir(), 'op-excel');
@@ -202,7 +202,7 @@ test('pdf payload uses raw material code when name is unavailable', function () 
     [$order, $user] = createExportTestDependencies();
 
     $this->actingAs($user);
-    $materialsPayload = app(BuildProductionOrderPdfMaterialsAction::class)->execute($order);
+    $materialsPayload = app(ProductionOrderPdfMaterials::class)->forOrder($order);
 
     expect($materialsPayload)->toBeArray();
     expect($materialsPayload['rows'][0]['raw_material_code'])->toBe('RM-EXP-01');
@@ -223,7 +223,7 @@ test('pdf materials payload provides decimal totals for export views', function 
     ]);
 
     $this->actingAs($user);
-    $materialsPayload = app(BuildProductionOrderPdfMaterialsAction::class)->execute($order->refresh());
+    $materialsPayload = app(ProductionOrderPdfMaterials::class)->forOrder($order->refresh());
 
     expect($materialsPayload['totals']['planned_quantity'])->toBe('100.0375');
     expect($materialsPayload['totals']['kg'])->toBe('100.0000');
@@ -260,7 +260,7 @@ test('pdf materials convert each raw material to kilograms or print it with its 
     $line($material('RM-EXP-GR3', $gram), 5, '0.04', null);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderPdfMaterialsAction::class)->execute($order->refresh());
+    $payload = app(ProductionOrderPdfMaterials::class)->forOrder($order->refresh());
     $rows = collect($payload['rows'])->keyBy('raw_material_code');
 
     expect($rows['RM-EXP-GR'])->toMatchArray(['display_kg' => '0', 'display_grams' => '500.0000', 'actual_display' => '480 g'])
@@ -276,7 +276,7 @@ test('pdf materials convert each raw material to kilograms or print it with its 
             'outside_kg' => '+ 2 L fuera del total en kg',
         ]);
 
-    $exportPayload = app(BuildProductionOrderExportDataAction::class)->execute($order);
+    $exportPayload = app(ProductionOrderExportData::class)->forOrder($order);
     $pdfHtml = view('pdf.production-order', ['order' => $exportPayload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $exportPayload])->render();
     expect($pdfHtml)->toContain('Cantidad: 2 L')->toContain('2,5 L')->toContain('fuera del total en kg')
@@ -294,7 +294,7 @@ test('the export payload never carries costs, even for a user who can see them',
     $this->actingAs($admin);
     expect($admin->can('previewCosts', $order))->toBeTrue();
 
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order);
+    $payload = app(ProductionOrderExportData::class)->forOrder($order);
 
     expect($payload)->not->toHaveKey('cost_summary')
         ->and($payload['details'][0])->not->toHaveKey('unit_cost')
@@ -306,7 +306,7 @@ test('show payload does not include export materials', function () {
     [$order, $user] = createExportTestDependencies();
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderShowDataAction::class)->execute($order);
+    $payload = app(ProductionOrderShowData::class)->forOrder($order);
 
     expect($payload)->not->toHaveKey('pdf_materials');
 });
@@ -319,7 +319,7 @@ test('the order pdf and excel date the lot with its manufacturing date, not the 
     $order->forceFill(['created_at' => '2026-10-05 01:30:00', 'planned_date' => '2026-10-20'])->save();
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $caption = "{$order->lot_number} del 04 de octubre 2026";
     expect($payload['lot_caption'])->toBe($caption)
@@ -350,7 +350,7 @@ test('the order pdf and excel show the product name with the color', function ()
     $order->update(['color' => 'RAL 3020']);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $payload])->render();
@@ -373,7 +373,7 @@ test('a completed order pdf prints formatted quantities and no financial summary
     ]);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $pdfHtml = view('pdf.production-order', [
         'order' => $payload,
@@ -393,7 +393,7 @@ test('a cancelled order pdf says so above everything else', function () {
     $order->update(['status' => ProductionOrderStatus::Cancelled]);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $cancelledPdf = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $openPdf = view('pdf.production-order', ['order' => [...$payload, 'status' => 'pending'], 'logoBase64' => null, 'generatedAt' => '-'])->render();
@@ -414,7 +414,7 @@ test('el pdf y el excel imprimen el rendimiento y la cantidad proyectada en galo
     ]);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $payload])->render();
@@ -448,7 +448,7 @@ test('the order pdf shows formula instructions, density per gallon, solids and e
     ]);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $pdfHtml = view('pdf.production-order', [
         'order' => $payload,
@@ -474,7 +474,7 @@ test('the order pdf and excel print each quality result in its own box', functio
     $order->update(['grinding_hg' => '7.1', 'quality_solids' => '64.2', 'viscosity_ku' => '101.5']);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
     $boxes = ['MOLIENDA (HG)', '7,1', 'TIEMPO TOTAL MOLIENDA', 'SÓLIDOS (%)', '64,2', 'VISCOSIDAD A 25 °C (KU)', '101,5', 'AJUSTES PARA LA VISCOSIDAD'];
 
     $this->view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->assertSeeTextInOrder($boxes);
@@ -488,7 +488,7 @@ test('the order pdf in review answers spillage, totals the added quantity and li
     $order->details()->update(['actual_quantity' => '98.5']);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
     $payload['packaging_plans'] = [
         ['planned_units' => 10, 'actual_units' => 9, 'product_variant' => ['presentation_label' => 'Galón'], 'packaging_materials' => null],
         ['planned_units' => 2, 'actual_units' => null, 'product_variant' => ['presentation_label' => 'Cuñete'], 'packaging_materials' => null],
@@ -519,7 +519,7 @@ test('el pdf y el excel de un producto en kilos hablan en kilos, con su peso por
     $order->update(['quantity' => '80.0000', 'actual_quantity' => '78.5000', 'kg_per_product_unit' => null]);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $payload])->render();
@@ -544,7 +544,7 @@ test('la hoja de una orden en kilos imprime el peso por unidad que guardó, no e
     $order->update(['status' => ProductionOrderStatus::Completed, 'kg_per_product_unit' => '1.3500']);
 
     $this->actingAs($user);
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
     $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $payload])->render();

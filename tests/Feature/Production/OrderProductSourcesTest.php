@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
 use App\Enums\FinishedInventoryMovementReason;
 use App\Enums\FormulaLineCostingBasis;
 use App\Enums\InventoryMovementType;
@@ -42,11 +41,13 @@ use App\Services\FinishedInventory\FinishedInventoryMovementService;
 use App\Services\Production\BatchSourceDrawdown;
 use App\Services\Production\ProductionOrderCompletionLines;
 use App\Services\Production\ProductionOrderCostSummary;
+use App\Services\Production\ProductionOrderExportData;
 use App\Services\Production\ProductLinePlanner;
 use App\Services\Production\RemnantConsumptionLineBackfill;
 use App\Support\NumberFormat;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -866,7 +867,7 @@ it('prints the product inside its step with its lot, and the open bucket line on
     $order = opsRalOrder($this);
     $lot = sprintf('Lote %s (%s) · 20 × %s', $this->origin->lot_number, $this->origin->order_number, $this->lot->productVariant->presentation_label);
     $sheets = function () use ($order): array {
-        $payload = app(BuildProductionOrderExportDataAction::class)->execute($order->fresh());
+        $payload = app(ProductionOrderExportData::class)->forOrder($order->fresh());
 
         return [
             $payload,
@@ -895,11 +896,26 @@ it('prints the product inside its step with its lot, and the open bucket line on
     }
 });
 
+it('never carries a cost in any row of the sheet, open or completed', function () {
+    $order = opsRalOrder($this);
+    $costKeys = fn (): array => collect(Arr::dot(app(ProductionOrderExportData::class)->forOrder($order->fresh())))
+        ->keys()
+        ->filter(fn (string $key): bool => preg_match('/cost|price|cif/i', $key) === 1)
+        ->values()
+        ->all();
+
+    // Abierta, por pasos; completada, una fila por materia prima. En las dos hay materia prima y producto.
+    expect($costKeys())->toBe([]);
+    opsComplete($this, $order, opsRows($order))->assertSessionHasNoErrors();
+    expect($order->fresh()->status)->toBe(ProductionOrderStatus::Completed)
+        ->and($costKeys())->toBe([]);
+});
+
 it('leaves a line to write where the product comes from when nobody chose a source', function () {
     $order = opsRalOrder($this);
     ProductionOrderBatchConsumption::query()->where('production_order_id', $order->id)->delete();
 
-    $row = collect(app(BuildProductionOrderExportDataAction::class)->execute($order->fresh())['pdf_materials']['rows'])
+    $row = collect(app(ProductionOrderExportData::class)->forOrder($order->fresh())['pdf_materials']['rows'])
         ->firstWhere('kind', 'product');
 
     // Sin lote elegido tampoco va la raya del cuñete: si sobra algo, la planta lo anota en la misma celda.
@@ -1484,6 +1500,20 @@ it('lists the product in the overconsumption alert with the cost of the excess',
     $this->get(route('production-orders.show', $order))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('order.product_overconsumption.0.extra_cost', $extraCost));
+});
+
+it('hides the cost of the product excess without costs.view', function () {
+    config(['production.consumption_tolerance_percentage' => '10.00']);
+    $order = opsRalOrder($this);
+    opsComplete($this, $order, opsRows($order), actualKg: '510', extra: [
+        'product_overconsumption_reasons' => [$this->white->id => 'Se ajustó el tono con más blanco'],
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs(userWithRole(SystemRole::Operator, ['email_verified_at' => now()]))
+        ->get(route('production-orders.show', $order))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('order.product_overconsumption.0.consumed', '510.0000')
+            ->missing('order.product_overconsumption.0.extra_cost'));
 });
 
 it('leaves the cost of the excess empty when one line of the product has no cost per kilo', function () {

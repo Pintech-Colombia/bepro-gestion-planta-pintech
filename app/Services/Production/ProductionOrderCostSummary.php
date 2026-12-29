@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Production;
 
-use App\Actions\Production\PreviewProductionOrderCostsAction;
 use App\Enums\FinishedInventoryMovementReason;
 use App\Enums\InventoryMovementType;
 use App\Enums\ProductionOrderStatus;
@@ -22,7 +21,7 @@ use App\Services\VariantSalesPriceService;
  * El resumen de costos de una OP, en un solo lugar: la tarjeta del detalle, la vista previa mientras se digita, el PDF y
  * el Excel salen de aquí, con la misma cuenta en todos los estados.
  *
- * - Pendiente y abierta: estimado, con la vista previa (`PreviewProductionOrderCostsAction`) y el CIF del producto hoy.
+ * - Pendiente y abierta: estimado, con la vista previa (`ProductionOrderCostPreview`) y el CIF del producto hoy.
  * - Completada: real, desde lo guardado al completar, con el CIF que la OP guardó ese día.
  * - Cancelada: sin costos.
  *
@@ -53,7 +52,7 @@ use App\Services\VariantSalesPriceService;
 class ProductionOrderCostSummary
 {
     public function __construct(
-        private readonly PreviewProductionOrderCostsAction $preview,
+        private readonly ProductionOrderCostPreview $preview,
         private readonly ProductionCostCalculatorService $costCalculator,
         private readonly VariantSalesPriceService $salesPrice,
         private readonly DecimalCalculator $calculator,
@@ -94,7 +93,7 @@ class ProductionOrderCostSummary
             return ['ingredients' => [], 'products' => [], 'product_lines' => [], 'summary' => $this->forOrder($order)];
         }
 
-        $result = $this->preview->execute($order, $ingredients, $packaging, $remnantQuantity, $batchUsage);
+        $result = $this->preview->fromForm($order, $ingredients, $packaging, $remnantQuantity, $batchUsage);
 
         return [
             'ingredients' => $result['ingredients'],
@@ -105,7 +104,7 @@ class ProductionOrderCostSummary
     }
 
     /**
-     * @param  array<string, mixed>  $result  lo que devuelve PreviewProductionOrderCostsAction::calculate()
+     * @param  array<string, mixed>  $result  lo que devuelve ProductionOrderCostPreview::calculate()
      * @return CostSummary
      */
     private function estimated(ProductionOrder $order, array $result, ?string $density): array

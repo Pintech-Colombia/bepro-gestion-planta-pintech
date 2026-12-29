@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderShowDataAction;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\InventoryBatch;
@@ -20,6 +19,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Production\ProductionOrderCompletionLines;
 use App\Services\Production\ProductionOrderLineUnits;
+use App\Services\Production\ProductionOrderShowData;
 use Database\Seeders\RolePermissionSeeder;
 
 beforeEach(function () {
@@ -182,7 +182,7 @@ test('it keeps converting an existing order with its stored factor when the unit
     // Alguien corrige la equivalencia del gramo después de crear la OP.
     $this->gram->update(['to_kg_conversion' => '0.002']);
 
-    $detail = app(BuildProductionOrderShowDataAction::class)->execute($order->fresh(), includeCosts: false)['details']->first();
+    $detail = app(ProductionOrderShowData::class)->forOrder($order->fresh(), includeCosts: false)['details']->first();
 
     // Lo que registra el operario se sigue convirtiendo con la equivalencia de la OP, no con la nueva.
     expect(app(ProductionOrderLineUnits::class)->conversionFactors($order->fresh())[$detail['id']])->toBe('0.001000')
@@ -288,7 +288,7 @@ test('it falls back to raw material units in show data when formula detail unit 
         'total_cost' => 10000,
     ]);
 
-    $data = app(BuildProductionOrderShowDataAction::class)->execute($order, includeCosts: false);
+    $data = app(ProductionOrderShowData::class)->forOrder($order, includeCosts: false);
     $detail = $data['details']->first();
 
     expect($detail['display_quantity'])->toBeNull()
@@ -508,7 +508,7 @@ test('submitting for review stores the converted quantity and shows back what wa
     $this->post(route('production-orders.submit-for-review', $line['order']), closingPayload($line, '37.5'))
         ->assertRedirect()->assertSessionHasNoErrors();
 
-    $row = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details']->first();
+    $row = app(ProductionOrderShowData::class)->forOrder($line['order']->fresh(), includeCosts: false)['details']->first();
 
     expect($line['detail']->fresh()->actual_quantity)->toBe('0.0375')
         ->and($row)->not->toHaveKey('actual_quantity')
@@ -537,7 +537,7 @@ test('completing after review does not convert twice', function () {
         ->assertSessionHasNoErrors();
 
     // Quien aprueba abre la orden y confirma lo que la pantalla le muestra.
-    $shown = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details']->first();
+    $shown = app(ProductionOrderShowData::class)->forOrder($line['order']->fresh(), includeCosts: false)['details']->first();
 
     $this->post(route('production-orders.complete', inReview($line['order'])), closingPayload($line, $shown['actual_display_quantity']))
         ->assertRedirect()->assertSessionHasNoErrors();
@@ -556,7 +556,7 @@ test('a line with a factor but no unit from the formula takes what was typed in 
     $this->post(route('production-orders.submit-for-review', $line['order']), closingPayload($line, '37.5'))
         ->assertRedirect()->assertSessionHasNoErrors();
 
-    $row = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details']->first();
+    $row = app(ProductionOrderShowData::class)->forOrder($line['order']->fresh(), includeCosts: false)['details']->first();
 
     expect($line['detail']->fresh()->conversion_factor)->toBe('0.001000')
         ->and($line['detail']->fresh()->actual_quantity)->toBe('37.5000')
@@ -628,7 +628,7 @@ test('it opens an order whose stored factor is smaller than four decimals', func
     $line = startedOrderInMaterialKilos('0.15', $this->gram);
     $line['detail']->update(['conversion_factor' => '0.000040', 'actual_quantity' => '0.0200']);
 
-    $row = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details'][0];
+    $row = app(ProductionOrderShowData::class)->forOrder($line['order']->fresh(), includeCosts: false)['details'][0];
 
     expect($row['actual_display_quantity'])->toBe('500.0000');
 });
@@ -638,7 +638,7 @@ test('it rounds what it shows in the typed unit instead of truncating it', funct
     // Gramos a libras: 0,02 ÷ 0,002205 = 9,07029…
     $line['detail']->update(['conversion_factor' => '0.002205', 'actual_quantity' => '0.0200']);
 
-    $row = app(BuildProductionOrderShowDataAction::class)->execute($line['order']->fresh(), includeCosts: false)['details'][0];
+    $row = app(ProductionOrderShowData::class)->forOrder($line['order']->fresh(), includeCosts: false)['details'][0];
 
     expect($row['actual_display_quantity'])->toBe('9.0703');
 });

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderShowDataAction;
 use App\Enums\Permission;
 use App\Http\Middleware\IsolateQrHost;
 use App\Models\ProductionOrder;
 use App\Models\QrCode;
 use App\Models\User;
+use App\Services\Production\ProductionOrderShowData;
 use App\Services\TimezoneService;
 use App\Support\QrHost;
 use Illuminate\Contracts\Http\Kernel;
@@ -237,7 +237,7 @@ it('builds the printed url to localhost outside a server', function () {
 it('gives the order card the absolute public url and an erp image url', function () {
     $qrCode = QrCode::factory()->create();
 
-    $data = app(BuildProductionOrderShowDataAction::class)->execute($qrCode->productionOrder->fresh(), false);
+    $data = app(ProductionOrderShowData::class)->forOrder($qrCode->productionOrder->fresh(), false);
 
     expect($data['qr_landing_url'])->toBe($qrCode->landingUrl())
         ->and($data['qr_image_url'])->toBe('/production-orders/'.$qrCode->production_order_id.'/qr.png');

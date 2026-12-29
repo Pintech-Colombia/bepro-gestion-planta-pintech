@@ -2,19 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Production;
+namespace App\Services\Production;
 
 use App\Models\ProductionOrder;
 use App\Services\DecimalCalculator;
 use App\Services\Inventory\FifoStockAllocatorService;
 use App\Services\Pricing\ProductionCostCalculatorService;
-use App\Services\Production\BatchSourceDrawdown;
-use App\Services\Production\ProductionOrderCompletionLines;
-use App\Services\Production\ProductionOrderLineUnits;
-use App\Services\Production\ProductLineCosts;
-use App\Services\Production\RemnantDrawdown;
 
-class PreviewProductionOrderCostsAction
+class ProductionOrderCostPreview
 {
     public function __construct(
         private readonly FifoStockAllocatorService $fifoStockAllocator,
@@ -35,7 +30,7 @@ class PreviewProductionOrderCostsAction
      * @param  array<int, array{leftover_kg: string|null}>|null  $batchUsage  lo que quedó en un envase abierto, por fuente de lote, tal como se escribe
      * @return array<string, mixed> ver calculate()
      */
-    public function execute(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantQuantity = null, ?array $batchUsage = null): array
+    public function fromForm(ProductionOrder $order, array $ingredients, array $packaging, ?string $remnantQuantity = null, ?array $batchUsage = null): array
     {
         return $this->calculate($order, $this->lineUnits->ingredientsInMaterialUnit($order, $ingredients), $packaging, $remnantQuantity, $batchUsage);
     }

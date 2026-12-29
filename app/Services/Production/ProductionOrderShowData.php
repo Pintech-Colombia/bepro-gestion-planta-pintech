@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Production;
+namespace App\Services\Production;
 
 use App\Enums\ProductionOrderStatus;
 use App\Models\ProductionOrder;
@@ -15,14 +15,8 @@ use App\Models\RemnantConsumption;
 use App\Services\AvailableBatchesService;
 use App\Services\AvailableRemnantsService;
 use App\Services\DecimalCalculator;
-use App\Services\Production\BatchSourceDrawdown;
-use App\Services\Production\ProductionOrderConsumptionCheck;
-use App\Services\Production\ProductionOrderCostSummary;
-use App\Services\Production\ProductionOrderLineUnits;
-use App\Services\Production\ProductLineCosts;
-use App\Services\Production\RemnantDrawdown;
 
-class BuildProductionOrderShowDataAction
+class ProductionOrderShowData
 {
     public function __construct(
         private readonly DecimalCalculator $calculator,
@@ -42,7 +36,7 @@ class BuildProductionOrderShowDataAction
      * @param  bool  $canPlanRemnant  si quien la ve puede agregar y quitar fuentes (saldos y lotes): trae lo libre de la bodega
      * @return array<string, mixed>
      */
-    public function execute(ProductionOrder $productionOrder, bool $includeCosts = true, bool $canPlanRemnant = false): array
+    public function forOrder(ProductionOrder $productionOrder, bool $includeCosts = true, bool $canPlanRemnant = false): array
     {
         $productionOrder->load([
             'product.unitOfMeasure:id,name,symbol,to_kg_conversion',

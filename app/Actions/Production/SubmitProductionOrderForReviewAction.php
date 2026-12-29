@@ -12,12 +12,13 @@ use App\Services\Production\ProductionOrderCompletionLines;
 use App\Services\Production\ProductionOrderConsumptionCheck;
 use App\Services\Production\ProductionOrderLineUnits;
 use App\Services\Production\ProductionOrderLock;
+use App\Services\Production\ProductionOrderOperationalData;
 use Illuminate\Support\Facades\DB;
 
 class SubmitProductionOrderForReviewAction
 {
     public function __construct(
-        private readonly SaveProductionOrderOperationalDataAction $saveOperationalData,
+        private readonly ProductionOrderOperationalData $operationalData,
         private readonly ProductionOrderLock $orderLock,
         private readonly ProductionOrderCompletionLines $completionLines,
         private readonly ProductionOrderLineUnits $lineUnits,
@@ -54,7 +55,7 @@ class SubmitProductionOrderForReviewAction
             // Lo real gastado de cada producto y, por lote, lo que quedó pesado. Toda línea de la fórmula con alguna fuente.
             $this->batchSources->recordUsage($lockedOrder, $data['batch_consumptions'] ?? [], $data['product_lines'] ?? []);
 
-            $this->saveOperationalData->execute($lockedOrder, $data);
+            $this->operationalData->save($lockedOrder, $data);
 
             $lockedOrder->update([
                 'status' => ProductionOrderStatus::PendingReview,
