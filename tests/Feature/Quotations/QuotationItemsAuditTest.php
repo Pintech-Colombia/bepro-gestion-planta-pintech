@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Actions\Quotations\CreateQuotationAction;
+use App\Actions\Quotations\UpdateQuotationAction;
 use App\Models\Client;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\User;
-use App\Services\QuotationService;
 use App\Support\LinePairing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -50,7 +51,7 @@ function quotationItemLogs(): Collection
 }
 
 test('crear la cotización no registra sus líneas: la cotización ya deja su entrada', function (): void {
-    $quotation = app(QuotationService::class)->create(
+    $quotation = app(CreateQuotationAction::class)->execute(
         quotationData($this->client, [quotationLine($this->blanco, 2), quotationLine($this->negro, 1)]),
         $this->user,
     );
@@ -61,8 +62,7 @@ test('crear la cotización no registra sus líneas: la cotización ya deja su en
 });
 
 test('editar conserva las líneas iguales y registra solo lo que cambió, se agregó o se quitó', function (): void {
-    $service = app(QuotationService::class);
-    $quotation = $service->create(quotationData($this->client, [
+    $quotation = app(CreateQuotationAction::class)->execute(quotationData($this->client, [
         quotationLine($this->blanco, 2),
         quotationLine($this->negro, 1),
         quotationLine($this->rojo, 4, 'RAL 3020'),
@@ -70,7 +70,7 @@ test('editar conserva las líneas iguales y registra solo lo que cambió, se agr
     $originalIds = $quotation->items->pluck('id', 'product_variant_id');
 
     // Se quita la del medio, cambia la cantidad de la última y se agrega una al final.
-    $service->update($quotation, quotationData($this->client, [
+    app(UpdateQuotationAction::class)->execute($quotation, quotationData($this->client, [
         quotationLine($this->blanco, 2),
         quotationLine($this->rojo, 5, 'RAL 3020'),
         quotationLine($this->negro, 3),
@@ -94,11 +94,10 @@ test('editar conserva las líneas iguales y registra solo lo que cambió, se agr
 });
 
 test('guardar sin cambios en las líneas no deja registros de líneas', function (): void {
-    $service = app(QuotationService::class);
     $data = quotationData($this->client, [quotationLine($this->blanco, 2), quotationLine($this->negro, 1)]);
-    $quotation = $service->create($data, $this->user);
+    $quotation = app(CreateQuotationAction::class)->execute($data, $this->user);
 
-    $service->update($quotation, $data);
+    app(UpdateQuotationAction::class)->execute($quotation, $data);
 
     expect(quotationItemLogs())->toBeEmpty();
 });
@@ -114,15 +113,14 @@ test('el emparejado sigue la secuencia común y prefiere las líneas idénticas'
 });
 
 test('con dos líneas de la misma presentación en distinto color, sigue la del mismo color', function (): void {
-    $service = app(QuotationService::class);
-    $quotation = $service->create(quotationData($this->client, [
+    $quotation = app(CreateQuotationAction::class)->execute(quotationData($this->client, [
         quotationLine($this->blanco, 1, 'ROJO'),
         quotationLine($this->blanco, 1, 'AZUL'),
     ]), $this->user);
     $azulId = $quotation->items->firstWhere('color', 'AZUL')->id;
 
     // Se quita la roja y se cambia la cantidad de la azul.
-    $service->update($quotation, quotationData($this->client, [quotationLine($this->blanco, 2, 'AZUL')]));
+    app(UpdateQuotationAction::class)->execute($quotation, quotationData($this->client, [quotationLine($this->blanco, 2, 'AZUL')]));
 
     $logs = quotationItemLogs();
     $number = $quotation->quotation_number;
@@ -134,10 +132,9 @@ test('con dos líneas de la misma presentación en distinto color, sigue la del 
 });
 
 test('al cambiar el color, la línea se nombra con el color que tenía', function (): void {
-    $service = app(QuotationService::class);
-    $quotation = $service->create(quotationData($this->client, [quotationLine($this->blanco, 1, 'ROJO')]), $this->user);
+    $quotation = app(CreateQuotationAction::class)->execute(quotationData($this->client, [quotationLine($this->blanco, 1, 'ROJO')]), $this->user);
 
-    $service->update($quotation, quotationData($this->client, [quotationLine($this->blanco, 1, 'AZUL')]));
+    app(UpdateQuotationAction::class)->execute($quotation, quotationData($this->client, [quotationLine($this->blanco, 1, 'AZUL')]));
 
     $log = quotationItemLogs()->sole();
 
@@ -147,11 +144,10 @@ test('al cambiar el color, la línea se nombra con el color que tenía', functio
 });
 
 test('las líneas nuevas de una edición no consultan su producto ni su presentación una por una', function (): void {
-    $service = app(QuotationService::class);
-    $quotation = $service->create(quotationData($this->client, [quotationLine($this->blanco, 1)]), $this->user);
+    $quotation = app(CreateQuotationAction::class)->execute(quotationData($this->client, [quotationLine($this->blanco, 1)]), $this->user);
 
     DB::enableQueryLog();
-    $service->update($quotation, quotationData($this->client, [
+    app(UpdateQuotationAction::class)->execute($quotation, quotationData($this->client, [
         quotationLine($this->blanco, 1),
         quotationLine($this->negro, 1),
         quotationLine($this->rojo, 1),
@@ -182,14 +178,13 @@ test('un desempate más importante gana a los que siguen', function (): void {
 });
 
 test('una edición leída antes del bloqueo deja los totales de sus propias líneas', function (): void {
-    $service = app(QuotationService::class);
-    $quotation = $service->create(quotationData($this->client, [quotationLine($this->blanco, 2)]), $this->user);
+    $quotation = app(CreateQuotationAction::class)->execute(quotationData($this->client, [quotationLine($this->blanco, 2)]), $this->user);
     $total = $quotation->fresh()->total;
     // Las dos ediciones leyeron la cotización antes de que la primera la bloqueara.
     $stale = Quotation::query()->findOrFail($quotation->id);
 
-    $service->update($quotation->fresh(), quotationData($this->client, [quotationLine($this->blanco, 5)]));
-    $service->update($stale, quotationData($this->client, [quotationLine($this->blanco, 2)]));
+    app(UpdateQuotationAction::class)->execute($quotation->fresh(), quotationData($this->client, [quotationLine($this->blanco, 5)]));
+    app(UpdateQuotationAction::class)->execute($stale, quotationData($this->client, [quotationLine($this->blanco, 2)]));
 
     // La segunda dejó 2 unidades: el total es el de 2, no el de 5 que dejó la primera.
     $saved = $quotation->fresh();

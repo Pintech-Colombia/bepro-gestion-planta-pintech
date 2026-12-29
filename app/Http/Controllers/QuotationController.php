@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\Quotations\CreateQuotationAction;
+use App\Actions\Quotations\UpdateQuotationAction;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\QuotationItemType;
@@ -34,6 +36,8 @@ use Inertia\Response;
 class QuotationController extends Controller
 {
     public function __construct(
+        private readonly CreateQuotationAction $createQuotation,
+        private readonly UpdateQuotationAction $updateQuotation,
         private readonly QuotationService $quotationService,
         private readonly QuotationLineBuilder $lineBuilder,
         private readonly QuotationProductCatalog $productCatalog,
@@ -110,7 +114,7 @@ class QuotationController extends Controller
 
     public function store(StoreQuotationRequest $request): RedirectResponse
     {
-        $quotation = $this->quotationService->create(
+        $quotation = $this->createQuotation->execute(
             $request->validated(),
             $request->user()
         );
@@ -182,7 +186,7 @@ class QuotationController extends Controller
 
     public function update(UpdateQuotationRequest $request, Quotation $quotation): RedirectResponse
     {
-        $quotation = $this->quotationService->update($quotation, $request->validated());
+        $quotation = $this->updateQuotation->execute($quotation, $request->validated());
 
         Inertia::flash('success', __('Cotización actualizada con éxito.'));
 

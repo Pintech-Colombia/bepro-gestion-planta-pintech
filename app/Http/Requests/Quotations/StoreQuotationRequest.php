@@ -67,7 +67,7 @@ class StoreQuotationRequest extends FormRequest
             'line' => ['nullable', 'string', 'max:100'],
             'thickness_mils' => ['nullable', 'string', 'max:50'],
             'application_method' => ['nullable', 'string', 'max:100'],
-            // Sin fechas futuras; si llega vacía, QuotationService pone hoy en planta (D-COT2).
+            // Sin fechas futuras; si llega vacía, CreateQuotationAction pone hoy en planta (D-COT2).
             'quotation_date' => ['bail', 'nullable', PlantDate::make()->notFuture()->allowing($this->savedQuotationDate())],
             'validity_days' => ['nullable', 'integer', Rule::enum(QuotationValidity::class)],
             'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)],

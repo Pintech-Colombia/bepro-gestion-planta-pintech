@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Quotations\UpdateQuotationAction;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\QuotationItemType;
@@ -689,7 +690,7 @@ it('does not save an edit over a quotation that someone else sent meanwhile', fu
     $stale = Quotation::query()->findOrFail($quotation->id);
     DB::table('quotations')->where('id', $quotation->id)->update(['status' => QuotationStatus::Sent->value]);
 
-    expect(fn () => app(QuotationService::class)->update(
+    expect(fn () => app(UpdateQuotationAction::class)->execute(
         $stale,
         quotationPayload($this->client->id, $this->product->id, $this->variant->id, ['notes' => 'Edición tardía']),
     ))->toThrow(ValidationException::class, 'Solo se pueden editar cotizaciones en borrador.');
