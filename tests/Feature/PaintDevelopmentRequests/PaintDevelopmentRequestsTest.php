@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\PaintDevelopmentRequests\CreatePaintDevelopmentRequestAction;
+use App\Actions\PaintDevelopmentRequests\UpdatePaintDevelopmentRequestAction;
 use App\Enums\AlertType;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Enums\Permission;
@@ -9,9 +11,13 @@ use App\Enums\SystemRole;
 use App\Models\Alert;
 use App\Models\PaintDevelopmentRequest;
 use App\Models\User;
-use App\Services\PaintDevelopmentRequestService;
+use App\Services\AlertService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Permission\Models\Role;
 
@@ -302,10 +308,10 @@ it('neither offers nor accepts sending a draft from the status change without th
 it('keeps the whole second edit when two people edit the same draft', function () {
     $request = PaintDevelopmentRequest::factory()->create(['city' => 'Bogotá', 'project_name' => 'Original']);
     $second = $request->fresh();
-    $service = app(PaintDevelopmentRequestService::class);
+    $update = app(UpdatePaintDevelopmentRequestAction::class);
 
-    $service->update($request->fresh(), paintDevPayload(['city' => 'Cali', 'project_name' => 'De la primera']));
-    $service->update($second, paintDevPayload(['city' => 'Bogotá', 'project_name' => 'De la segunda']));
+    $update->execute($request->fresh(), paintDevPayload(['city' => 'Cali', 'project_name' => 'De la primera']));
+    $update->execute($second, paintDevPayload(['city' => 'Bogotá', 'project_name' => 'De la segunda']));
 
     expect($request->fresh())
         ->city->toBe('Bogotá')
@@ -488,4 +494,277 @@ it('does not send a request from create or edit without the submit permission', 
         ->assertForbidden();
 
     expect($draft->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Draft);
+});
+
+/**
+ * Otra persona cambia la solicitud en la base apenas la policy aprueba la petición: la escritura llega después, como cuando
+ * esperó a que la otra soltara el bloqueo.
+ */
+function changePaintRequestRightAfterAuthorization(PaintDevelopmentRequest $request, PaintDevelopmentRequestStatus $status): void
+{
+    $changed = false;
+
+    Gate::after(function (User $user, string $ability, ?bool $result, array $arguments) use ($request, $status, &$changed): void {
+        $target = $arguments[0] ?? null;
+
+        if ($changed || $result !== true || ! $target instanceof PaintDevelopmentRequest || $target->id !== $request->id) {
+            return;
+        }
+
+        $changed = true;
+        PaintDevelopmentRequest::query()->whereKey($request->id)->update(['status' => $status]);
+    });
+}
+
+function paintRequestAlert(PaintDevelopmentRequest $request): Alert
+{
+    return Alert::factory()->create([
+        'type' => AlertType::PaintDevelopmentRequest,
+        'raw_material_id' => null,
+        'source_key' => AlertService::paintDevelopmentSourceKey($request->id),
+    ]);
+}
+
+// Las cuatro formas de enviar una solicitud. La de crear no usa el borrador que recibe.
+dataset('formas de enviar', [
+    'guardar y enviar al crear' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->post(
+        route('paint-development-requests.store'),
+        paintDevPayload(['_draft' => false]),
+    )],
+    'guardar y enviar al editar' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->put(
+        route('paint-development-requests.update', $draft),
+        paintDevPayload(['_draft' => false]),
+    )],
+    'botón «Enviar»' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->patch(
+        route('paint-development-requests.submit', $draft),
+    )],
+    '«Cambiar estado»' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->patch(
+        route('paint-development-requests.update-status', $draft),
+        ['status' => PaintDevelopmentRequestStatus::Submitted->value, 'review_notes' => 'Notas al enviar'],
+    )],
+]);
+
+it('sends the same way from the four places: alert with number and client, and no review data', function (Closure $send) {
+    $draft = PaintDevelopmentRequest::factory()->create(['client_name' => 'Cliente Libre S.A.S.']);
+    $this->actingAs($this->adminUser);
+
+    $send->call($this, $draft)->assertSessionHasNoErrors();
+
+    $sent = PaintDevelopmentRequest::query()->where('status', PaintDevelopmentRequestStatus::Submitted)->sole();
+    $alert = Alert::query()->sole();
+
+    expect($alert->type)->toBe(AlertType::PaintDevelopmentRequest)
+        ->and($alert->message)->toBe("Nueva solicitud de desarrollo {$sent->request_number} — Cliente Libre S.A.S.")
+        ->and($alert->source_key)->toBe(AlertService::paintDevelopmentSourceKey($sent->id))
+        ->and($alert->is_resolved)->toBeFalse()
+        ->and($sent->reviewed_by)->toBeNull()
+        ->and($sent->reviewed_at)->toBeNull()
+        ->and($sent->review_notes)->toBeNull();
+})->with('formas de enviar');
+
+it('saves nothing when sending fails', function (Closure $send) {
+    $draft = PaintDevelopmentRequest::factory()->create();
+    $before = $draft->fresh()->getAttributes();
+    $this->actingAs($this->adminUser);
+    Alert::creating(fn () => throw new RuntimeException('No se pudo crear la alerta.'));
+
+    $send->call($this, $draft)->assertServerError();
+
+    // La única solicitud sigue siendo el borrador, sin nada de lo editado.
+    expect(PaintDevelopmentRequest::query()->sole()->getAttributes())->toBe($before)
+        ->and(Alert::query()->exists())->toBeFalse();
+})->with('formas de enviar');
+
+it('does not send an expired draft from the edit form, nor saves what was edited', function () {
+    $expired = now()->subDays(3)->toDateString();
+    $draft = PaintDevelopmentRequest::factory()->create(['project_name' => 'Original', 'sample_due_date' => $expired]);
+
+    // El formulario acepta la fecha que el borrador ya tenía; enviarlo, no.
+    $this->actingAs($this->adminUser)
+        ->put(route('paint-development-requests.update', $draft), paintDevPayload(['_draft' => false, 'sample_due_date' => $expired]))
+        ->assertSessionHasErrors(['sample_due_date' => 'La fecha de entrega de muestra ya pasó; actualízala antes de enviar.'])
+        ->assertSessionDoesntHaveErrors('status');
+
+    expect($draft->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Draft)
+        ->and($draft->fresh()->project_name)->toBe('Original')
+        ->and(Alert::query()->exists())->toBeFalse();
+});
+
+// Sin pasar por la ruta: el formulario de crear ya rechaza la fecha pasada.
+it('does not create a request that is sent with an expired sample date', function () {
+    $data = paintDevPayload(['sample_due_date' => now()->subDays(3)->toDateString()]);
+
+    expect(fn () => app(CreatePaintDevelopmentRequestAction::class)->execute($data, $this->comercialUser, false))
+        ->toThrow(function (ValidationException $exception): void {
+            expect($exception->errors())->toBe([
+                'sample_due_date' => ['La fecha de entrega de muestra ya pasó; actualízala antes de enviar.'],
+            ]);
+        });
+
+    expect(PaintDevelopmentRequest::query()->exists())->toBeFalse();
+});
+
+it('rejects the second person when the draft was sent while waiting, and keeps a single alert', function (Closure $write, string $message) {
+    $draft = PaintDevelopmentRequest::factory()->create(['project_name' => 'Original']);
+    paintRequestAlert($draft);
+    $this->actingAs($this->adminUser);
+    changePaintRequestRightAfterAuthorization($draft, PaintDevelopmentRequestStatus::Submitted);
+
+    $write->call($this, $draft)->assertSessionHasErrors(['status' => $message]);
+
+    expect($draft->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Submitted)
+        ->and($draft->fresh()->project_name)->toBe('Original')
+        ->and(Alert::query()->count())->toBe(1);
+})->with([
+    'guardar' => [
+        fn (PaintDevelopmentRequest $draft): TestResponse => $this->put(route('paint-development-requests.update', $draft), paintDevPayload()),
+        'Solo se pueden editar solicitudes en borrador.',
+    ],
+    'guardar y enviar' => [
+        fn (PaintDevelopmentRequest $draft): TestResponse => $this->put(route('paint-development-requests.update', $draft), paintDevPayload(['_draft' => false])),
+        'Solo se pueden editar solicitudes en borrador.',
+    ],
+    'enviar' => [
+        fn (PaintDevelopmentRequest $draft): TestResponse => $this->patch(route('paint-development-requests.submit', $draft)),
+        'Solo se pueden enviar solicitudes en borrador.',
+    ],
+]);
+
+it('decides the status change with the locked status and names it', function () {
+    $request = PaintDevelopmentRequest::factory()->submitted()->create();
+    changePaintRequestRightAfterAuthorization($request, PaintDevelopmentRequestStatus::Rejected);
+
+    $this->actingAs($this->adminUser)
+        ->patch(route('paint-development-requests.update-status', $request), ['status' => PaintDevelopmentRequestStatus::InReview->value])
+        ->assertSessionHasErrors(['status' => 'No se puede transicionar de Rechazada a En revisión.']);
+
+    expect($request->fresh()->status)->toBe(PaintDevelopmentRequestStatus::Rejected)
+        ->and($request->fresh()->reviewed_by)->toBeNull();
+});
+
+// Los dos tests de arriba simulan la espera; este mira que la espera exista.
+it('locks the request before writing it', function (Closure $write) {
+    $draft = PaintDevelopmentRequest::factory()->create();
+    $this->actingAs($this->adminUser);
+    $steps = [];
+    DB::listen(function ($query) use (&$steps): void {
+        if (str_contains($query->sql, 'from "paint_development_requests"') && str_contains($query->sql, 'for update')) {
+            $steps[] = 'bloquea';
+        } elseif (str_starts_with($query->sql, 'update "paint_development_requests"')) {
+            $steps[] = 'escribe';
+        }
+    });
+
+    $write->call($this, $draft)->assertSessionHasNoErrors();
+
+    expect($steps)->toBe(['bloquea', 'escribe']);
+})->with([
+    'editar' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->put(route('paint-development-requests.update', $draft), paintDevPayload())],
+    'enviar' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->patch(route('paint-development-requests.submit', $draft))],
+    'cambiar estado' => [fn (PaintDevelopmentRequest $draft): TestResponse => $this->patch(
+        route('paint-development-requests.update-status', $draft),
+        ['status' => PaintDevelopmentRequestStatus::Rejected->value],
+    )],
+])->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
+
+it('records who decided, when and the notes, empty when none arrive', function (
+    PaintDevelopmentRequestStatus $from,
+    PaintDevelopmentRequestStatus $to,
+) {
+    $this->freezeSecond();
+    $request = PaintDevelopmentRequest::factory()->create([
+        'status' => $from,
+        'reviewed_by' => $this->otherComercial->id,
+        'reviewed_at' => now()->subWeek(),
+        'review_notes' => 'Notas del paso anterior',
+    ]);
+
+    $this->actingAs($this->adminUser)
+        ->patch(route('paint-development-requests.update-status', $request), ['status' => $to->value])
+        ->assertSessionHasNoErrors();
+
+    $reviewed = $request->fresh();
+    expect($reviewed->status)->toBe($to)
+        ->and($reviewed->reviewed_by)->toBe($this->adminUser->id)
+        ->and($reviewed->reviewed_at->equalTo(now()))->toBeTrue()
+        ->and($reviewed->review_notes)->toBeNull();
+})->with([
+    'en revisión' => [PaintDevelopmentRequestStatus::Submitted, PaintDevelopmentRequestStatus::InReview],
+    'aprobada' => [PaintDevelopmentRequestStatus::InReview, PaintDevelopmentRequestStatus::Approved],
+    'rechazada' => [PaintDevelopmentRequestStatus::InReview, PaintDevelopmentRequestStatus::Rejected],
+]);
+
+it('closes only the alert of that request, and only when it leaves «Enviada»', function (
+    PaintDevelopmentRequestStatus $from,
+    PaintDevelopmentRequestStatus $to,
+    bool $closes,
+) {
+    $request = PaintDevelopmentRequest::factory()->create(['status' => $from]);
+    $alert = paintRequestAlert($request);
+    $otherAlert = paintRequestAlert(PaintDevelopmentRequest::factory()->submitted()->create());
+
+    $this->actingAs($this->adminUser)
+        ->patch(route('paint-development-requests.update-status', $request), ['status' => $to->value])
+        ->assertSessionHasNoErrors();
+
+    expect($alert->fresh()->is_resolved)->toBe($closes)
+        ->and($alert->fresh()->resolved_by)->toBe($closes ? $this->adminUser->id : null)
+        ->and($otherAlert->fresh()->is_resolved)->toBeFalse();
+})->with([
+    'enviada a en revisión' => [PaintDevelopmentRequestStatus::Submitted, PaintDevelopmentRequestStatus::InReview, true],
+    'enviada a rechazada' => [PaintDevelopmentRequestStatus::Submitted, PaintDevelopmentRequestStatus::Rejected, true],
+    'borrador a rechazada' => [PaintDevelopmentRequestStatus::Draft, PaintDevelopmentRequestStatus::Rejected, false],
+    'en revisión a aprobada' => [PaintDevelopmentRequestStatus::InReview, PaintDevelopmentRequestStatus::Approved, false],
+    'en revisión a rechazada' => [PaintDevelopmentRequestStatus::InReview, PaintDevelopmentRequestStatus::Rejected, false],
+]);
+
+it('numbers the requests from 1, each one after the last', function () {
+    $store = fn () => $this->actingAs($this->comercialUser)
+        ->post(route('paint-development-requests.store'), paintDevPayload())
+        ->assertSessionHasNoErrors();
+    $numbers = fn (): array => PaintDevelopmentRequest::query()->orderBy('request_number')->pluck('request_number')->all();
+
+    $store();
+    $store();
+    expect($numbers())->toBe([1, 2]);
+
+    PaintDevelopmentRequest::factory()->create(['request_number' => 41]);
+    $store();
+    expect($numbers())->toBe([1, 2, 41, 42]);
+});
+
+it('takes the numbering lock before reading the last number', function () {
+    $steps = [];
+    DB::listen(function ($query) use (&$steps): void {
+        if (str_contains($query->sql, 'pg_advisory_xact_lock(801340)')) {
+            $steps[] = 'bloquea';
+        } elseif (str_contains($query->sql, 'max("request_number")')) {
+            $steps[] = 'lee el último';
+        }
+    });
+
+    $this->actingAs($this->comercialUser)
+        ->post(route('paint-development-requests.store'), paintDevPayload())
+        ->assertSessionHasNoErrors();
+
+    expect($steps)->toBe(['bloquea', 'lee el último']);
+})->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene advisory locks: solo se mide en PostgreSQL.');
+
+// Sin pasar por la ruta: el formulario exige los cuatro bloques.
+it('creates a draft with the first form version, its author and empty blocks for what does not arrive', function () {
+    $data = array_diff_key(paintDevPayload(), array_flip([
+        'current_product', 'context_payload', 'performance_payload', 'application_payload', 'specifications_payload',
+    ]));
+
+    app(CreatePaintDevelopmentRequestAction::class)->execute($data, $this->comercialUser);
+
+    $request = PaintDevelopmentRequest::query()->sole();
+    expect($request->status)->toBe(PaintDevelopmentRequestStatus::Draft)
+        ->and($request->schema_version)->toBe(1)
+        ->and($request->created_by)->toBe($this->comercialUser->id)
+        ->and($request->current_product)->toBeNull()
+        ->and($request->context_payload)->toBe([])
+        ->and($request->performance_payload)->toBe([])
+        ->and($request->application_payload)->toBe([])
+        ->and($request->specifications_payload)->toBe([]);
 });

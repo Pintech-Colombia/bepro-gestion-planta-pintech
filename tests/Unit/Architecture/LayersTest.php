@@ -10,7 +10,6 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Models\InventoryMovement;
 use App\Services\AlertService;
 use App\Services\DecimalCalculator;
-use App\Services\PaintDevelopmentRequestService;
 use App\Services\Production\ProductionOrderCostSummary;
 use App\Services\Production\ProductionOrderLock;
 use App\Services\TimezoneService;
@@ -31,7 +30,6 @@ const SERVICES_CALLING_ACTIONS = [
 ];
 
 const CLASSES_READING_REQUEST = [
-    PaintDevelopmentRequestService::class,
     // Permanente: el aviso en pantalla de una alerta nueva va en la sesión. Pregunta antes si la hay, y en la cola no hace
     // nada.
     AlertService::class,
