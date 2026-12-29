@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\ProductVariant;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Models\SalesOrder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -83,4 +84,36 @@ it('no acepta al editar otro cliente ni otra presentación inactivos', function 
         route('quotations.update', $this->quotation),
         keptQuotationPayload($otherClient->id, $otherVariant->product_id, $otherVariant->id),
     )->assertSessionHasErrors(['client_id', 'items.0.product_variant_id']);
+});
+
+it('convierte en pedido una cotización aceptada aunque su cliente, producto y presentación estén inactivos', function () {
+    $clientData = [
+        'client_business_name' => 'Nombre guardado en la cotización',
+        'client_nit' => '901674872',
+        'client_contact_name' => 'Contacto guardado',
+        'client_phone' => '3001234567',
+    ];
+    $this->quotation->update(['status' => QuotationStatus::Accepted, ...$clientData]);
+    $line = $this->quotation->items()->sole();
+
+    $this->post(route('quotations.convert-to-order', $this->quotation), [
+        'priority' => 'high',
+        'required_date' => plantToday(),
+        'shipping_address' => 'Calle 1 # 2-3, Cali',
+    ])->assertSessionHasNoErrors();
+
+    $order = SalesOrder::query()->sole();
+
+    expect($order->only(['client_id', 'quotation_id', ...array_keys($clientData)]))->toBe([
+        'client_id' => $this->client->id,
+        'quotation_id' => $this->quotation->id,
+        ...$clientData,
+    ])
+        ->and($order->items()->sole()->only(['product_id', 'product_variant_id', 'quantity', 'color']))->toBe([
+            'product_id' => $this->variant->product_id,
+            'product_variant_id' => $this->variant->id,
+            'quantity' => $line->quantity,
+            'color' => $line->color,
+        ])
+        ->and($this->quotation->fresh()->convert_to_order_id)->toBe($order->id);
 });

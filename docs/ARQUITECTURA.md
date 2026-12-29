@@ -105,8 +105,9 @@ Un Service **no** abre una transacción para envolver un caso de uso completo: e
   bloquean entre sí.
 - **Lo que sale del sistema va después de guardar**: jobs con `dispatchAfterCommit` y avisos con `DB::afterCommit`. Un
   archivo nuevo se borra si la transacción falla.
-- **Cómo decir «no se puede»**: `ValidationException` si el error es de un campo, `DomainException` si es del estado del
-  documento. El código nuevo no devuelve un texto ni verdadero o falso para eso.
+- **Cómo decir «no se puede»**: depende de cómo lo muestra la pantalla. `ValidationException` si muestra el error por su
+  clave, sea de un campo o del estado del documento (`status`, `sales_order`). `DomainException` si el controlador lo
+  convierte en un aviso. El código nuevo no devuelve un texto ni verdadero o falso para eso.
 
 ## 7. Guía rápida
 
@@ -137,7 +138,8 @@ class PlanBatchConsumptionAction
 ```
 
 **Nombres.** `CreateProductionOrderAction`: verbo, objeto y `Action`. Un Service se llama por lo que entrega o cuida; el
-sufijo `Service` es opcional y `Action` no se usa. Dinero, costos y cantidades se reciben como `string|int|float` y se
+sufijo `Service` es opcional y `Action` no se usa. Una Action tiene un método `execute()`; el de un Service dice lo que
+entrega o hace, como `forOrder()` o `forQuotation()`. Dinero, costos y cantidades se reciben como `string|int|float` y se
 calculan con `DecimalCalculator`, nunca con `float`.
 
 ## 8. Módulos
@@ -177,7 +179,8 @@ todas. No hay `app/Modules`: una persona no necesita límites tan fuertes, y mov
 
 Todavía hay módulos que escriben desde el controlador o desde un Service, y clases en `Actions` que solo leen (`Build…`,
 `Preview…`). Funcionan, pero **no son ejemplo a seguir**. Los que el test puede detectar están en sus listas de
-excepciones, que solo pueden bajar. Se corrigen por módulo, en su propia rama y sin cambiar comportamiento.
+excepciones, que solo pueden bajar. Se corrigen por módulo, en su propia rama y sin cambiar comportamiento. Antes de mover
+un módulo se buscan las reglas que no tienen test y se cubren primero.
 
 El test **no** ve: un controlador que guarda dos registros sin transacción, un caso de uso escrito dentro de un Service, una
 Action que solo lee ni un controlador que decide qué hijos se borran. Eso se revisa a mano con §7.
