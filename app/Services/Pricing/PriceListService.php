@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Pricing;
 
 use App\Enums\Permission;
-use App\Filters\PriceListFilter;
-use App\Http\Requests\Pricing\IndexPriceListRequest;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\FinishedInventory\FinishedInventoryQueryService;
+use App\Services\VariantSalesPriceService;
+use Illuminate\Database\Eloquent\Builder;
 
 class PriceListService
 {
@@ -18,14 +19,15 @@ class PriceListService
     ) {}
 
     /**
+     * @param  Builder<Product>  $products  Los productos ya filtrados.
      * @return array<string, mixed>
      */
-    public function buildList(User $user, IndexPriceListRequest $request): array
+    public function buildList(User $user, Builder $products): array
     {
         $canViewCosts = $user->can(Permission::CostsView->value);
         $canUpdateMargin = $user->can(Permission::CostsUpdate->value);
 
-        $baseQuery = Product::query()
+        $products = $products
             ->select([
                 'id',
                 'name',
@@ -50,10 +52,7 @@ class PriceListService
                         ->where('is_active', true)
                         ->orderedByPresentation();
                 },
-            ]);
-
-        $products = (new PriceListFilter($request))
-            ->apply($baseQuery)
+            ])
             ->orderBy('name')
             ->paginate(15)
             ->onEachSide(1)
@@ -124,7 +123,6 @@ class PriceListService
                 'view_prices' => true,
                 'update_margin' => $canUpdateMargin,
             ],
-            'filters' => $request->validated(),
         ];
     }
 

@@ -120,6 +120,45 @@ it('shows the stock of every warehouse on the price list for comercial', functio
         );
 });
 
+it('leaves the stock of an inactive warehouse out of the price list', function (): void {
+    $this->warehouseHidden->update(['is_active' => false]);
+
+    $this->actingAs($this->comercial)
+        ->get(route('prices.index'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('products.data.0.variants.0.available_stock', 120)
+        );
+});
+
+it('lists the newest rows first, 20 per page', function (): void {
+    $variants = ProductVariant::factory()->count(20)->create([
+        'product_id' => $this->product->id,
+        'unit_of_measure_id' => $this->unit->id,
+    ]);
+    foreach ($variants as $variant) {
+        FinishedInventory::create([
+            'product_id' => $this->product->id,
+            'product_variant_id' => $variant->id,
+            'warehouse_id' => $this->warehouseVisible->id,
+            'quantity' => 1,
+        ]);
+    }
+
+    $ids = fn (int $page): array => array_column(
+        $this->actingAs($this->admin)
+            ->get(route('finished-inventory.index', ['page' => $page]))
+            ->assertOk()
+            ->viewData('page')['props']['inventory']['data'],
+        'id',
+    );
+    $newestFirst = FinishedInventory::query()->pluck('id')->sortDesc()->values();
+
+    expect($newestFirst)->toHaveCount(22)
+        ->and($ids(1))->toBe($newestFirst->take(20)->all())
+        ->and($ids(2))->toBe($newestFirst->skip(20)->values()->all());
+});
+
 it('filters the stock by a warehouse that is not assigned', function (): void {
     $this->actingAs($this->comercial)
         ->get(route('finished-inventory.index', [

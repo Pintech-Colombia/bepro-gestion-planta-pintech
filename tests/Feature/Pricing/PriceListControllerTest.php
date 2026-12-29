@@ -12,6 +12,7 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Activitylog\Models\Activity;
 
@@ -198,6 +199,56 @@ it('filters by search term', function () {
             ->has('products.data', 1)
             ->where('products.data.0.id', $this->product->id)
         );
+});
+
+it('lists the products by name, 15 per page', function () {
+    // Creados al revés: el orden sale del nombre, no del id.
+    foreach (range(16, 1) as $number) {
+        Product::factory()->create([
+            'name' => sprintf('Esmalte %02d', $number),
+            'category_id' => $this->category->id,
+            'unit_of_measure_id' => $this->unit->id,
+        ]);
+    }
+
+    $names = fn (int $page): array => array_column(
+        $this->actingAs($this->adminUser)
+            ->get(route('prices.index', ['page' => $page]))
+            ->assertOk()
+            ->viewData('page')['props']['products']['data'],
+        'name',
+    );
+
+    expect($names(1))->toBe(array_map(fn (int $number): string => sprintf('ESMALTE %02d', $number), range(1, 15)))
+        ->and($names(2))->toBe(['ESMALTE 16', 'PRODUCTO TEST']);
+});
+
+it('builds the page with a fixed number of queries', function () {
+    $visit = fn () => $this->actingAs($this->adminUser)->get(route('prices.index'))->assertOk();
+    $countQueries = function () use ($visit): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $visit();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+
+    // Primera visita aparte: la caché de permisos no entra en la cuenta.
+    $visit();
+    $oneProduct = $countQueries();
+
+    // 14 productos más con tres presentaciones cada uno: 15 en la página.
+    Product::factory()
+        ->count(14)
+        ->create(['category_id' => $this->category->id, 'unit_of_measure_id' => $this->unit->id])
+        ->each(fn (Product $product) => ProductVariant::factory()->count(3)->create([
+            'product_id' => $product->id,
+            'unit_of_measure_id' => $this->unit->id,
+        ]));
+
+    expect($visit()->viewData('page')['props']['products']['data'])->toHaveCount(15)
+        ->and($countQueries())->toBe($oneProduct);
 });
 
 describe('updateMargin', function () {

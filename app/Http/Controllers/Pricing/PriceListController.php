@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Pricing;
 
 use App\Actions\Pricing\UpdateProductSalesMarginAction;
+use App\Filters\PriceListFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pricing\IndexPriceListRequest;
 use App\Http\Requests\Pricing\UpdateProductMarginRequest;
 use App\Models\Product;
-use App\Services\PriceListService;
+use App\Services\Pricing\PriceListService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -27,10 +28,13 @@ class PriceListController extends Controller
      */
     public function index(IndexPriceListRequest $request): Response
     {
-        return Inertia::render('Prices/Index', $this->priceListService->buildList(
-            $request->user(),
-            $request,
-        ));
+        return Inertia::render('Prices/Index', [
+            ...$this->priceListService->buildList(
+                $request->user(),
+                (new PriceListFilter($request))->apply(Product::query()),
+            ),
+            'filters' => $request->validated(),
+        ]);
     }
 
     /**
