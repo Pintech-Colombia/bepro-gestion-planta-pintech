@@ -305,7 +305,7 @@ it('retiene un pedido y avisa solo a quien lo creó', function () {
 it('avisa de la retención al creador de la cotización, no a quien la convirtió', function () {
     $quotationAuthor = userWithRole(SystemRole::Commercial);
     $quotation = Quotation::factory()->create(['created_by' => $quotationAuthor->id, 'status' => QuotationStatus::Accepted]);
-    // Como en convertToOrder: el pedido convertido figura a nombre del creador de la cotización.
+    // Como en ConvertQuotationToOrderAction: el pedido convertido figura a nombre del creador de la cotización.
     $order = orderFor($quotationAuthor, SalesOrderStatus::PendingApproval, ['quotation_id' => $quotation->id]);
 
     $this->actingAs($this->coordinator)

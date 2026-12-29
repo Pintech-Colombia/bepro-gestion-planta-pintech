@@ -24,7 +24,6 @@ use App\Services\PaintDevelopmentRequestService;
 use App\Services\PriceListService;
 use App\Services\Production\ProductionOrderCostSummary;
 use App\Services\Production\ProductionOrderLock;
-use App\Services\QuotationService;
 use App\Services\TimezoneService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,7 +38,6 @@ use Illuminate\Support\Facades\Session;
  */
 
 const SERVICES_CALLING_ACTIONS = [
-    QuotationService::class,
     ProductionOrderCostSummary::class,
 ];
 

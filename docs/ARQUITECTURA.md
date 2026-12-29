@@ -176,13 +176,14 @@ todas. No hay `app/Modules`: una persona no necesita límites tan fuertes, y mov
 ## 9. Código anterior a la regla
 
 Todavía hay módulos que escriben desde el controlador o desde un Service, y clases en `Actions` que solo leen (`Build…`,
-`Preview…`, `Render…`). Funcionan, pero **no son ejemplo a seguir**. Los que el test puede detectar están en sus listas de
+`Preview…`). Funcionan, pero **no son ejemplo a seguir**. Los que el test puede detectar están en sus listas de
 excepciones, que solo pueden bajar. Se corrigen por módulo, en su propia rama y sin cambiar comportamiento.
 
 El test **no** ve: un controlador que guarda dos registros sin transacción, un caso de uso escrito dentro de un Service, una
 Action que solo lee ni un controlador que decide qué hijos se borran. Eso se revisa a mano con §7.
 
-Para seguir un ejemplo: Pedidos (`app/Actions/SalesOrders`) y Fórmulas (`app/Actions/Formulas`).
+Para seguir un ejemplo: Cotizaciones (`app/Actions/Quotations` y `app/Services/Quotations`), Pedidos
+(`app/Actions/SalesOrders`) y Fórmulas (`app/Actions/Formulas`).
 
 ## 10. Qué clases no se mueven
 
