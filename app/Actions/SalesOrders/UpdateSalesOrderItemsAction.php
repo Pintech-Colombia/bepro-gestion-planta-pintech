@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\User;
+use App\Services\SalesOrders\SalesOrderDecisionLock;
 use App\Services\SalesOrders\SalesOrderNotifier;
 use App\Support\LinePairing;
 use Illuminate\Support\Facades\DB;

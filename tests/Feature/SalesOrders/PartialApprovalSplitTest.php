@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Actions\SalesOrders\ApproveSalesOrderAction;
-use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Enums\SalesOrderPriority;
 use App\Enums\SalesOrderStatus;
 use App\Enums\SystemRole;
@@ -15,8 +14,10 @@ use App\Models\User;
 use App\Notifications\SalesOrders\SalesOrderApproved;
 use App\Notifications\SalesOrders\SalesOrderOnHold;
 use App\Notifications\SalesOrders\SalesOrderReleased;
+use App\Services\SalesOrders\SalesOrderRemainderSplitter;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -224,17 +225,17 @@ it('rechaza una aprobación parcial inválida sin tocar el pedido', function (Cl
         ->and(SalesOrder::query()->count())->toBe(1)
         ->and(DatabaseNotification::query()->count())->toBe(0);
 })->with([
-    'aprueba todo' => [fn (SalesOrder $order) => splitPayload($order, [10, 20]), 'items', SplitSalesOrderRemainder::NOTHING_LEFT],
-    'no aprueba nada' => [fn (SalesOrder $order) => splitPayload($order, [0, 0]), 'items', SplitSalesOrderRemainder::NOTHING_APPROVED],
+    'aprueba todo' => [fn (SalesOrder $order) => splitPayload($order, [10, 20]), 'items', SalesOrderRemainderSplitter::NOTHING_LEFT],
+    'no aprueba nada' => [fn (SalesOrder $order) => splitPayload($order, [0, 0]), 'items', SalesOrderRemainderSplitter::NOTHING_APPROVED],
     'más de lo pedido' => [fn (SalesOrder $order) => splitPayload($order, [11, 0]), 'items.0.approved_quantity', 'No puedes aprobar más de lo pedido (10).'],
     'negativo' => [fn (SalesOrder $order) => splitPayload($order, [-1, 20]), 'items.0.approved_quantity', 'La cantidad no puede ser negativa.'],
     'decimal' => [fn (SalesOrder $order) => splitPayload($order, ['2.5', 0]), 'items.0.approved_quantity', 'El campo aprobar ahora debe ser un número entero.'],
-    'falta una línea' => [fn (SalesOrder $order) => [...splitPayload($order, [5, 0]), 'items' => array_slice(splitPayload($order, [5, 0])['items'], 0, 1)], 'items', SplitSalesOrderRemainder::LINES_MISMATCH],
+    'falta una línea' => [fn (SalesOrder $order) => [...splitPayload($order, [5, 0]), 'items' => array_slice(splitPayload($order, [5, 0])['items'], 0, 1)], 'items', SalesOrderRemainderSplitter::LINES_MISMATCH],
     'línea repetida' => [fn (SalesOrder $order) => [...splitPayload($order, [5, 0]), 'items' => [
         ['id' => $order->items()->orderBy('id')->value('id'), 'approved_quantity' => 5],
         ['id' => $order->items()->orderBy('id')->value('id'), 'approved_quantity' => 0],
     ]], 'items.0.id', 'Ese producto está repetido.'],
-    'sin cantidades' => [fn (SalesOrder $order) => ['is_partial' => true, 'note' => 'Falta cupo'], 'items', SplitSalesOrderRemainder::LINES_MISMATCH],
+    'sin cantidades' => [fn (SalesOrder $order) => ['is_partial' => true, 'note' => 'Falta cupo'], 'items', SalesOrderRemainderSplitter::LINES_MISMATCH],
 ]);
 
 it('rechaza una línea de otro pedido', function () {
@@ -256,9 +257,9 @@ it('vuelve a validar las líneas en la acción, con el pedido bloqueado', functi
     $lineIds = $order->items()->orderBy('id')->pluck('id')->all();
 
     expect(fn () => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, $order->linesVersion(), true, 'Falta cupo', [$lineIds[0] => 10]))
-        ->toThrow(ValidationException::class, SplitSalesOrderRemainder::LINES_MISMATCH);
+        ->toThrow(ValidationException::class, SalesOrderRemainderSplitter::LINES_MISMATCH);
     expect(fn () => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, $order->linesVersion(), true, 'Falta cupo', [$lineIds[0] => 11, $lineIds[1] => 0]))
-        ->toThrow(ValidationException::class, SplitSalesOrderRemainder::LINES_MISMATCH);
+        ->toThrow(ValidationException::class, SalesOrderRemainderSplitter::LINES_MISMATCH);
 
     expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
         ->and(SalesOrder::query()->count())->toBe(1)
@@ -330,6 +331,32 @@ it('deja ganar solo una de dos aprobaciones parciales del mismo pedido', functio
         ->and($order->fresh()->approval_note)->toBe('Falta cupo')
         ->and(SalesOrderItem::query()->orderBy('id')->pluck('quantity')->all())->toBe([10, 20])
         ->and(splitNotifiedIds(SalesOrderOnHold::class))->toBe([$this->commercial->id]);
+});
+
+it('bloquea las líneas antes de leerlas al partir el pedido', function () {
+    $order = splitOrder($this->commercial, [10, 20]);
+    [$first, $second] = $order->items()->orderBy('id')->pluck('id')->all();
+    $lineQueries = [];
+    DB::listen(function ($query) use (&$lineQueries): void {
+        if (str_contains($query->sql, '"sales_order_items"')) {
+            $lineQueries[] = $query->sql;
+        }
+    });
+
+    DB::transaction(fn () => app(SalesOrderRemainderSplitter::class)->split($order, $this->coordinator, 'Falta cupo', [$first => 4, $second => 0]));
+
+    // La primera consulta de las líneas ya las bloquea: leerlas antes daría cantidades que otra petición pudo cambiar.
+    expect($lineQueries[0])->toStartWith('select')->toContain('for update')
+        ->and(count($lineQueries))->toBeGreaterThan(1);
+})->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
+
+it('no parte un pedido fuera de una transacción', function () {
+    // Cierra la transacción que abre RefreshDatabase; lo creado en ella se va con ella.
+    DB::rollBack();
+    expect(DB::transactionLevel())->toBe(0);
+
+    expect(fn () => app(SalesOrderRemainderSplitter::class)->split(new SalesOrder, new User, 'Falta cupo', []))
+        ->toThrow(LogicException::class, 'debe llamarse dentro de una transacción');
 });
 
 // Auditoría y pantallas

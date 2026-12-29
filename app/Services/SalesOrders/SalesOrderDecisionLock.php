@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\SalesOrders;
+namespace App\Services\SalesOrders;
 
 use App\Models\SalesOrder;
 use App\Models\User;

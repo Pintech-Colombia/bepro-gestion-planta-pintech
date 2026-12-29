@@ -101,8 +101,8 @@ Route (routes/web.php, role: middleware)
   (`InventoryService`, `FinishedInventoryMovementService`) or for system-derived data (costs, alerts).
 - Actions and Services never read `request()`, `auth()` or `session()`: pass the user as a parameter.
 - Same module name in every layer folder. Never move Models, Notifications or Jobs: their class names are stored in the DB.
-- `tests/Unit/Architecture/LayersTest.php` enforces this. Its exception lists hold older code: they only shrink, and are
-  not a pattern to copy.
+- `tests/Unit/Architecture/LayersTest.php` enforces this. Its exception lists hold only permanent cases, each with
+  its reason, and are not a pattern to copy.
 
 ### Full-Stack Patterns
 

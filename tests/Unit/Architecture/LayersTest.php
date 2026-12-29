@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
-use App\Actions\SalesOrders\SalesOrderDecisionLock;
-use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Models\InventoryMovement;
 use App\Services\AlertService;
 use App\Services\DecimalCalculator;
-use App\Services\Production\ProductionOrderCostSummary;
 use App\Services\Production\ProductionOrderLock;
 use App\Services\TimezoneService;
 use Illuminate\Http\Request;
@@ -20,14 +17,10 @@ use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\Facades\Session;
 
 /*
- * Las reglas de docs/ARQUITECTURA.md que se pueden vigilar. Las listas son código anterior a la regla: no son ejemplo a
- * seguir y solo pueden bajar. Una clase corregida sale de su lista (el último test falla si se queda); agregar una es
- * cambiar la regla, y va primero en el documento. Las permanentes dicen por qué.
+ * Las reglas de docs/ARQUITECTURA.md que se pueden vigilar. Lo que queda en las listas es permanente y cada una dice por
+ * qué: no es ejemplo a seguir. Una clase que ya no necesita su excepción sale de la lista (el último test falla si se
+ * queda); agregar una es cambiar la regla, y va primero en el documento.
  */
-
-const SERVICES_CALLING_ACTIONS = [
-    ProductionOrderCostSummary::class,
-];
 
 const CLASSES_READING_REQUEST = [
     // Permanente: el aviso en pantalla de una alerta nueva va en la sesión. Pregunta antes si la hay, y en la cola no hace
@@ -41,8 +34,6 @@ const CONTROLLERS_OPENING_TRANSACTIONS = [
 ];
 
 const ACTIONS_WITHOUT_SUFFIX = [
-    SalesOrderDecisionLock::class,
-    SplitSalesOrderRemainder::class,
     // Permanentes: Fortify publica estas dos clases con su nombre.
     CreateNewUser::class,
     ResetUserPassword::class,
@@ -61,8 +52,7 @@ const MODELS_USING_ALERTS = [
 
 arch('un Service no llama Actions')
     ->expect('App\Services')
-    ->not->toUse('App\Actions')
-    ->ignoring(SERVICES_CALLING_ACTIONS);
+    ->not->toUse('App\Actions');
 
 arch('un Service no depende de la capa HTTP')
     ->expect('App\Services')
@@ -121,7 +111,6 @@ test('una excepción que ya no hace falta sale de su lista', function (string $c
     expect(preg_match($pattern, (string) $source))->toBe(1, "{$class} ya cumple la regla: quítala de la lista.");
 })->with(function (): iterable {
     $lists = [
-        'llama Actions' => [SERVICES_CALLING_ACTIONS, '/^use App\\\\Actions\\\\/m'],
         'lee la petición' => [CLASSES_READING_REQUEST, '/(?<![\w>:$\\\\])(request|auth|session)\(/'],
         'abre transacciones' => [CONTROLLERS_OPENING_TRANSACTIONS, '/\bDB::/'],
         'usa AlertService' => [MODELS_USING_ALERTS, '/^use App\\\\Services\\\\AlertService;/m'],

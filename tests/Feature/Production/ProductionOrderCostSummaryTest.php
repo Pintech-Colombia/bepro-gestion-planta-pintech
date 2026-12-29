@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
 use App\Enums\FinishedInventoryMovementReason;
 use App\Enums\InventoryMovementType;
 use App\Enums\ProductionOrderStatus;
@@ -30,6 +29,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Production\ProductionOrderCifBackfill;
 use App\Services\Production\ProductionOrderCostSummary;
+use App\Services\Production\ProductionOrderExportData;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -409,7 +409,7 @@ it('without «Ver costos» there is no summary on screen and the preview refuses
 
     $this->postJson(route('production-orders.preview-costs', $this->order), summaryTypedData($this))->assertForbidden();
 
-    expect(app(BuildProductionOrderExportDataAction::class)->execute($this->order))
+    expect(app(ProductionOrderExportData::class)->forOrder($this->order))
         ->not->toHaveKey('cost_summary');
 })->with([SystemRole::Production, SystemRole::Operator]);
 
@@ -459,7 +459,7 @@ it('the pdf and the excel never print the cost summary, even for whoever can see
     summaryOrderWithAdjustmentAndRemnant($this);
     completeSummaryOrder($this)->assertSessionHasNoErrors();
 
-    $payload = app(BuildProductionOrderExportDataAction::class)->execute($this->order->fresh());
+    $payload = app(ProductionOrderExportData::class)->forOrder($this->order->fresh());
     $pdfHtml = view('pdf.production-order', ['order' => $payload, 'logoBase64' => null, 'generatedAt' => '-'])->render();
     $excelHtml = view('excel.production-order', ['order' => $payload])->render();
 

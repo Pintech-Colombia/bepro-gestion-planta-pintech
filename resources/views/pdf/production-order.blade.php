@@ -51,7 +51,7 @@
             $finalNotesLines = 1;
         }
 
-        // «Esperado: 95,0 – 105,0 KU»: lo arma BuildProductionOrderExportDataAction, igual para el Excel.
+        // «Esperado: 95,0 – 105,0 KU»: lo arma ProductionOrderExportData, igual para el Excel.
         $finenessRange = $order['expected_ranges']['fineness'] ?? null;
         $viscosityRange = $order['expected_ranges']['viscosity'] ?? null;
         $solidsRange = $order['expected_ranges']['solids'] ?? null;
@@ -460,7 +460,7 @@
                     <td class="text-center">{{ $kg > 0 ? NumberFormat::quantity($kg) : '' }}</td>
                     <td class="text-center">{{ $grams > 0 ? NumberFormat::quantity($grams) : '' }}</td>
                     <td class="small-text">
-                        {{-- De dónde sale el producto, la raya de lo que quedó y lo registrado (BuildProductionOrderPdfMaterialsAction). --}}
+                        {{-- De dónde sale el producto, la raya de lo que quedó y lo registrado (ProductionOrderPdfMaterials). --}}
                         @foreach($row['observations'] ?? [] as $observation)
                             {{ $observation }}@if(!$loop->last)<br>@endif
                         @endforeach
@@ -506,7 +506,7 @@
                     <td class="text-center">{{ $kg > 0 ? NumberFormat::quantity($kg) : '' }}</td>
                     <td class="text-center">{{ $grams > 0 ? NumberFormat::quantity($grams) : '' }}</td>
                     <td class="small-text">
-                        {{-- De dónde sale el producto, la raya de lo que quedó y lo registrado (BuildProductionOrderPdfMaterialsAction). --}}
+                        {{-- De dónde sale el producto, la raya de lo que quedó y lo registrado (ProductionOrderPdfMaterials). --}}
                         @foreach($row['observations'] ?? [] as $observation)
                             {{ $observation }}@if(!$loop->last)<br>@endif
                         @endforeach

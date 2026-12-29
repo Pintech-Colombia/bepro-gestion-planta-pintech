@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Crea un pedido, venga del formulario o de una cotización (ConvertQuotationToOrderAction): todo pedido nace por
  * aprobar, con sus líneas y con el aviso a quien aprueba. Lo propio de cada camino (validar el formulario; bloquear la
  * cotización, revisar que se pueda convertir y marcarla) queda en quien llama. El resto de una aprobación parcial no pasa
- * por aquí: nace retenido y sale de otro pedido (SplitSalesOrderRemainder).
+ * por aquí: nace retenido y sale de otro pedido (SalesOrderRemainderSplitter).
  */
 class CreateSalesOrderAction
 {

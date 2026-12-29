@@ -2,24 +2,26 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Production;
+namespace App\Services\Production;
 
 use App\Enums\NumberType;
 use App\Models\ProductionOrder;
-use App\Services\Production\ProductionOrderCompletionLines;
 use App\Support\OperationalTimes;
 use Illuminate\Validation\ValidationException;
 
-class SaveProductionOrderOperationalDataAction
+class ProductionOrderOperationalData
 {
     public function __construct(
         private readonly ProductionOrderCompletionLines $completionLines,
     ) {}
 
     /**
+     * Guarda los datos de planta de una orden ya bloqueada, al enviarla a revisión y al completarla. Ni abre la transacción
+     * ni la exige: es una parte de algo mayor, y la transacción y el bloqueo son de quien llama.
+     *
      * @param  array<string, mixed>  $data
      */
-    public function execute(ProductionOrder $order, array $data): ProductionOrder
+    public function save(ProductionOrder $order, array $data): ProductionOrder
     {
         $density = $data['kg_per_product_unit'] ?? $order->kg_per_product_unit;
         $remnantQuantity = $this->completionLines->remnantFromData($order, $data);

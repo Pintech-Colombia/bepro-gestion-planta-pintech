@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\SalesOrders;
 
-use App\Actions\SalesOrders\SplitSalesOrderRemainder;
 use App\Enums\NumberType;
 use App\Http\Requests\Concerns\ChecksSeenSalesOrderLines;
 use App\Http\Requests\Concerns\ReadsIdInput;
 use App\Models\SalesOrder;
+use App\Services\SalesOrders\SalesOrderRemainderSplitter;
 use App\Support\NumberFormat;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,7 +29,7 @@ class ApproveSalesOrderRequest extends FormRequest
      * La nota es opcional al aprobar y obligatoria si la aprobación es parcial: es el motivo del pedido retenido con el
      * resto. Parcial dice, por cada línea del pedido, cuánto sale ahora (`items`); si no es parcial, `items` se ignora.
      * Aquí solo las reglas de cada línea (el error queda en su fila); las del conjunto (una entrada por línea, algo
-     * aprobado y algo para el resto) son de `SplitSalesOrderRemainder`, que las revisa con las líneas bloqueadas.
+     * aprobado y algo para el resto) son de `SalesOrderRemainderSplitter`, que las revisa con las líneas bloqueadas.
      *
      * @return array<string, mixed>
      */
@@ -110,7 +110,7 @@ class ApproveSalesOrderRequest extends FormRequest
     {
         return [
             'note.required' => 'Escribe la nota: es el motivo del pedido retenido con lo que no se aprueba.',
-            'items.required' => SplitSalesOrderRemainder::LINES_MISMATCH,
+            'items.required' => SalesOrderRemainderSplitter::LINES_MISMATCH,
             'items.*.id.in' => 'Ese producto no es de este pedido.',
             'items.*.id.distinct' => 'Ese producto está repetido.',
             'items.*.approved_quantity.required' => 'Indica cuánto se aprueba ahora (0 si no sale).',

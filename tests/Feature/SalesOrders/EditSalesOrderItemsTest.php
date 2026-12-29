@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Actions\SalesOrders\SalesOrderDecisionLock;
-use App\Actions\SalesOrders\SplitSalesOrderRemainder;
+use App\Actions\SalesOrders\ApproveSalesOrderAction;
 use App\Actions\SalesOrders\UpdateSalesOrderItemsAction;
 use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
 use App\Enums\Permission;
@@ -19,6 +18,8 @@ use App\Models\SalesOrderItem;
 use App\Models\User;
 use App\Notifications\SalesOrders\SalesOrderAwaitingApproval;
 use App\Notifications\SalesOrders\SalesOrderReturnedToApproval;
+use App\Services\SalesOrders\SalesOrderDecisionLock;
+use App\Services\SalesOrders\SalesOrderRemainderSplitter;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
@@ -438,6 +439,27 @@ it('no aprueba un pedido cuyos productos cambiaron después de abrir la pantalla
         ->and($order->fresh()->approved_by)->toBeNull();
 });
 
+// El request ya compara la huella; esto mira la segunda comparación, con el pedido bloqueado: las líneas pueden cambiar
+// entre una y otra.
+it('vuelve a comparar las líneas que se veían con el pedido ya bloqueado', function (Closure $write) {
+    $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
+    $seen = $order->linesVersion();
+    $order->items()->firstOrFail()->update(['quantity' => 100]);
+    $lines = editItemsLines($order);
+
+    expect(fn () => $write->call($this, $order, $seen))
+        ->toThrow(ValidationException::class, SalesOrderDecisionLock::LINES_CHANGED);
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::PendingApproval)
+        ->and(editItemsLines($order))->toBe($lines)
+        ->and(DatabaseNotification::query()->count())->toBe(0);
+})->with([
+    'aprobar' => [fn (SalesOrder $order, string $seen) => app(ApproveSalesOrderAction::class)->execute($order, $this->coordinator, $seen, false, null)],
+    'editar los productos' => [fn (SalesOrder $order, string $seen) => app(UpdateSalesOrderItemsAction::class)->execute($order, $this->admin, $seen, [
+        ['product_id' => $this->primer->id, 'product_variant_id' => null, 'quantity' => 1, 'color' => null],
+    ])],
+]);
+
 it('avisa que el pedido cambió, y no un error de cantidad, en una aprobación parcial de una pantalla vieja', function () {
     $order = editItemsOrder($this->commercial, SalesOrderStatus::PendingApproval);
     // La coordinadora abrió con 10 y escribe 8; mientras tanto el comercial bajó la línea a 5.
@@ -521,7 +543,7 @@ it('aprueba solo completo un pedido aprobado parcial que se editó y volvió a a
         'is_partial' => true,
         'note' => 'Otra vez parcial',
         'items' => $lines->map(fn (SalesOrderItem $line): array => ['id' => $line->id, 'approved_quantity' => 1])->all(),
-    ])->assertSessionHasErrors(['items' => SplitSalesOrderRemainder::ALREADY_SPLIT]);
+    ])->assertSessionHasErrors(['items' => SalesOrderRemainderSplitter::ALREADY_SPLIT]);
 
     expect(SalesOrder::query()->where('parent_sales_order_id', $order->id)->count())->toBe(1);
 });

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
 use App\Enums\ProductionOrderStatus;
 use App\Enums\RemnantStatus;
 use App\Enums\SystemRole;
@@ -21,6 +20,7 @@ use App\Models\RemnantConsumption;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Production\ProductionOrderExportData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 
@@ -206,8 +206,8 @@ test('admin receives remnant costs in the order detail, and the CIF only inside 
 test('export payload without costs omits remnant costs and CIF', function () {
     attachRemnantWithConsumption($this->productionOrder);
 
-    $payload = app(BuildProductionOrderExportDataAction::class)
-        ->execute($this->productionOrder);
+    $payload = app(ProductionOrderExportData::class)
+        ->forOrder($this->productionOrder);
 
     expect($payload['product'])->not->toHaveKey('cif_percentage')
         ->and($payload['remnant'])->not->toHaveKey('unit_cost')
@@ -219,8 +219,8 @@ test('operator export payload does not expose cost fields', function () {
 
     $this->actingAs($operator);
 
-    $payload = app(BuildProductionOrderExportDataAction::class)
-        ->execute($this->productionOrder);
+    $payload = app(ProductionOrderExportData::class)
+        ->forOrder($this->productionOrder);
 
     expect($payload)->not->toHaveKey('cost_summary');
     expect($payload['details'][0])->not->toHaveKey('unit_cost');

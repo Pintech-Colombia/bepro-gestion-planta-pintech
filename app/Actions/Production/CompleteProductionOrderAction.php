@@ -26,6 +26,7 @@ use App\Services\Production\ProductionOrderCompletionLines;
 use App\Services\Production\ProductionOrderConsumptionCheck;
 use App\Services\Production\ProductionOrderLineUnits;
 use App\Services\Production\ProductionOrderLock;
+use App\Services\Production\ProductionOrderOperationalData;
 use App\Services\Production\ProductionOrderOverconsumptionAlert;
 use App\Services\Production\RemnantDrawdown;
 use App\Services\Production\RemnantLedger;
@@ -40,7 +41,7 @@ class CompleteProductionOrderAction
         private readonly ProductionCostCalculatorService $productionCostCalculator,
         private readonly DecimalCalculator $calculator,
         private readonly AlertService $alertService,
-        private readonly SaveProductionOrderOperationalDataAction $saveOperationalData,
+        private readonly ProductionOrderOperationalData $operationalData,
         private readonly FinishedInventoryMovementService $finishedInventoryMovementService,
         private readonly TimezoneService $timezone,
         private readonly ProductionOrderLock $orderLock,
@@ -94,7 +95,7 @@ class CompleteProductionOrderAction
             // Lo real gastado de cada producto y, por lote, lo que quedó pesado. Toda línea de la fórmula con alguna fuente.
             $this->batchSources->recordUsage($lockedOrder, $data['batch_consumptions'] ?? [], $data['product_lines'] ?? []);
 
-            $this->saveOperationalData->execute($lockedOrder, $data);
+            $this->operationalData->save($lockedOrder, $data);
 
             // Fecha de planta, no UTC: completada a las 8 p. m. en Bogotá ya es el día siguiente en UTC, y el dashboard
             // («completadas hoy»), el detalle y el QR la mostrarían un día después. Es la fecha de todo lo que escribe
@@ -236,7 +237,7 @@ class CompleteProductionOrderAction
                     continue;
                 }
 
-                // Empaque (3.7). Los datos del plan ya vienen guardados por saveOperationalData. Se guarda lo que se usó,
+                // Empaque (3.7). Los datos del plan ya vienen guardados por operationalData. Se guarda lo que se usó,
                 // incluido el envase: el documento no cambia si después se cambia el de la presentación.
                 $consumption = $plan->packagingConsumption($actualUnits);
                 $newContainers = $consumption['new_containers'];
@@ -296,7 +297,7 @@ class CompleteProductionOrderAction
                 );
             }
 
-            // Lo calculó y guardó saveOperationalData: lo envasado más el sobrante.
+            // Lo calculó y guardó operationalData: lo envasado más el sobrante.
             $yieldRealQuantity = (string) $lockedOrder->actual_quantity;
             $yieldTheoreticalQuantity = (string) $lockedOrder->quantity;
             $yieldVarianceQuantity = $this->calculator->sub($yieldRealQuantity, $yieldTheoreticalQuantity, 4);

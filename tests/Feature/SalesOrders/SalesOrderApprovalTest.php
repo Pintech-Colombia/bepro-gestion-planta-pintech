@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Actions\Quotations\ConvertQuotationToOrderAction;
 use App\Actions\SalesOrders\HoldSalesOrderAction;
+use App\Actions\SalesOrders\UpdateSalesOrderAction;
+use App\Actions\SalesOrders\UpdateSalesOrderStatusAction;
 use App\Enums\Permission;
 use App\Enums\QuotationStatus;
 use App\Enums\SalesOrderStatus;
@@ -23,9 +25,11 @@ use App\Notifications\SalesOrders\SalesOrderAwaitingApproval;
 use App\Notifications\SalesOrders\SalesOrderOnHold;
 use App\Notifications\SalesOrders\SalesOrderReleased;
 use App\Services\AssignableRoleService;
+use App\Services\SalesOrders\SalesOrderDecisionLock;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -446,6 +450,79 @@ it('rechaza retener un pedido que otra petición aprobó mientras tanto, sin avi
     expect($order->fresh()->status)->toBe(SalesOrderStatus::Pending)
         ->and($order->fresh()->hold_reason)->toBeNull()
         ->and(DatabaseNotification::query()->count())->toBe(0);
+});
+
+it('no guarda los datos de un pedido que otra petición aprobó mientras tanto', function () {
+    $order = orderFor($this->commercial, SalesOrderStatus::PendingApproval, ['notes' => 'Original']);
+    // El comercial edita lo suyo antes de la aprobación; mientras esperaba el bloqueo, coordinación lo aprobó.
+    $stale = SalesOrder::query()->findOrFail($order->id);
+    DB::table('sales_orders')->where('id', $order->id)->update(['status' => SalesOrderStatus::Pending->value]);
+
+    expect(fn () => app(UpdateSalesOrderAction::class)->execute($stale, $this->commercial, ['notes' => 'Tarde']))
+        ->toThrow(ValidationException::class, 'El pedido ya cambió de estado.');
+
+    expect($order->fresh()->notes)->toBe('Original');
+});
+
+it('no deja a la planta cancelar un pedido que quedó retenido mientras tanto', function () {
+    $order = orderFor($this->commercial, SalesOrderStatus::Pending);
+    // Lo vio «Pendiente», que la planta sí cancela. De «Retenido» a «Cancelada» la transición vale: lo que falta es el permiso.
+    $stale = SalesOrder::query()->findOrFail($order->id);
+    DB::table('sales_orders')->where('id', $order->id)->update(['status' => SalesOrderStatus::OnHold->value]);
+
+    expect(fn () => app(UpdateSalesOrderStatusAction::class)->execute($stale, $this->production, SalesOrderStatus::Cancelled))
+        ->toThrow(ValidationException::class, 'El pedido ya cambió de estado.');
+
+    expect($order->fresh()->status)->toBe(SalesOrderStatus::OnHold);
+});
+
+// Los tests de arriba simulan la espera; este mira que la espera exista: sin el bloqueo, la policy leería el estado de
+// antes de que la otra petición terminara.
+it('bloquea la fila del pedido antes de escribir', function (SalesOrderStatus $status, Closure $write) {
+    $variant = approvalTestVariant();
+    $order = orderFor($this->commercial, $status);
+    SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id, 'product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 4,
+    ]);
+    $this->actingAs($this->admin);
+    $steps = [];
+    DB::listen(function ($query) use (&$steps): void {
+        if (str_contains($query->sql, 'from "sales_orders"') && str_contains($query->sql, 'for update')) {
+            $steps[] = 'bloquea';
+        } elseif (preg_match('/^(insert into|update|delete from) "sales_order(s|_items)"/', $query->sql) === 1) {
+            $steps[] = 'escribe';
+        }
+    });
+
+    $write->call($this, $order, $variant)->assertSessionHasNoErrors();
+
+    expect(array_values(array_unique($steps)))->toBe(['bloquea', 'escribe']);
+})->with([
+    'aprobar' => [SalesOrderStatus::PendingApproval, fn (SalesOrder $order): TestResponse => $this->post(
+        route('sales-orders.approve', $order), ['lines_version' => $order->linesVersion()],
+    )],
+    'retener' => [SalesOrderStatus::PendingApproval, fn (SalesOrder $order): TestResponse => $this->post(
+        route('sales-orders.hold', $order), ['reason' => 'Cartera vencida'],
+    )],
+    'editar los datos' => [SalesOrderStatus::Pending, fn (SalesOrder $order): TestResponse => $this->patch(
+        route('sales-orders.update', $order), ['notes' => 'Entregar en portería'],
+    )],
+    'editar los productos' => [SalesOrderStatus::Pending, fn (SalesOrder $order, ProductVariant $variant): TestResponse => $this->put(
+        route('sales-orders.items.update', $order),
+        ['lines_version' => $order->linesVersion(), 'items' => [['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 9]]],
+    )],
+    'cambiar el estado' => [SalesOrderStatus::Pending, fn (SalesOrder $order): TestResponse => $this->patch(
+        route('sales-orders.update-status', $order), ['status' => SalesOrderStatus::InProgress->value],
+    )],
+])->skip(fn (): bool => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
+
+it('no bloquea un pedido fuera de una transacción', function () {
+    // Cierra la transacción que abre RefreshDatabase; lo creado en ella se va con ella.
+    DB::rollBack();
+    expect(DB::transactionLevel())->toBe(0);
+
+    expect(fn () => app(SalesOrderDecisionLock::class)->lockFor(new SalesOrder, new User, 'approve'))
+        ->toThrow(LogicException::class, 'debe llamarse dentro de una transacción');
 });
 
 // Editar los datos del pedido

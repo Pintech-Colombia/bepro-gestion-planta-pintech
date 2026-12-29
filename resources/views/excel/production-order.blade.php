@@ -178,7 +178,7 @@
             @endif
             <td style="{{ $value }} text-align: center;">{{ $kg > 0 ? NumberFormat::quantity($kg) : '' }}</td>
             <td style="{{ $value }} text-align: center;">{{ $grams > 0 ? NumberFormat::quantity($grams) : '' }}</td>
-            {{-- De dónde sale el producto, la raya de lo que quedó y lo registrado (BuildProductionOrderPdfMaterialsAction). --}}
+            {{-- De dónde sale el producto, la raya de lo que quedó y lo registrado (ProductionOrderPdfMaterials). --}}
             <td colspan="5" style="{{ $value }}{{ $wrap }}{{ $small }}">
                 @foreach($row['observations'] ?? [] as $observation)
                     {{ $observation }}@if(!$loop->last)<br>@endif

@@ -22,8 +22,11 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Production\ProductionOrderCompletionLines;
+use App\Services\Production\ProductionOrderOperationalData;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 
 // Auditoría 3.6, PR 6: completar (y enviar a revisión) no confía en la lista que trae la petición. Con la OP bloqueada,
@@ -331,6 +334,79 @@ it('al enviar a revisión con la observación vacía, la borra', function () {
 
     expect($this->order->fresh()->notes)->toBeNull();
 });
+
+it('sin observación en la petición conserva la que había', function (string $route) {
+    $this->order->update(['notes' => 'Revisar tapa del tanque']);
+
+    $this->post(route($route, $route === 'production-orders.complete' ? inReview($this->order) : $this->order), completionLinesBody($this))
+        ->assertSessionHasNoErrors();
+
+    expect($this->order->fresh()->notes)->toBe('Revisar tapa del tanque');
+})->with(['production-orders.complete', 'production-orders.submit-for-review']);
+
+it('calcula el rendimiento real e ignora el que mande el cliente', function () {
+    $sent = completionLinesBody($this, ['actual_quantity' => '999', 'yield_real_quantity' => '999']);
+
+    // Sin el request, que ya descarta los campos que no conoce: 5 galones + 2 cuñetes de 5.
+    $order = DB::transaction(fn () => app(ProductionOrderOperationalData::class)->save($this->order, $sent));
+    expect($order->actual_quantity)->toBe('15.0000');
+
+    $this->post(route('production-orders.submit-for-review', $this->order), $sent)->assertSessionHasNoErrors();
+    expect($this->order->fresh()->actual_quantity)->toBe('15.0000');
+});
+
+/**
+ * El mismo cuerpo con la segunda línea de `$list` cambiada por una de otra orden.
+ *
+ * @return array{array<string, mixed>, ProductionOrderDetail|ProductionOrderPackagingPlan}
+ */
+function bodyWithLineOfAnotherOrder(object $test, string $list): array
+{
+    $other = ProductionOrder::factory()->inProgress()->create([
+        'product_id' => $test->product->id, 'formula_id' => $test->order->formula_id, 'warehouse_id' => $test->warehouse->id, 'quantity' => 5,
+    ]);
+    $line = $list === 'ingredients'
+        ? ProductionOrderDetail::create(['production_order_id' => $other->id, 'raw_material_id' => $test->resin->id, 'planned_quantity' => '5', 'unit_cost' => '5', 'total_cost' => '25'])
+        : ProductionOrderPackagingPlan::createForVariant((int) $other->id, (int) $test->gallon->id, '5');
+    $body = completionLinesBody($test);
+    $body[$list][1]['id'] = $line->id;
+
+    return [$body, $line];
+}
+
+function expectNoOperationalData(object $test, ProductionOrderDetail|ProductionOrderPackagingPlan $foreignLine): void
+{
+    $foreign = $foreignLine->fresh();
+
+    expect($test->order->fresh())->responsible_name->toBeNull()->actual_quantity->toBeNull()
+        ->and($test->resinLine->fresh()->actual_quantity)->toBeNull()
+        ->and($test->gallonPlan->fresh()->actual_units)->toBeNull()
+        ->and($foreign instanceof ProductionOrderDetail ? $foreign->actual_quantity : $foreign->actual_units)->toBeNull();
+}
+
+it('una línea de otra orden da error y no guarda nada', function (string $list, string $route) {
+    [$body, $foreignLine] = bodyWithLineOfAnotherOrder($this, $list);
+    $isComplete = $route === 'production-orders.complete';
+
+    $this->post(route($route, $isComplete ? inReview($this->order) : $this->order), $body)
+        ->assertSessionHasErrors("{$list}.1.id");
+
+    expectOrderUntouched($this->order, $isComplete ? ProductionOrderStatus::PendingReview : ProductionOrderStatus::InProgress);
+    expectNoOperationalData($this, $foreignLine);
+})->with(['ingredients', 'packaging'])->with(['production-orders.complete', 'production-orders.submit-for-review']);
+
+it('los datos de operación rechazan una línea de otra orden aunque el request no la haya visto', function (string $list, string $message) {
+    [$body, $foreignLine] = bodyWithLineOfAnotherOrder($this, $list);
+
+    // La transacción es de quien llama: con el error se deshace también lo que ya se había guardado.
+    expect(fn () => DB::transaction(fn () => app(ProductionOrderOperationalData::class)->save($this->order, $body)))
+        ->toThrow(ValidationException::class, $message);
+
+    expectNoOperationalData($this, $foreignLine);
+})->with([
+    'ingrediente' => ['ingredients', 'Uno de los ingredientes no pertenece a la orden de producción seleccionada.'],
+    'envasado' => ['packaging', 'Uno de los planes de envasado no pertenece a la orden de producción seleccionada.'],
+]);
 
 it('el saldo que informa la planta al enviar a revisión llega a quien aprueba, y la orden se puede cerrar', function () {
     $body = completionLinesBody($this, [

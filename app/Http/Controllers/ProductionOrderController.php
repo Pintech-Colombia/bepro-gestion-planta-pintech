@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\Production\BuildProductionOrderExportDataAction;
-use App\Actions\Production\BuildProductionOrderShowDataAction;
 use App\Actions\Production\CancelProductionOrderAction;
 use App\Actions\Production\CompleteProductionOrderAction;
 use App\Actions\Production\CreateProductionOrderAction;
@@ -41,6 +39,8 @@ use App\Models\Warehouse;
 use App\Services\Production\BatchSourceDrawdown;
 use App\Services\Production\ProductionOrderCompletionLines;
 use App\Services\Production\ProductionOrderCostSummary;
+use App\Services\Production\ProductionOrderExportData;
+use App\Services\Production\ProductionOrderShowData;
 use App\Services\TimezoneService;
 use App\Support\EnumOptions;
 use App\Support\ImageDataUri;
@@ -66,8 +66,8 @@ class ProductionOrderController extends Controller
         private readonly CompleteProductionOrderAction $completeProductionOrder,
         private readonly CancelProductionOrderAction $cancelProductionOrder,
         private readonly ProductionOrderCostSummary $productionOrderCostSummary,
-        private readonly BuildProductionOrderShowDataAction $buildProductionOrderShowData,
-        private readonly BuildProductionOrderExportDataAction $buildProductionOrderExportData,
+        private readonly ProductionOrderShowData $productionOrderShowData,
+        private readonly ProductionOrderExportData $productionOrderExportData,
         private readonly SubmitProductionOrderForReviewAction $submitProductionOrderForReview,
         private readonly StartProductionOrderAction $startProductionOrder,
         private readonly RejectProductionOrderReviewAction $rejectProductionOrderReview,
@@ -180,7 +180,7 @@ class ProductionOrderController extends Controller
             ]);
 
         return Inertia::render('Production/Orders/Show', [
-            'order' => $this->buildProductionOrderShowData->execute($productionOrder, $includeCosts, $canPlanRemnant),
+            'order' => $this->productionOrderShowData->forOrder($productionOrder, $includeCosts, $canPlanRemnant),
             'rawMaterials' => $rawMaterials,
             // Etiquetas para el plan de envasado: las activas, más las inactivas que ya tiene algún plan de esta orden.
             'labelMaterials' => RawMaterial::query()
@@ -215,7 +215,7 @@ class ProductionOrderController extends Controller
     {
         $this->authorize('view', $productionOrder);
 
-        $orderData = $this->buildProductionOrderExportData->execute($productionOrder);
+        $orderData = $this->productionOrderExportData->forOrder($productionOrder);
         $filename = "orden-produccion-{$orderData['order_number']}.pdf";
 
         // Copia opaca y pequeña, como en la cotización: sin Imagick, DomPDF recorre la transparencia píxel por píxel y,
@@ -257,7 +257,7 @@ class ProductionOrderController extends Controller
     {
         $this->authorize('view', $productionOrder);
 
-        $orderData = $this->buildProductionOrderExportData->execute($productionOrder);
+        $orderData = $this->productionOrderExportData->forOrder($productionOrder);
         $filename = "orden-produccion-{$orderData['order_number']}.xlsx";
 
         return Excel::download(new ProductionOrderExport($orderData), $filename);

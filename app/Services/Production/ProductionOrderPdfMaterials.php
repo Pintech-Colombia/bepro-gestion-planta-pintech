@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Production;
+namespace App\Services\Production;
 
 use App\Enums\ProductionOrderStatus;
 use App\Models\ProductionOrder;
@@ -14,7 +14,7 @@ use App\Models\UnitOfMeasure;
 use App\Services\DecimalCalculator;
 use App\Support\NumberFormat;
 
-class BuildProductionOrderPdfMaterialsAction
+class ProductionOrderPdfMaterials
 {
     public function __construct(
         private readonly DecimalCalculator $calculator
@@ -34,7 +34,7 @@ class BuildProductionOrderPdfMaterialsAction
      *
      * @return array{mode: string, rows: list<array<string, mixed>>, totals: array{planned_quantity: string, kg: string, grams: string, actual_quantity: string, outside_kg: ?string}}
      */
-    public function execute(ProductionOrder $order): array
+    public function forOrder(ProductionOrder $order): array
     {
         $order->loadMissing([
             'details.rawMaterial.unitOfMeasure',
