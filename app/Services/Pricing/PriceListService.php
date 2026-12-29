@@ -8,7 +8,6 @@ use App\Enums\Permission;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\FinishedInventory\FinishedInventoryQueryService;
-use App\Services\VariantSalesPriceService;
 use Illuminate\Database\Eloquent\Builder;
 
 class PriceListService

@@ -16,7 +16,7 @@ use App\Http\Requests\Warehouses\StoreWarehouseRequest;
 use App\Http\Requests\Warehouses\UpdateWarehouseRequest;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\WarehouseContextService;
+use App\Services\Warehouses\WarehouseContextService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;

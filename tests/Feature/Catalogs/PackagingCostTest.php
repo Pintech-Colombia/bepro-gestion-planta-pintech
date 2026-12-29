@@ -23,11 +23,11 @@ use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\AlertService;
-use App\Services\InventoryService;
-use App\Services\ProductionCostRecalculationService;
-use App\Services\RawMaterialReferencePriceService;
-use App\Services\RawMaterialUsageService;
+use App\Services\Alerts\AlertService;
+use App\Services\Inventory\ManualInventoryMovementService;
+use App\Services\Pricing\ProductionCostRecalculationService;
+use App\Services\RawMaterials\RawMaterialReferencePriceService;
+use App\Services\RawMaterials\RawMaterialUsageService;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Activitylog\Models\Activity;
@@ -523,7 +523,7 @@ it('revisa la alerta de stock bajo al cambiar el mínimo, y no al editar otro da
 
 it('el servicio de movimientos también rechaza una materia prima sin control de inventario', function () {
     // El request ya la rechaza; esto cubre a quien llame al servicio sin pasar por él (y la revisa con la fila bloqueada).
-    expect(fn () => app(InventoryService::class)->storeMovement([
+    expect(fn () => app(ManualInventoryMovementService::class)->storeMovement([
         'raw_material_id' => $this->label->id,
         'warehouse_id' => Warehouse::factory()->create()->id,
         'type' => 'entry',

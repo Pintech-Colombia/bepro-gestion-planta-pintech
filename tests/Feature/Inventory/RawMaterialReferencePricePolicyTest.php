@@ -8,8 +8,8 @@ use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\InventoryService;
-use App\Services\RawMaterialReferencePriceService;
+use App\Services\Inventory\ManualInventoryMovementService;
+use App\Services\RawMaterials\RawMaterialReferencePriceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
 
@@ -154,9 +154,9 @@ test('inventory movements apply the same policy and keep conservative cost refer
     config(['production.raw_material_reference_price_policy' => 'conservative_max']);
 
     $user = User::factory()->create();
-    $inventoryService = app(InventoryService::class);
+    $manualInventoryMovementService = app(ManualInventoryMovementService::class);
 
-    $inventoryService->storeMovement([
+    $manualInventoryMovementService->storeMovement([
         'raw_material_id' => $this->rawMaterial->id,
         'warehouse_id' => $this->warehouse->id,
         'batch_id' => null,
@@ -168,7 +168,7 @@ test('inventory movements apply the same policy and keep conservative cost refer
         'notes' => 'Lote alto',
     ], (int) $user->id);
 
-    $inventoryService->storeMovement([
+    $manualInventoryMovementService->storeMovement([
         'raw_material_id' => $this->rawMaterial->id,
         'warehouse_id' => $this->warehouse->id,
         'batch_id' => null,
@@ -192,9 +192,9 @@ test('inventory movement correctly updates current_price for raw materials creat
     expect($materialWithoutPrice->current_price)->toBeNull();
 
     $user = User::factory()->create();
-    $inventoryService = app(InventoryService::class);
+    $manualInventoryMovementService = app(ManualInventoryMovementService::class);
 
-    $inventoryService->storeMovement([
+    $manualInventoryMovementService->storeMovement([
         'raw_material_id' => $materialWithoutPrice->id,
         'warehouse_id' => $this->warehouse->id,
         'batch_id' => null,

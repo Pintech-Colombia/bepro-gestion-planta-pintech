@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Warehouses;
 
 use App\Enums\WarehouseType;
 use App\Models\User;

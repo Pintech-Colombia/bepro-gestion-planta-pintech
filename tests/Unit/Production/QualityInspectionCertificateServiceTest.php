@@ -9,7 +9,7 @@ use App\Models\ProductionOrder;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\QualityInspectionCertificateService;
+use App\Services\QrCodes\QualityInspectionCertificateService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

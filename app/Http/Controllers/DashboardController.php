@@ -7,7 +7,7 @@ namespace App\Http\Controllers;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\User;
-use App\Services\DashboardService;
+use App\Services\Dashboard\DashboardService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;

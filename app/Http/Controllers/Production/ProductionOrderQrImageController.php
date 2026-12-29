@@ -6,7 +6,7 @@ namespace App\Http\Controllers\Production;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductionOrder;
-use App\Services\QrImageService;
+use App\Services\QrCodes\QrImageService;
 use Illuminate\Http\Response;
 
 /**

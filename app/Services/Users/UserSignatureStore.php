@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Users;
 
 use App\Models\User;
-use App\Services\SignatureOptimizerService;
 use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;

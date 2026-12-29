@@ -6,8 +6,6 @@ namespace App\Services\Production;
 
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderProductLine;
-use App\Services\AvailableBatchesService;
-use App\Services\AvailableRemnantsService;
 use App\Services\DecimalCalculator;
 
 /**

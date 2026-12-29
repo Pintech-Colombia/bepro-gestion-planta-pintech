@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\RawMaterials;
 
 use App\Models\InventoryBatch;
 use App\Models\RawMaterial;
+use App\Services\DecimalCalculator;
 use Illuminate\Support\Facades\DB;
 
 class RawMaterialReferencePriceService

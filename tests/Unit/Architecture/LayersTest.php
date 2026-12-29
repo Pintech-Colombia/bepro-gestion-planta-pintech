@@ -6,7 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Models\InventoryMovement;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\DecimalCalculator;
 use App\Services\Production\ProductionOrderLock;
 use App\Services\TimezoneService;
@@ -49,6 +49,22 @@ const SERVICES_ALLOWED_IN_MODELS = [
 const MODELS_USING_ALERTS = [
     InventoryMovement::class,
 ];
+
+// Los compartidos por varios módulos (docs/ARQUITECTURA.md §8). Cualquier otro Service va en la carpeta de su módulo.
+const SERVICES_IN_ROOT = [
+    'DeactivationGuardService',
+    'DecimalCalculator',
+    'TimezoneService',
+    'VersionedDocumentStore',
+    'YearlySequenceNumberGenerator',
+];
+
+test('en la raíz de Services solo están los compartidos', function (): void {
+    $files = glob(dirname(__DIR__, 3).'/app/Services/*.php') ?: [];
+
+    expect(array_map(fn (string $file): string => basename($file, '.php'), $files))
+        ->toEqualCanonicalizing(SERVICES_IN_ROOT);
+});
 
 arch('un Service no llama Actions')
     ->expect('App\Services')
@@ -113,7 +129,7 @@ test('una excepción que ya no hace falta sale de su lista', function (string $c
     $lists = [
         'lee la petición' => [CLASSES_READING_REQUEST, '/(?<![\w>:$\\\\])(request|auth|session)\(/'],
         'abre transacciones' => [CONTROLLERS_OPENING_TRANSACTIONS, '/\bDB::/'],
-        'usa AlertService' => [MODELS_USING_ALERTS, '/^use App\\\\Services\\\\AlertService;/m'],
+        'usa AlertService' => [MODELS_USING_ALERTS, '/^use App\\\\Services\\\\Alerts\\\\AlertService;/m'],
         'sin sufijo' => [ACTIONS_WITHOUT_SUFFIX, '/^class \w+(?<!Action)\b/m'],
     ];
 

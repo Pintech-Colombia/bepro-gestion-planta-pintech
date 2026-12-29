@@ -8,7 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\Warehouse;
-use App\Services\InventoryService;
+use App\Services\Inventory\ManualInventoryMovementService;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Activitylog\Models\Activity;
@@ -118,7 +118,7 @@ it('does not ask for a supplier in an exit', function (): void {
 });
 
 it('lets the service create a lot without a supplier: only the form requires it', function (): void {
-    app(InventoryService::class)->storeMovement(newLotEntry(['supplier_id' => null]), (int) $this->admin->id);
+    app(ManualInventoryMovementService::class)->storeMovement(newLotEntry(['supplier_id' => null]), (int) $this->admin->id);
 
     expect(InventoryBatch::query()->sole()->supplier_id)->toBeNull();
 });

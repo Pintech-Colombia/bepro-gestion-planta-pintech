@@ -18,8 +18,8 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Rules\PlantDate;
-use App\Services\AlertService;
-use App\Services\InventoryService;
+use App\Services\Alerts\AlertService;
+use App\Services\Inventory\ManualInventoryMovementService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
@@ -34,7 +34,8 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  *
  * Lo que ya existe no se toca ni se duplica (familia y proveedor por nombre sin mayúsculas; categoría por familia y
  * nombre; MP por código), y una MP que ya tenía lotes no recibe más: se puede volver a correr. Los lotes entran
- * como entradas reales por InventoryService (número MP-AAAA-NNNN, movimiento, precio de referencia y alertas).
+ * como entradas reales por ManualInventoryMovementService (número MP-AAAA-NNNN, movimiento, precio de referencia y
+ * alertas).
  *
  * No abre la transacción: quien lo llama la abre y decide si confirma o, con errores o en simulación, deshace.
  */
@@ -82,7 +83,7 @@ final class BaseDataImporter
     private array $materialsWithPreviousBatches = [];
 
     public function __construct(
-        private readonly InventoryService $inventory,
+        private readonly ManualInventoryMovementService $inventory,
         private readonly AlertService $alerts,
     ) {}
 

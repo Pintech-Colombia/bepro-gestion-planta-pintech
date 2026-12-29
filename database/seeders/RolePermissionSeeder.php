@@ -6,7 +6,7 @@ namespace Database\Seeders;
 
 use App\Enums\Permission;
 use App\Enums\SystemRole;
-use App\Services\PermissionCatalogService;
+use App\Services\Roles\PermissionCatalogService;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role;

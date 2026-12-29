@@ -8,7 +8,7 @@ use App\Models\InventoryBatch;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderDetail;
 use App\Models\RawMaterial;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\DecimalCalculator;
 use App\Support\NumberFormat;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +18,7 @@ class FifoStockAllocatorService
 {
     public function __construct(
         private readonly InventoryBatchService $inventoryBatchService,
-        private readonly InventoryMovementService $inventoryMovementService,
+        private readonly InventoryConsumptionRecorder $consumptionRecorder,
         private readonly DecimalCalculator $calculator,
         private readonly AlertService $alertService,
     ) {}
@@ -236,7 +236,7 @@ class FifoStockAllocatorService
         if ($rawMaterial !== null && ! $rawMaterial->tracks_inventory) {
             $unitPrice = (string) ($rawMaterial->current_price ?? '0');
 
-            $this->inventoryMovementService->recordConsumption(
+            $this->consumptionRecorder->recordConsumption(
                 rawMaterialId: $rawMaterialId,
                 warehouseId: $warehouseId,
                 batchId: null,
@@ -276,7 +276,7 @@ class FifoStockAllocatorService
                 $consumedQuantity = $this->calculator->min($availableInBatch, $remainingToConsume, 4);
                 $unitPrice = (string) $batch->unit_price;
 
-                $this->inventoryMovementService->recordConsumption(
+                $this->consumptionRecorder->recordConsumption(
                     rawMaterialId: $rawMaterialId,
                     warehouseId: $warehouseId,
                     batchId: (int) $batch->id,

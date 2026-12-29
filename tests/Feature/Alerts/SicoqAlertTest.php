@@ -18,10 +18,10 @@ use App\Models\ShrinkWrapType;
 use App\Models\ShrinkWrapTypeItem;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\Inventory\FifoStockAllocatorService;
-use App\Services\Inventory\InventoryMovementService;
-use App\Services\InventoryService;
+use App\Services\Inventory\InventoryConsumptionRecorder;
+use App\Services\Inventory\ManualInventoryMovementService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -58,7 +58,7 @@ function sicoqBatch(RawMaterial $material, string $quantity, string $lotNumber):
 
 function sicoqManualMovement(InventoryMovementType $type, string $quantity): InventoryMovement
 {
-    return app(InventoryService::class)->storeMovement([
+    return app(ManualInventoryMovementService::class)->storeMovement([
         'raw_material_id' => test()->material->id,
         'warehouse_id' => test()->warehouse->id,
         'batch_id' => test()->batch->id,
@@ -158,7 +158,7 @@ it('si el aviso falla, el movimiento queda guardado y el fallo se reporta', func
         ->shouldReceive('raiseControlledSubstanceMovement')
         ->andThrow(new RuntimeException('aviso caído'));
 
-    $movement = DB::transaction(fn (): InventoryMovement => app(InventoryMovementService::class)->recordConsumption(
+    $movement = DB::transaction(fn (): InventoryMovement => app(InventoryConsumptionRecorder::class)->recordConsumption(
         (int) $this->material->id, (int) $this->warehouse->id, (int) $this->batch->id, '1', '10', (int) $this->user->id, 'Consumo',
         ['production_order_id' => ProductionOrder::factory()->create()->id],
     ));

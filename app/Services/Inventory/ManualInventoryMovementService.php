@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Inventory;
 
 use App\Enums\InventoryMovementType;
 use App\Enums\NumberType;
@@ -10,10 +10,12 @@ use App\Jobs\RecalculateRawMaterialReferencePrice;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
+use App\Services\Alerts\AlertService;
+use App\Services\DecimalCalculator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-class InventoryService
+class ManualInventoryMovementService
 {
     public const UNTRACKED_MATERIAL_MESSAGE = 'Esta materia prima no controla inventario: no se registran compras ni salidas de ella.';
 
@@ -298,7 +300,7 @@ class InventoryService
     }
 
     // TODO: [Deuda arquitectónica] Extraer resolveBatchIdForEntry() y getValidatedBatchForMovement()
-    //       a un InventoryBatchService dedicado. InventoryService debería ser orquestador.
+    //       a un InventoryBatchService dedicado. ManualInventoryMovementService debería ser orquestador.
     private function resolveBatchIdForEntry(array $data, string $typeValue): ?int
     {
         $batchId = $data['batch_id'] ?? null;

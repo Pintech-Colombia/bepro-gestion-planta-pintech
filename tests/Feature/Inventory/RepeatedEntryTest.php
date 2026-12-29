@@ -8,7 +8,7 @@ use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
-use App\Services\InventoryService;
+use App\Services\Inventory\ManualInventoryMovementService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
@@ -48,7 +48,7 @@ it('rejects the same entry sent twice and names the lot the first one created', 
     $lot = InventoryBatch::query()->sole()->lot_number;
 
     $this->post(route('inventory-movements.store'), repeatedEntryBody($this))
-        ->assertSessionHasErrors(['quantity' => __(InventoryService::REPEATED_ENTRY_MESSAGE, ['lot' => $lot])]);
+        ->assertSessionHasErrors(['quantity' => __(ManualInventoryMovementService::REPEATED_ENTRY_MESSAGE, ['lot' => $lot])]);
 
     expect(InventoryBatch::query()->count())->toBe(1)
         ->and((string) InventoryBatch::query()->sole()->remaining_quantity)->toBe('25.0000');
@@ -92,7 +92,7 @@ it('accepts a second drum added to the lot just created, and still rejects that 
 
     $this->post(route('inventory-movements.store'), $addition)->assertSessionHasNoErrors();
     $this->post(route('inventory-movements.store'), $addition)
-        ->assertSessionHasErrors(['quantity' => __(InventoryService::REPEATED_ENTRY_MESSAGE, ['lot' => $batch->lot_number])]);
+        ->assertSessionHasErrors(['quantity' => __(ManualInventoryMovementService::REPEATED_ENTRY_MESSAGE, ['lot' => $batch->lot_number])]);
 
     expect(InventoryBatch::query()->count())->toBe(1)
         ->and((string) $batch->fresh()->remaining_quantity)->toBe('50.0000');
@@ -112,7 +112,7 @@ it('accepts a new lot right after an identical addition to an older lot of the s
 });
 
 it('leaves repeated entries to callers that do not ask for the check, like the importer', function (): void {
-    $service = app(InventoryService::class);
+    $service = app(ManualInventoryMovementService::class);
     $data = repeatedEntryBody($this);
 
     $service->storeMovement($data, $this->user->id);

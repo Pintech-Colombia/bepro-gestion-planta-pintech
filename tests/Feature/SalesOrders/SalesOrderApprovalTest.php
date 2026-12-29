@@ -24,7 +24,7 @@ use App\Notifications\SalesOrders\SalesOrderApproved;
 use App\Notifications\SalesOrders\SalesOrderAwaitingApproval;
 use App\Notifications\SalesOrders\SalesOrderOnHold;
 use App\Notifications\SalesOrders\SalesOrderReleased;
-use App\Services\AssignableRoleService;
+use App\Services\Roles\AssignableRoleService;
 use App\Services\SalesOrders\SalesOrderDecisionLock;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\DatabaseNotification;

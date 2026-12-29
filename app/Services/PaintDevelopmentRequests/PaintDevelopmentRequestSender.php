@@ -7,7 +7,7 @@ namespace App\Services\PaintDevelopmentRequests;
 use App\Enums\AlertSeverity;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Models\PaintDevelopmentRequest;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\TimezoneService;
 use Illuminate\Validation\ValidationException;
 

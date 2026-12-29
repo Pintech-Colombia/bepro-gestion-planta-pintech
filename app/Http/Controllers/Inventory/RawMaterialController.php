@@ -24,7 +24,7 @@ use App\Models\UnitOfMeasure;
 use App\Services\DecimalCalculator;
 use App\Services\Inventory\RawMaterialAnalysisService;
 use App\Services\Inventory\RawMaterialKardexService;
-use App\Services\RawMaterialUsageService;
+use App\Services\RawMaterials\RawMaterialUsageService;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;

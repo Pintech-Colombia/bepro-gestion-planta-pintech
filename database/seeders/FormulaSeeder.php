@@ -9,7 +9,7 @@ use App\Models\FormulaDetail;
 use App\Models\Product;
 use App\Models\RawMaterial;
 use App\Models\User;
-use App\Services\ProductionCostRecalculationService;
+use App\Services\Pricing\ProductionCostRecalculationService;
 
 class FormulaSeeder extends DemoDataSeeder
 {

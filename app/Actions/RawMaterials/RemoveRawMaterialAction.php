@@ -7,9 +7,9 @@ namespace App\Actions\RawMaterials;
 use App\Actions\Shared\DeleteUnusedRecordAction;
 use App\Models\RawMaterial;
 use App\Models\User;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\DeactivationGuardService;
-use App\Services\RawMaterialUsageService;
+use App\Services\RawMaterials\RawMaterialUsageService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 

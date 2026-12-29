@@ -9,7 +9,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductDocument;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
-use App\Services\ProductDocumentService;
+use App\Services\Products\ProductDocumentService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;

@@ -44,7 +44,7 @@ jobs:
             # la máquina, así que el piso no los cuenta.
             min: 57
           - name: inventario
-            class: App\Services\InventoryService,App\Services\FinishedInventory\FinishedProductBatchStockService
+            class: App\Services\Inventory\ManualInventoryMovementService,App\Services\FinishedInventory\FinishedProductBatchStockService
             path: tests/Feature/Inventory
             min: 65
 

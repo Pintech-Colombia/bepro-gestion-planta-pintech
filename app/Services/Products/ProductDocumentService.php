@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Products;
 
 use App\Enums\QrDocumentType;
 use App\Models\Product;
 use App\Models\ProductDocument;
+use App\Services\VersionedDocumentStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

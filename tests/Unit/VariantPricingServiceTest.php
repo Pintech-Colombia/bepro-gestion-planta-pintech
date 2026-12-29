@@ -6,7 +6,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\UnitOfMeasure;
-use App\Services\VariantPricingService;
+use App\Services\Pricing\VariantPricingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

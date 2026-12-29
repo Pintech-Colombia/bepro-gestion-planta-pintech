@@ -13,7 +13,7 @@ use App\Models\ProductionOrder;
 use App\Models\ProductionOrderDetail;
 use App\Models\Warehouse;
 use App\Services\DecimalCalculator;
-use App\Services\FormulaService;
+use App\Services\Formulas\FormulaService;
 use App\Services\Inventory\FifoStockAllocatorService;
 use Illuminate\Validation\ValidationException;
 

@@ -26,7 +26,7 @@ use App\Models\ShrinkWrapTypeItem;
 use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;

@@ -9,7 +9,7 @@ use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\InventoryService;
+use App\Services\Inventory\ManualInventoryMovementService;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 
@@ -97,7 +97,7 @@ it('rejects in the service an exit larger than the lot balance, even without the
     $user = $this->user;
 
     try {
-        app(InventoryService::class)->storeMovement(stockGuardMovementBody($this, ['quantity' => '150']), $user->id);
+        app(ManualInventoryMovementService::class)->storeMovement(stockGuardMovementBody($this, ['quantity' => '150']), $user->id);
         $this->fail('El servicio aceptó una salida mayor que el saldo del lote.');
     } catch (ValidationException $exception) {
         expect($exception->errors())->toHaveKey('quantity');
@@ -108,7 +108,7 @@ it('rejects in the service an exit larger than the lot balance, even without the
 
 it('asks for the reason of a correction, an exit or an entry to a lot that already exists, and writes nothing', function (array $override): void {
     $this->post(route('inventory-movements.store'), stockGuardMovementBody($this, ['notes' => '   ', ...$override]))
-        ->assertSessionHasErrors(['notes' => InventoryService::REASON_REQUIRED_MESSAGE]);
+        ->assertSessionHasErrors(['notes' => ManualInventoryMovementService::REASON_REQUIRED_MESSAGE]);
 
     expectBatchUntouched($this->batch);
 })->with([

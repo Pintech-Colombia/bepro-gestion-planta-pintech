@@ -7,7 +7,7 @@ use App\Models\InventoryBatch;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\Warehouse;
-use App\Services\RawMaterialLotNumberGenerator;
+use App\Services\Inventory\RawMaterialLotNumberGenerator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;

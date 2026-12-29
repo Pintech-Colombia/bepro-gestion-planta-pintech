@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\User;
-use App\Services\PermissionCatalogService;
+use App\Services\Roles\PermissionCatalogService;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\RawMaterials;
 
 use App\Models\RawMaterial;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 

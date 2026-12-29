@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Pricing;
 
 use App\Models\ProductVariant;
-use App\Services\Pricing\ProductionCostCalculatorService;
+use App\Services\DecimalCalculator;
 
 class VariantPricingService
 {

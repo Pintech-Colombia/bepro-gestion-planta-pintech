@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Dashboard;
 
 use App\Enums\Permission;
 use App\Enums\ProductionOrderStatus;
@@ -16,6 +16,9 @@ use App\Models\ProductionOrderConsumptionReason;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
+use App\Services\Alerts\AlertService;
+use App\Services\DecimalCalculator;
+use App\Services\TimezoneService;
 use App\Support\PeriodSeries;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;

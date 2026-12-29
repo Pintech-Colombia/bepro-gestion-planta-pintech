@@ -8,7 +8,7 @@ use App\Models\ProductionOrder;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
-use App\Services\SignatureOptimizerService;
+use App\Services\Users\SignatureOptimizerService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;

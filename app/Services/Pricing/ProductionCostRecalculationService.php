@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Pricing;
 
 use App\Enums\NumberType;
 use App\Jobs\RecalculateProductDependentCosts;
@@ -12,8 +12,8 @@ use App\Models\Product;
 use App\Models\ProductionCost;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
-use App\Services\Pricing\ProductionCostCalculatorService;
-use App\Services\Pricing\ProductLineTheoreticalCost;
+use App\Services\DecimalCalculator;
+use App\Services\Formulas\FormulaService;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\RawMaterials;
 
 use App\Enums\ProductionOrderStatus;
 use App\Enums\RawMaterialType;

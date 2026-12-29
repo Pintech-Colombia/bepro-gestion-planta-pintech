@@ -40,7 +40,7 @@ use App\Policies\SupplierPolicy;
 use App\Policies\UnitOfMeasurePolicy;
 use App\Policies\WarehousePolicy;
 use App\Services\DecimalCalculator;
-use App\Services\FormulaService;
+use App\Services\Formulas\FormulaService;
 use App\Services\TimezoneService;
 use App\Support\DeploymentEnvironment;
 use App\Support\ModelRouteParameters;

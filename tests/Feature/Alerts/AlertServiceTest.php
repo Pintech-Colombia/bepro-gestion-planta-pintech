@@ -13,9 +13,9 @@ use App\Models\RawMaterialCategory;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\AlertService;
-use App\Services\InventoryService;
-use App\Services\RawMaterialReferencePriceService;
+use App\Services\Alerts\AlertService;
+use App\Services\Inventory\ManualInventoryMovementService;
+use App\Services\RawMaterials\RawMaterialReferencePriceService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -333,7 +333,7 @@ test('it generates low stock alert after inventory exit movement', function (): 
         'entry_date' => now()->toDateString(),
     ]);
 
-    app(InventoryService::class)->storeMovement([
+    app(ManualInventoryMovementService::class)->storeMovement([
         'raw_material_id' => $rawMaterial->id,
         'warehouse_id' => $this->warehouse->id,
         'batch_id' => $batch->id,

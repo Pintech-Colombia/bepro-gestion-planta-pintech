@@ -12,8 +12,6 @@ use App\Models\ProductionOrderLineAdjustment;
 use App\Models\ProductionOrderPackagingPlan;
 use App\Models\ProductionOrderProductLine;
 use App\Models\RemnantConsumption;
-use App\Services\AvailableBatchesService;
-use App\Services\AvailableRemnantsService;
 use App\Services\DecimalCalculator;
 
 class ProductionOrderShowData

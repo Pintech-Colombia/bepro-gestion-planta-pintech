@@ -13,7 +13,7 @@ use App\Models\Formula;
 use App\Models\ProductVariant;
 use App\Models\UnitOfMeasure;
 use App\Rules\RawMaterialOfType;
-use App\Services\FormulaService;
+use App\Services\Formulas\FormulaService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;

@@ -51,9 +51,10 @@ Si no cumple ninguna, se queda en el controlador: `Client::create($request->vali
 ## 4. Cuándo un Service puede escribir
 
 1. **Es una pieza que comparten varias Actions o Services**: el FIFO, `RemnantLedger`, `VersionedDocumentStore`.
-2. **Es la puerta única del inventario.** Son dos y la lista está cerrada: `InventoryService` (movimiento manual de materia
-   prima) y `FinishedInventoryMovementService` (producto terminado). El controlador las llama directamente. No son
-   Actions porque otros Services las usan.
+2. **Es la puerta única del inventario.** Son dos y la lista está cerrada: `ManualInventoryMovementService` (movimiento manual
+   de materia prima) y `FinishedInventoryMovementService` (producto terminado). El controlador las llama directamente. No
+   son Actions porque otros Services las usan. `InventoryConsumptionRecorder` no es otra puerta: solo registra la salida
+   de lo que ya repartió el FIFO.
 3. **Guarda datos que deriva el sistema**: costos, precios de referencia, alertas. Nadie los pide; salen de otro cambio.
 
 ## 5. Quién llama a quién
@@ -155,14 +156,14 @@ todas. No hay `app/Modules`: una persona no necesita límites tan fuertes, y mov
 
 | Módulo | Qué cubre | Usa |
 |---|---|---|
-| `Production` | Órdenes, envasado, saldos y estampitas | Formulas, Inventory, FinishedInventory, Pricing |
-| `ShrinkWraps` | Termoencogido y sus tipos | Inventory, RawMaterials |
+| `Production` | Órdenes, envasado, saldos y estampitas | Formulas, Inventory, FinishedInventory, Pricing, QrCodes, Alerts |
+| `ShrinkWraps` | Termoencogido y sus tipos | Inventory, RawMaterials, Alerts |
 | `Formulas` | Versiones, líneas y ciclos | Products, RawMaterials, Pricing |
-| `RawMaterials` | Ficha, precio de referencia y uso | Inventory |
-| `Inventory` | Lotes y movimientos de materia prima, FIFO, kardex | RawMaterials, Warehouses |
-| `FinishedInventory` | Lotes y movimientos de producto terminado | Products, Warehouses, Production |
+| `RawMaterials` | Ficha, precio de referencia y uso | Inventory, Alerts |
+| `Inventory` | Lotes y movimientos de materia prima, FIFO, kardex | RawMaterials, Warehouses, Alerts, Import |
+| `FinishedInventory` | Lotes y movimientos de producto terminado | Products, Warehouses, Production, Pricing |
 | `Products` | Productos, presentaciones y documentos | Pricing |
-| `Pricing` | Recálculo de costos, márgenes y lista de precios | Products, Formulas, Production |
+| `Pricing` | Recálculo de costos, márgenes y lista de precios | Products, Formulas, Production, FinishedInventory |
 | `Quotations` | Cotizaciones | Clients, Products, Pricing, SalesOrders |
 | `SalesOrders` | Pedidos y su aprobación | Clients, Products |
 | `Clients` | Clientes | — |
@@ -177,9 +178,9 @@ todas. No hay `app/Modules`: una persona no necesita límites tan fuertes, y mov
 - **Un módulo nuevo depende de los que existen, nunca al revés.**
 - `Actions/Shared` es lo que usan varios módulos (`DeleteUnusedRecordAction`). `Actions/Fortify` son las clases que publica
   Fortify, con sus nombres.
-- En la raíz de `Services` quedan solo los compartidos: `DecimalCalculator`, `TimezoneService`, `DeactivationGuardService`,
-  `YearlySequenceNumberGenerator` y `VersionedDocumentStore`. Los demás que siguen sueltos pasan a su carpeta cuando se
-  trabaje en su módulo. Un Service nuevo nace en la suya.
+- En la raíz de `Services` están solo los cinco compartidos: `DecimalCalculator`, `TimezoneService`,
+  `DeactivationGuardService`, `YearlySequenceNumberGenerator` y `VersionedDocumentStore`. Todos los demás viven en la
+  carpeta de su módulo, y uno nuevo nace en la suya: el test falla si aparece otro en la raíz.
 
 ## 9. Código anterior a la regla
 
@@ -204,12 +205,13 @@ Los Services y las Actions se pueden mover: su nombre no se guarda en la base. E
 | **Notifications** | `notifications.type` guarda la clase |
 | **Jobs** | Los trabajos pendientes en la cola guardan su clase y fallarían después del despliegue |
 | **Controllers** | Wayfinder genera los imports `@/actions/…` del front con su ruta. Si se mueve uno, `npm run types:check` lo detecta |
-| **`DecimalCalculator`, `TimezoneService`** | Los usa casi todo, también las vistas. Moverlos no aporta nada |
-| **Services `…Backfill`** | Los llaman migraciones que ya corrieron. Sin ellos no se puede crear una base nueva |
+| **Los cinco Services de la raíz (§8)** | Los comparten varios módulos, y `DecimalCalculator` y `TimezoneService` los usa casi todo. Moverlos no aporta nada |
+| **Services `…Backfill`** | Los llaman migraciones que ya corrieron. Sin ellos no se puede crear una base nueva. `EstimatedTransferCostBackfill` se usa además al completar una OP |
 | **Enums a una subcarpeta** | Los tests de contratos solo recorren `app/Enums/*.php`: uno en una subcarpeta queda sin vigilar |
 
-Al mover un Service o una Action, busca su nombre también en `resources/views`, `database/` y
-`.github/workflows/mutation.yml`: ahí el editor puede no encontrarlo.
+Al mover un Service o una Action, busca su nombre también en `resources/views`, `routes/console.php`, `database/`,
+`.github/workflows/mutation.yml` y `LayersTest`: ahí el editor puede no encontrarlo. Dos clases de la misma carpeta se
+usan sin `use`: al separarlas hay que importarlas, porque PHP solo falla cuando pasa por esa línea.
 
 ## 11. Qué se prueba primero
 

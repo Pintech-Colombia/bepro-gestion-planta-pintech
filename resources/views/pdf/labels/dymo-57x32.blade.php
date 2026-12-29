@@ -34,7 +34,7 @@
         }
 
         body {
-            font-family: {{ \App\Services\LabelTextFitterService::FONT_FAMILY }}, Arial, sans-serif;
+            font-family: {{ \App\Services\Production\LabelTextFitterService::FONT_FAMILY }}, Arial, sans-serif;
             color: #000;
             background: #fff;
         }

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\LabelFormat;
-use App\Services\LabelTextFitterService;
+use App\Services\Production\LabelTextFitterService;
 use Dompdf\Dompdf;
 
 beforeEach(function () {

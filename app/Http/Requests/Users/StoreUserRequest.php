@@ -6,7 +6,7 @@ namespace App\Http\Requests\Users;
 
 use App\Concerns\ProfileValidationRules;
 use App\Models\User;
-use App\Services\AssignableRoleService;
+use App\Services\Roles\AssignableRoleService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;

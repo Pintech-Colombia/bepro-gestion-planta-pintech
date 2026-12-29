@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Roles;
 
 use App\Enums\SystemRole;
 use App\Models\User;

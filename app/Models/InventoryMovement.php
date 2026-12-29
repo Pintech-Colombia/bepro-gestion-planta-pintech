@@ -6,7 +6,7 @@ namespace App\Models;
 
 use App\Enums\InventoryMovementType;
 use App\Models\Concerns\HasAuditDescription;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\TimezoneService;
 use Database\Factories\InventoryMovementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;

@@ -7,7 +7,7 @@ namespace App\Actions\PaintDevelopmentRequests;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Models\PaintDevelopmentRequest;
 use App\Models\User;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\PaintDevelopmentRequests\PaintDevelopmentRequestSender;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

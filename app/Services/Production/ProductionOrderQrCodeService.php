@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Production;
 
 use App\Enums\ProductionOrderStatus;
 use App\Models\ProductionOrder;

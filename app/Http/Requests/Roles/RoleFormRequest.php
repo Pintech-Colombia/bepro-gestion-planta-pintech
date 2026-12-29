@@ -8,7 +8,7 @@ use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Enums\TextFormat;
 use App\Http\Requests\Concerns\NormalizesText;
-use App\Services\PermissionCatalogService;
+use App\Services\Roles\PermissionCatalogService;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;

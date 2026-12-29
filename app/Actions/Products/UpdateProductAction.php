@@ -6,7 +6,7 @@ namespace App\Actions\Products;
 
 use App\Models\Product;
 use App\Services\DeactivationGuardService;
-use App\Services\ProductionCostRecalculationService;
+use App\Services\Pricing\ProductionCostRecalculationService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

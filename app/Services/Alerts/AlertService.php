@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Alerts;
 
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
@@ -12,6 +12,8 @@ use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\User;
+use App\Services\DecimalCalculator;
+use App\Services\TimezoneService;
 use App\Support\NumberFormat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;

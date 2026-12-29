@@ -11,8 +11,8 @@ use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\RawMaterialLotNumberGenerator;
-use App\Services\RawMaterialReferencePriceService;
+use App\Services\Inventory\RawMaterialLotNumberGenerator;
+use App\Services\RawMaterials\RawMaterialReferencePriceService;
 use Illuminate\Support\Facades\DB;
 
 class InventoryBatchSeeder extends DemoDataSeeder
@@ -777,7 +777,8 @@ class InventoryBatchSeeder extends DemoDataSeeder
                     ]);
 
                     // El Kardex calcula el saldo con los movimientos: un lote sin su entrada quedaría en negativo al
-                    // consumirlo. Sin `InventoryService::storeMovement()`, que encola un recálculo de precio por lote.
+                    // consumirlo. Sin `ManualInventoryMovementService::storeMovement()`, que encola un recálculo de
+                    // precio por lote.
                     InventoryMovement::create([
                         'raw_material_id' => $material->id,
                         'warehouse_id' => $cali->id,
