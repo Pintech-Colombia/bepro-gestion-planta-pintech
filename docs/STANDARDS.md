@@ -52,7 +52,8 @@ Seguiremos el estándar **PSR-12**, que es el utilizado por Laravel de forma nat
   `Client`. **Horas de la OP:** `OperationalTimes` (lectura y reglas, sin atarse al formato del campo).
 * **Cada campo de un FormRequest tiene su nombre en español** en `attributes()` o en `lang/es/validation.php`
   (`ValidationAttributesTest`).
-* Lógica compleja en **Services**, los controladores deben ser delgados (*Skinny Controllers*).
+* Los controladores son delgados: lo que escribe con reglas va en una **Action**; lo que lee o calcula, en un **Service**
+  (`ARQUITECTURA.md`).
 
 ---
 
@@ -166,7 +167,7 @@ los valores escritos a mano (una migración no lee el enum: el enum cambia y la 
 - Los conjuntos de casos viven en el enum (`ProductionOrderStatus::inPlant()`, `RemnantStatus::withStock()`), no
   repetidos en servicios o consultas.
 - Un estado que cambia con un selector genérico usa `HasTransitions`: `nextTransitions()` en el enum,
-  `transitionRule()` en el Form Request y `canTransitionTo()` en el servicio, sobre la fila bloqueada. No armar la
+  `transitionRule()` en el Form Request y `canTransitionTo()` en la Action, sobre la fila bloqueada. No armar la
   regla con `Rule::enum(...)->only($siguientes)`: con una lista vacía (un estado final) Laravel acepta cualquier caso.
 - Se valida con `Rule::enum(...)`, nunca con `in:` y los valores escritos a mano.
 

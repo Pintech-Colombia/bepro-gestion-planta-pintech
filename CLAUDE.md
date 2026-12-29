@@ -87,10 +87,22 @@ Route (routes/web.php, role: middleware)
   └─ Form Request  (rules() + authorize())
        └─ Controller (thin: authorize, delegate, Inertia::render)
             ├─ Filter   (QueryFilter: applySearch LOWER LIKE, applyDateRange, etc.)
-            ├─ Action   (single write use case wrapped in DB::transaction)
-            └─ Service  (reusable domain logic injected via constructor)
+            ├─ Action   (one write use case; opens its own transaction)
+            │    └─ other Actions, Services
+            └─ Service  (reads, calculations, data building)
                  └─ DecimalCalculator (bcmath) for all money & quantity math
 ```
+
+### Where Code Goes (full rules: `docs/ARQUITECTURA.md`)
+
+- A write that needs a transaction, a lock, a rule on stored data, or more than one change is an **Action**. A single
+  validated `create`/`update` stays in the controller. Read-only code is never an Action.
+- A Service never calls Actions nor depends on `App\Http`. It writes only as a shared piece, as an inventory gateway
+  (`InventoryService`, `FinishedInventoryMovementService`) or for system-derived data (costs, alerts).
+- Actions and Services never read `request()`, `auth()` or `session()`: pass the user as a parameter.
+- Same module name in every layer folder. Never move Models, Notifications or Jobs: their class names are stored in the DB.
+- `tests/Unit/Architecture/LayersTest.php` enforces this. Its exception lists hold older code: they only shrink, and are
+  not a pattern to copy.
 
 ### Full-Stack Patterns
 
@@ -183,7 +195,8 @@ Route (routes/web.php, role: middleware)
 Obsidian vault (see below), so nothing here goes stale on its own.
 
 - `MER.md` — Complete database schema and entity-relationship dictionary.
-- `STANDARDS.md` & `ARQUITECTURA.md` — Core architectural guidelines, patterns, and conventions.
+- `ARQUITECTURA.md` — Where each class goes, who calls whom, transactions, module map, classes that must not move.
+- `STANDARDS.md` — Coding conventions: requests, models, enums, search, seeders.
 - `POLITICA_COSTOS_MATERIA_PRIMA.md` — FIFO costing rules, reference pricing, and valuation formulas.
 - `POLITICA_ELIMINACION.md` — Deletion policy: deactivate vs delete per entity, FK delete rules (no soft deletes).
 - `MATRIZ_RBAC.md` — Role and permission matrix. §8 holds the implementation decisions the code cites.
