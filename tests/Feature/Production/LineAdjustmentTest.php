@@ -247,3 +247,19 @@ test('operator cannot delete a line adjustment from a pending review order', fun
     $response->assertForbidden();
     $this->assertDatabaseHas('production_order_line_adjustments', ['id' => $adjustment->id]);
 });
+
+test('admin can delete a line adjustment from a pending review order', function () {
+    $adjustment = ProductionOrderLineAdjustment::create([
+        'production_order_id' => $this->productionOrder->id,
+        'raw_material_id' => $this->rawMaterial->id,
+        'quantity' => 5.5,
+        'reason' => 'Test',
+        'created_by' => $this->user->id,
+    ]);
+    $this->productionOrder->update(['status' => ProductionOrderStatus::PendingReview]);
+
+    $this->delete(route('production-orders.line-adjustments.destroy', [$this->productionOrder, $adjustment]))
+        ->assertRedirect(route('production-orders.show', $this->productionOrder));
+
+    $this->assertModelMissing($adjustment);
+});
