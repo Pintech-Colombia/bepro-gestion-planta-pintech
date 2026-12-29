@@ -219,7 +219,7 @@ test('la vista previa valida las presentaciones con una sola consulta, no una po
         ->postJson(route('quotations.preview-pricing'), $payload)
         ->assertOk();
 
-    // Una al validar y otra al calcular los precios (QuotationService::prepareItems).
+    // Una al validar y otra al calcular los precios (QuotationLineBuilder::prepareItems).
     expect($variantQueries)->toBe(2);
 });
 

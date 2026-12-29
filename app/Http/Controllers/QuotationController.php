@@ -20,7 +20,9 @@ use App\Http\Requests\Quotations\UpdateQuotationStatusRequest;
 use App\Models\Client;
 use App\Models\Quotation;
 use App\Models\User;
+use App\Services\Quotations\QuotationLineBuilder;
 use App\Services\Quotations\QuotationPdfRenderer;
+use App\Services\Quotations\QuotationProductCatalog;
 use App\Services\QuotationService;
 use App\Support\EnumOptions;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +35,8 @@ class QuotationController extends Controller
 {
     public function __construct(
         private readonly QuotationService $quotationService,
+        private readonly QuotationLineBuilder $lineBuilder,
+        private readonly QuotationProductCatalog $productCatalog,
         private readonly QuotationPdfRenderer $quotationPdfRenderer,
     ) {}
 
@@ -97,7 +101,7 @@ class QuotationController extends Controller
                 // «Nuevo cliente» sin salir de la cotización (`clients.quick-store`).
                 'createClient' => $request->user()?->can('create', Client::class) ?? false,
             ],
-            'products' => $this->quotationService->catalogProducts(),
+            'products' => $this->productCatalog->catalogProducts(),
             'validityDaysOptions' => EnumOptions::for(QuotationValidity::cases()),
             'paymentMethodOptions' => EnumOptions::for(PaymentMethod::cases()),
             'itemTypeOptions' => EnumOptions::for(QuotationItemType::cases()),
@@ -150,7 +154,7 @@ class QuotationController extends Controller
         return Inertia::render('Quotations/Edit', [
             'quotation' => $this->buildQuotationData($quotation),
             'clients' => $this->clientOptions($kept['client_id']),
-            'products' => $this->quotationService->catalogProducts($kept),
+            'products' => $this->productCatalog->catalogProducts($kept),
             'validityDaysOptions' => EnumOptions::for(QuotationValidity::cases()),
             'paymentMethodOptions' => EnumOptions::for(PaymentMethod::cases()),
             'itemTypeOptions' => EnumOptions::for(QuotationItemType::cases()),
@@ -169,7 +173,7 @@ class QuotationController extends Controller
     {
         $validated = $request->validated();
 
-        return response()->json($this->quotationService->previewPricing(
+        return response()->json($this->lineBuilder->previewPricing(
             $validated['items'],
             (string) $validated['iva_percentage'],
             $request->keptVariantIds(),
