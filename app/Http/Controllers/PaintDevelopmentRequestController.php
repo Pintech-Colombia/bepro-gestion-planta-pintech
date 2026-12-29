@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\PaintDevelopmentRequests\CreatePaintDevelopmentRequestAction;
+use App\Actions\PaintDevelopmentRequests\SubmitPaintDevelopmentRequestAction;
+use App\Actions\PaintDevelopmentRequests\UpdatePaintDevelopmentRequestAction;
+use App\Actions\PaintDevelopmentRequests\UpdatePaintDevelopmentRequestStatusAction;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Enums\Permission;
 use App\Filters\PaintDevelopmentRequestFilter;
@@ -12,7 +16,6 @@ use App\Http\Requests\PaintDevelopmentRequests\StorePaintDevelopmentRequest;
 use App\Http\Requests\PaintDevelopmentRequests\UpdatePaintDevelopmentRequest;
 use App\Http\Requests\PaintDevelopmentRequests\UpdatePaintDevelopmentRequestStatus;
 use App\Models\PaintDevelopmentRequest;
-use App\Services\PaintDevelopmentRequestService;
 use App\Services\TimezoneService;
 use App\Support\EnumOptions;
 use App\Support\ImageDataUri;
@@ -26,7 +29,10 @@ use Inertia\Response;
 class PaintDevelopmentRequestController extends Controller
 {
     public function __construct(
-        private readonly PaintDevelopmentRequestService $service,
+        private readonly CreatePaintDevelopmentRequestAction $createRequest,
+        private readonly UpdatePaintDevelopmentRequestAction $updateRequest,
+        private readonly SubmitPaintDevelopmentRequestAction $submitRequest,
+        private readonly UpdatePaintDevelopmentRequestStatusAction $updateRequestStatus,
         private readonly TimezoneService $timezoneService,
     ) {}
 
@@ -86,7 +92,7 @@ class PaintDevelopmentRequestController extends Controller
 
     public function store(StorePaintDevelopmentRequest $request): RedirectResponse
     {
-        $paintRequest = $this->service->create(
+        $paintRequest = $this->createRequest->execute(
             $request->validated(),
             $request->user(),
             $request->boolean('_draft', true),
@@ -143,7 +149,7 @@ class PaintDevelopmentRequestController extends Controller
         UpdatePaintDevelopmentRequest $request,
         PaintDevelopmentRequest $paintDevelopmentRequest
     ): RedirectResponse {
-        $this->service->update(
+        $this->updateRequest->execute(
             $paintDevelopmentRequest,
             $request->validated(),
             $request->boolean('_draft', true),
@@ -162,7 +168,7 @@ class PaintDevelopmentRequestController extends Controller
     {
         $this->authorize('submit', $paintDevelopmentRequest);
 
-        $this->service->submit($paintDevelopmentRequest);
+        $this->submitRequest->execute($paintDevelopmentRequest);
 
         Inertia::flash('success', __('Solicitud enviada para revisión.'));
 
@@ -173,7 +179,7 @@ class PaintDevelopmentRequestController extends Controller
         UpdatePaintDevelopmentRequestStatus $request,
         PaintDevelopmentRequest $paintDevelopmentRequest
     ): RedirectResponse {
-        $this->service->updateStatus($paintDevelopmentRequest, $request->validated());
+        $this->updateRequestStatus->execute($paintDevelopmentRequest, $request->validated(), $request->user());
 
         Inertia::flash('success', __('Estado de la solicitud actualizado.'));
 
