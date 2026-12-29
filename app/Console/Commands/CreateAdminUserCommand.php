@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Actions\Users\AssignUserRoleAction;
+use App\Actions\Users\CreateUserAction;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\SystemRole;
-use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -29,7 +27,7 @@ class CreateAdminUserCommand extends Command
     use PasswordValidationRules, ProfileValidationRules;
 
     public function __construct(
-        private readonly AssignUserRoleAction $assignUserRole,
+        private readonly CreateUserAction $createUser,
     ) {
         parent::__construct();
     }
@@ -74,21 +72,13 @@ class CreateAdminUserCommand extends Command
             return self::FAILURE;
         }
 
-        $user = DB::transaction(function () use ($data): User {
-            // `email_verified_at` no es asignable en masa: `create` lo descartaría sin avisar.
-            $user = (new User)->forceFill([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => $data['password'],
-                'email_verified_at' => now(),
-                'is_active' => true,
-            ]);
-            $user->save();
-
-            $this->assignUserRole->execute($user, SystemRole::SuperAdmin->value, source: 'console');
-
-            return $user;
-        });
+        $user = $this->createUser->execute([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'role' => SystemRole::SuperAdmin->value,
+            'is_active' => true,
+        ], source: 'console');
 
         $this->info("Usuario {$user->name} <{$user->email}> creado como SuperAdmin.");
 

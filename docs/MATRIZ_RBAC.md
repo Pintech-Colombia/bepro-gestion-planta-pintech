@@ -182,8 +182,8 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
 | --- | --- |
 | Nadie edita, desactiva, elimina ni le cambia la contraseña a un usuario con permisos que él no tiene (así, Admin no toca a un SuperAdmin) | `UserPolicy` (`User::holdsAllPermissions`) |
 | Nadie asigna un rol con permisos que él no tiene | `AssignableRoleService` |
-| Nadie puede desactivarse, eliminarse ni quitarse el rol a sí mismo | `UserController::update/destroy` |
-| Siempre debe quedar al menos un SuperAdmin activo (única regla ligada a un rol) | `UserController::update/destroy` |
+| Nadie puede desactivarse, eliminarse ni quitarse el rol a sí mismo | `UpdateUserAction` y `DeleteUserAction` |
+| Siempre debe quedar al menos un SuperAdmin activo (única regla ligada a un rol) | `LastSuperAdminGuard`, al editar y al eliminar |
 | Cotización: editar solo en `draft`; cambiar estado bloqueado si ya se convirtió; convertir solo si `accepted` | `QuotationPolicy` |
 | Registros con dueño: sin `view_all` solo se actúa sobre los propios | `scopeVisibleTo` en `Quotation`, `SalesOrder`, `PaintDevelopmentRequest` |
 | Orden: `operate` solo en `in_progress`/`pending_review` (los saldos, también en `pending`); `complete` solo en `pending_review` (toda orden se revisa antes de completarse); `reject_review` solo en `pending_review` | `ProductionOrderPolicy` |

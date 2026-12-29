@@ -77,6 +77,26 @@ test('super-admin can delete a user with no activity', function () {
     $this->assertDatabaseMissing('users', ['id' => $target->id]);
 });
 
+// Cada motivo dice qué pasa: con el de los registros asociados, nadie sabría que lo que lo impide es su actividad.
+test('a refused deletion says whether it is the own account or the activity', function () {
+    $admin = userWithRole(SystemRole::SuperAdmin);
+    $target = userWithRole(SystemRole::Operator);
+
+    foreach ([$admin, $target] as $user) {
+        activity('test')->causedBy($user)->log('Acción de prueba');
+    }
+
+    $this->actingAs($admin)
+        ->delete(route('users.destroy', $admin))
+        ->assertInertiaFlash('error', 'No puedes eliminar tu propia cuenta.');
+
+    $this->actingAs($admin)
+        ->delete(route('users.destroy', $target))
+        ->assertInertiaFlash('error', 'No se puede eliminar el usuario porque tiene actividad registrada en el sistema. Desactiva su cuenta en su lugar.');
+
+    expect(User::query()->whereKey([$admin->id, $target->id])->count())->toBe(2);
+});
+
 // ──────────────────────────────────────────────
 // store() + update() is_active
 // ──────────────────────────────────────────────
@@ -116,6 +136,46 @@ test('admin can create user with is_active = true', function () {
         ->and($log->subject_id)->toBe(User::query()->where('email', 'activo@test.com')->value('id'))
         ->and($log->causer_id)->toBe($admin->id)
         ->and($log->properties->all())->toBe(['old_role' => null, 'new_role' => SystemRole::Operator->value, 'source' => null]);
+});
+
+// El usuario, su rol y el registro van juntos: sin el registro no queda un usuario a medias, ni su firma en el disco.
+test('a user whose role cannot be audited is not created', function () {
+    $admin = userWithRole(SystemRole::Admin);
+    failAuditOf('role_changed');
+
+    $this->actingAs($admin)
+        ->post(route('users.store'), [
+            'name' => 'Usuario Sin Rastro',
+            'email' => 'sinrastro@test.com',
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+            'role' => SystemRole::Operator->value,
+            'is_active' => true,
+            'signature' => UploadedFile::fake()->image('firma.png', 200, 100),
+        ])
+        ->assertServerError();
+
+    $this->assertDatabaseMissing('users', ['email' => 'sinrastro@test.com']);
+    expect(Storage::disk('local')->allFiles('signatures'))->toBe([]);
+});
+
+test('the user created from the console is audited as such, and is not created without that record', function () {
+    $create = fn (string $email) => $this->artisan('users:create-admin')
+        ->expectsQuestion('Nombre completo', 'Soporte')
+        ->expectsQuestion('Correo', $email)
+        ->expectsQuestion('Contraseña', 'Una-Clave-Nueva-2026')
+        ->expectsQuestion('Repite la contraseña', 'Una-Clave-Nueva-2026');
+
+    $create('soporte@test.com')->assertSuccessful()->run();
+
+    $log = Activity::query()->where('event', 'role_changed')->sole();
+    expect($log->description)->toBe('Usuario creado por consola con el rol '.SystemRole::SuperAdmin->label())
+        ->and($log->properties['source'])->toBe('console');
+
+    failAuditOf('role_changed');
+
+    expect(fn () => $create('sinrastro@test.com')->run())->toThrow(RuntimeException::class, 'auditoría caída');
+    $this->assertDatabaseMissing('users', ['email' => 'sinrastro@test.com']);
 });
 
 test('a user is not created when the password confirmation does not match', function () {
@@ -364,6 +424,28 @@ test('admin can remove user signature', function () {
     Storage::disk('local')->assertMissing('signatures/old.png');
 });
 
+test('editing a user without a new signature or asking to remove it keeps the current one', function (array $extra) {
+    $target = userWithRole(SystemRole::Operator, ['signature_path' => 'signatures/current.png']);
+    Storage::disk('local')->put('signatures/current.png', 'content');
+
+    $this->actingAs(userWithRole(SystemRole::Admin))
+        ->put(route('users.update', $target), [
+            'name' => 'Nombre nuevo',
+            'email' => $target->email,
+            'role' => SystemRole::Operator->value,
+            'is_active' => true,
+            ...$extra,
+        ])
+        ->assertRedirect(route('users.index'));
+
+    expect($target->refresh()->name)->toBe('Nombre nuevo')
+        ->and($target->signature_path)->toBe('signatures/current.png');
+    Storage::disk('local')->assertExists('signatures/current.png');
+})->with([
+    'sin remove_signature' => [[]],
+    'con remove_signature en falso' => [['remove_signature' => false]],
+]);
+
 test('signature file is deleted when user is deleted', function () {
     $admin = User::factory()->create();
     $admin->assignRole('super-admin');
@@ -589,6 +671,47 @@ test('users cannot change their own role in update', function () {
         ->assertInertiaFlash('error', 'No puedes cambiar tu propio rol.');
 
     expect($admin->fresh()->hasRole('admin'))->toBeTrue();
+});
+
+test('a refused change to the own account saves nothing else, not even the signature', function (array $change) {
+    $admin = userWithRole(SystemRole::Admin, ['name' => 'Nombre original', 'phone' => null]);
+    // El aviso sale antes de guardar el archivo.
+    $this->mock(SignatureOptimizerService::class)->shouldNotReceive('optimizeAndStore');
+
+    $this->actingAs($admin)
+        ->put(route('users.update', $admin), [
+            'name' => 'Nombre nuevo',
+            'email' => $admin->email,
+            'phone' => '3001234567',
+            'role' => SystemRole::Admin->value,
+            'is_active' => true,
+            'signature' => UploadedFile::fake()->image('firma.png', 200, 100),
+            ...$change,
+        ])
+        ->assertInertiaFlash('error');
+
+    $admin->refresh();
+    expect($admin->name)->toBe('Nombre original')
+        ->and($admin->phone)->toBeNull()
+        ->and($admin->signature_path)->toBeNull();
+})->with([
+    'desactivarse' => [['is_active' => false]],
+    'cambiarse el rol' => [['role' => SystemRole::Operator->value]],
+]);
+
+test('changing the own role without users.manage_roles is forbidden before any notice', function () {
+    $editor = userWithPermissions(array_filter(Permission::cases(), fn (Permission $permission): bool => $permission !== Permission::UsersManageRoles));
+
+    $this->actingAs($editor)
+        ->put(route('users.update', $editor), [
+            'name' => 'Nombre nuevo',
+            'email' => $editor->email,
+            'role' => SystemRole::Operator->value,
+            'is_active' => false,
+        ])
+        ->assertForbidden();
+
+    expect($editor->fresh()->name)->toBe($editor->name);
 });
 
 test('a user referenced by quotations, sales orders or as quality responsible cannot be deleted', function (string $relation) {
@@ -843,6 +966,39 @@ test('the last active super-admin cannot be deleted', function () {
     $this->assertDatabaseHas('users', ['id' => $activeSuperAdmin->id]);
 });
 
+// Sin el bloqueo, dos SuperAdmins que se desactivan o eliminan a la vez verían al otro todavía activo y no quedaría ninguno.
+// Comprobar antes de bloquear es lo mismo que no bloquear.
+test('the super-admin role is locked before checking that another one stays active', function (string $method, array $change, array $expected) {
+    $superAdmin = userWithRole(SystemRole::SuperAdmin);
+    $target = userWithRole(SystemRole::SuperAdmin);
+    $steps = [];
+    DB::listen(function ($query) use (&$steps): void {
+        $sql = strtolower($query->sql);
+
+        if (str_contains($sql, 'for update') && preg_match('/from "(roles|users)"/', $sql, $match) === 1) {
+            $steps[] = $match[1] === 'roles' ? "bloquea el rol {$query->bindings[0]}" : 'bloquea el usuario';
+        } elseif (str_starts_with($sql, 'select exists') && str_contains($sql, '"is_active"')) {
+            $steps[] = 'busca otro activo';
+        }
+    });
+
+    $this->actingAs($superAdmin)
+        ->{$method}(route("users.{$expected[0]}", $target), $change === [] ? [] : [
+            'name' => $target->name,
+            'email' => $target->email,
+            'role' => SystemRole::SuperAdmin->value,
+            'is_active' => true,
+            ...$change,
+        ])
+        ->assertRedirect(route('users.index'));
+
+    expect($steps)->toBe($expected[1]);
+})->with([
+    'desactivar' => ['put', ['is_active' => false], ['update', ['bloquea el rol super-admin', 'busca otro activo']]],
+    'cambiar el rol' => ['put', ['role' => SystemRole::Admin->value], ['update', ['bloquea el rol super-admin', 'busca otro activo', 'bloquea el rol admin', 'bloquea el usuario']]],
+    'eliminar' => ['delete', [], ['destroy', ['bloquea el rol super-admin', 'busca otro activo', 'bloquea el usuario']]],
+])->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
+
 test('an inactive super-admin can be deleted while another one stays active', function () {
     $superAdmin = User::factory()->create(['is_active' => true]);
     $superAdmin->assignRole(SystemRole::SuperAdmin->value);
@@ -906,6 +1062,14 @@ test('admin can change the email of another user and it stays verified', functio
 function holderOfEveryPermission(): User
 {
     return userWithPermissions(Permission::cases());
+}
+
+/** Hace fallar el registro de auditoría de un evento, para ver que lo demás se deshace con él. */
+function failAuditOf(string $event): void
+{
+    Activity::creating(fn (Activity $activity) => $activity->event === $event
+        ? throw new RuntimeException('auditoría caída')
+        : true);
 }
 
 // El rol y su registro van juntos: si el registro falla, el rol no cambia (antes quedaba cambiado sin rastro).
@@ -990,6 +1154,24 @@ test('an admin sets a new password for another user: the old sessions and reset 
     $this->flushSession();
     Auth::forgetGuards();
     $this->withSession($openSession)->get(route('dashboard'))->assertRedirect(route('login'));
+});
+
+// El byte que no es UTF-8 impediría guardar el registro, y con él la contraseña.
+test('a password set by an admin is audited with the real ip and browser, even with invalid bytes', function () {
+    $target = userWithRole(SystemRole::Operator);
+
+    $this->actingAs(userWithRole(SystemRole::Admin))
+        ->withServerVariables(['REMOTE_ADDR' => '10.20.30.40'])
+        ->withHeader('User-Agent', "Firefox/140\xff")
+        ->put(route('users.password.update', $target), [
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+        ])
+        ->assertRedirect(route('users.edit', $target));
+
+    expect(Activity::query()->where('event', 'password_changed')->sole()->properties->all())
+        ->toBe(['ip' => '10.20.30.40', 'user_agent' => 'Firefox/140?'])
+        ->and(Hash::check('Una-Clave-Nueva-2026', $target->fresh()->password))->toBeTrue();
 });
 
 test('a password is not set on the own account, on a user with more permissions, or without users.edit', function (SystemRole $actor, ?SystemRole $target) {

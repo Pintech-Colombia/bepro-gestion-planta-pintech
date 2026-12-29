@@ -220,7 +220,7 @@ fórmulas, clientes, documentos · (4) selectores · (5) usuarios (`hasActivity`
   - Casilla "Presentación activa" en el diálogo de edición de presentaciones (antes el backend lo permitía, pero
     ninguna pantalla lo ofrecía). La casilla "Producto activo" solo se muestra con `products.deactivate`: con un rol
     personalizado que solo edita, el 403 rechazaba el guardado completo.
-  - **Riesgo aceptado:** `UserController::destroy` consulta la auditoría (`hasActivity()`) antes de la transacción. Un
+  - **Riesgo aceptado:** `DeleteUserAction` consulta la auditoría (`hasActivity()`) antes de la transacción. Un
     usuario que registra su primera acción justo mientras lo eliminan dejaría una fila de auditoría con un autor que ya
     no existe; el propio borrado queda auditado. Moverla dentro de la transacción no lo cierra (escribir en la
     auditoría no bloquea al usuario), y cerrarlo exigiría bloquear en cada escritura de auditoría.

@@ -6,12 +6,9 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\SalesOrders\SalesOrderDecisionLock;
 use App\Actions\SalesOrders\SplitSalesOrderRemainder;
-use App\Actions\Users\ChangeUserPasswordAction;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Inventory\RawMaterialController;
 use App\Http\Controllers\Inventory\WarehouseController;
-use App\Http\Controllers\Settings\ProfileController;
-use App\Http\Controllers\UserController;
 use App\Models\InventoryMovement;
 use App\Services\AlertService;
 use App\Services\DecimalCalculator;
@@ -43,7 +40,6 @@ const SERVICES_USING_HTTP = [
 ];
 
 const CLASSES_READING_REQUEST = [
-    ChangeUserPasswordAction::class,
     PaintDevelopmentRequestService::class,
     // Permanente: el aviso en pantalla de una alerta nueva va en la sesión. Pregunta antes si la hay, y en la cola no hace
     // nada.
@@ -53,8 +49,6 @@ const CLASSES_READING_REQUEST = [
 const CONTROLLERS_OPENING_TRANSACTIONS = [
     RawMaterialController::class,
     WarehouseController::class,
-    UserController::class,
-    ProfileController::class,
     // Permanente: envuelve el controlador de Fortify, que guarda la contraseña y borra el enlace por separado.
     NewPasswordController::class,
 ];
