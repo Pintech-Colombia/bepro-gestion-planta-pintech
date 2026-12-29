@@ -277,6 +277,16 @@ test('operator cannot delete a packaging plan from a pending review order', func
     $this->assertDatabaseHas('production_order_packaging_plan', ['id' => $plan->id]);
 });
 
+test('admin can delete a packaging plan from a pending review order', function () {
+    $plan = ProductionOrderPackagingPlan::createForVariant($this->productionOrder->id, $this->variant->id, 10);
+    $this->productionOrder->update(['status' => ProductionOrderStatus::PendingReview]);
+
+    $this->delete(route('production-orders.packaging-plans.destroy', [$this->productionOrder, $plan]))
+        ->assertRedirect(route('production-orders.show', $this->productionOrder));
+
+    $this->assertModelMissing($plan);
+});
+
 // B55: una presentación va una sola vez por orden. Cada una deja un lote de PT, y el lote se identifica por el número de
 // lote de la OP más la presentación: dos filas de la misma presentación dejarían dos lotes indistinguibles.
 test('cannot add a presentation that is already in the order packaging plan', function () {

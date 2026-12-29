@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Production;
 
+use App\Actions\Production\AddLineAdjustmentAction;
+use App\Actions\Production\RemoveLineAdjustmentAction;
 use App\Concerns\RejectsStaleOrderWrites;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Production\StoreLineAdjustmentRequest;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderLineAdjustment;
-use App\Services\Production\ProductionOrderLock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +20,8 @@ class LineAdjustmentController extends Controller
     use RejectsStaleOrderWrites;
 
     public function __construct(
-        private readonly ProductionOrderLock $orderLock,
+        private readonly AddLineAdjustmentAction $addLineAdjustment,
+        private readonly RemoveLineAdjustmentAction $removeLineAdjustment,
     ) {}
 
     /**
@@ -27,24 +29,8 @@ class LineAdjustmentController extends Controller
      */
     public function store(StoreLineAdjustmentRequest $request, ProductionOrder $productionOrder): RedirectResponse
     {
-        $validated = $request->validated();
-
         try {
-            // Con la OP bloqueada: un ajuste que entra mientras se completa la orden quedaría sin consumir (OPX-03).
-            $this->orderLock->write(
-                $productionOrder,
-                $request->user(),
-                'updateOperationalData',
-                "No se puede agregar un ajuste de línea a una orden en estado ':status'.",
-                fn (ProductionOrder $lockedOrder) => ProductionOrderLineAdjustment::create([
-                    'production_order_id' => $lockedOrder->id,
-                    'raw_material_id' => $validated['raw_material_id'],
-                    'quantity' => $validated['quantity'],
-                    'reason' => $validated['reason'],
-                    'notes' => $validated['notes'] ?? null,
-                    'created_by' => $request->user()->id,
-                ]),
-            );
+            $this->addLineAdjustment->execute($productionOrder, $request->validated(), $request->user());
         } catch (\DomainException $exception) {
             return $this->staleOrderResponse($exception);
         }
@@ -66,14 +52,7 @@ class LineAdjustmentController extends Controller
         }
 
         try {
-            // Un ajuste borrado mientras se completa la orden dejaría una salida de MP sin el ajuste que la explica.
-            $this->orderLock->write(
-                $productionOrder,
-                $request->user(),
-                'updateOperationalData',
-                "No se puede quitar un ajuste de línea de una orden en estado ':status'.",
-                fn () => $adjustment->delete(),
-            );
+            $this->removeLineAdjustment->execute($productionOrder, $adjustment, $request->user());
         } catch (\DomainException $exception) {
             return $this->staleOrderResponse($exception);
         }

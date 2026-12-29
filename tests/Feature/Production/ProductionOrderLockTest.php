@@ -17,7 +17,9 @@ use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Testing\TestResponse;
 
 // Auditoría 3.6, PR 6: lo que escribe en una OP abierta bloquea la fila y vuelve a preguntar a la policy con el estado
 // bloqueado (OPL-02, OPX-03, C10). La carrera se simula sin procesos: justo después de que la policy aprueba la petición,
@@ -155,6 +157,73 @@ it('quien puede revisar sí agrega una presentación a una orden que pasó a rev
 
     expect(ProductionOrderPackagingPlan::query()->where('production_order_id', $this->order->id)->count())->toBe(2);
 });
+
+it('un operario tampoco quita una presentación ni agrega o quita un ajuste si la orden pasó a revisión mientras esperaba (C10)', function (Closure $write, string $message) {
+    $operator = User::factory()->create();
+    $operator->assignRole(SystemRole::Operator->value);
+    $this->actingAs($operator);
+    changeOrderStatusRightAfterAuthorization($this->order, ProductionOrderStatus::PendingReview);
+
+    $write->call($this)
+        ->assertInertiaFlash('error', $message)
+        ->assertSessionHasErrors(['production_order' => $message]);
+
+    expect(ProductionOrderPackagingPlan::query()->pluck('id')->all())->toBe([$this->gallonPlan->id])
+        ->and(ProductionOrderLineAdjustment::query()->pluck('id')->all())->toBe([$this->adjustment->id]);
+})->with([
+    'quitar presentación' => [
+        fn (): TestResponse => $this->delete(route('production-orders.packaging-plans.destroy', [$this->order, $this->gallonPlan])),
+        "No se puede quitar una presentación de una orden en estado 'Pendiente de revisión'.",
+    ],
+    'agregar ajuste' => [
+        fn (): TestResponse => $this->post(route('production-orders.line-adjustments.store', $this->order), [
+            'raw_material_id' => $this->rawMaterial->id, 'quantity' => '1.5', 'reason' => 'Corrección de viscosidad',
+        ]),
+        "No se puede agregar un ajuste de línea a una orden en estado 'Pendiente de revisión'.",
+    ],
+    'quitar ajuste' => [
+        fn (): TestResponse => $this->delete(route('production-orders.line-adjustments.destroy', [$this->order, $this->adjustment])),
+        "No se puede quitar un ajuste de línea de una orden en estado 'Pendiente de revisión'.",
+    ],
+]);
+
+// Los tests de arriba simulan la espera; este mira que la espera exista: sin el bloqueo, la policy leería el estado de
+// antes de que la otra petición terminara.
+it('bloquea la fila de la orden antes de tocar presentaciones y ajustes', function (Closure $write, string $statement) {
+    $steps = [];
+    DB::listen(function ($query) use ($statement, &$steps): void {
+        if (str_contains($query->sql, 'from "production_orders"') && str_contains($query->sql, 'for update')) {
+            $steps[] = 'bloquea';
+        } elseif (str_starts_with($query->sql, $statement)) {
+            $steps[] = 'escribe';
+        }
+    });
+
+    $write->call($this)->assertSessionHasNoErrors()->assertInertiaFlashMissing('error');
+
+    expect($steps)->toBe(['bloquea', 'escribe']);
+})->with([
+    'agregar presentación' => [
+        fn (): TestResponse => $this->post(route('production-orders.packaging-plans.store', $this->order), [
+            'product_variant_id' => $this->bucket->id, 'planned_units' => 2,
+        ]),
+        'insert into "production_order_packaging_plan"',
+    ],
+    'quitar presentación' => [
+        fn (): TestResponse => $this->delete(route('production-orders.packaging-plans.destroy', [$this->order, $this->gallonPlan])),
+        'delete from "production_order_packaging_plan"',
+    ],
+    'agregar ajuste' => [
+        fn (): TestResponse => $this->post(route('production-orders.line-adjustments.store', $this->order), [
+            'raw_material_id' => $this->rawMaterial->id, 'quantity' => '1.5', 'reason' => 'Corrección de viscosidad',
+        ]),
+        'insert into "production_order_line_adjustments"',
+    ],
+    'quitar ajuste' => [
+        fn (): TestResponse => $this->delete(route('production-orders.line-adjustments.destroy', [$this->order, $this->adjustment])),
+        'delete from "production_order_line_adjustments"',
+    ],
+])->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene bloqueo de filas: solo se mide en PostgreSQL.');
 
 it('no agrega un saldo si la orden se completó mientras esperaba', function () {
     $source = ProductionOrder::factory()->completed()->create([

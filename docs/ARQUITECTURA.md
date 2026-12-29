@@ -24,6 +24,10 @@ Dónde va cada cosa, quién llama a quién y quién abre la transacción. Las re
 | **Filter** | Filtros de un listado (`QueryFilter`) | Lo aplica el controlador; el Service recibe la consulta ya filtrada |
 | **Policy** | Quién puede hacer qué, según permiso y estado | No escribe ni valida cantidades |
 | **Job, comando, listener** | Otra entrada, como el controlador. Llama a una Action o a un Service | No tiene reglas propias |
+| **Enum** (`app/Enums`) | Valores cerrados (estados, tipos, permisos, formatos) con lo que depende solo del valor: etiqueta, tono, a qué estado pasa, límites | No consulta la base ni mira quién es el usuario |
+| **Rule** (`app/Rules`) | Una validación que usan varios Form Requests (`PlantDate`, `UniqueIgnoringCase`). Puede consultar | No escribe ni reemplaza la revisión con la fila bloqueada |
+| **Cast** (`app/Casts`) | Deja un valor en la forma de su columna al guardarlo (`WholeUnits`, `NormalizedText`) | No consulta ni decide reglas |
+| **Support** (`app/Support`) | Piezas técnicas sin módulo: formato de números y archivos, opciones para el front, entorno, dominio del QR, respuestas de error | No consulta ni guarda datos del negocio. Una regla de negocio nueva no va aquí |
 
 ## 3. Cuándo escribir es una Action
 

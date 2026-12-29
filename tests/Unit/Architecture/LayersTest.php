@@ -10,8 +10,6 @@ use App\Actions\Users\ChangeUserPasswordAction;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Inventory\RawMaterialController;
 use App\Http\Controllers\Inventory\WarehouseController;
-use App\Http\Controllers\Production\LineAdjustmentController;
-use App\Http\Controllers\Production\PackagingPlanController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\UserController;
 use App\Models\InventoryMovement;
@@ -59,11 +57,6 @@ const CONTROLLERS_OPENING_TRANSACTIONS = [
     ProfileController::class,
     // Permanente: envuelve el controlador de Fortify, que guarda la contraseña y borra el enlace por separado.
     NewPasswordController::class,
-];
-
-const CONTROLLERS_LOCKING_ORDERS = [
-    PackagingPlanController::class,
-    LineAdjustmentController::class,
 ];
 
 const ACTIONS_WITHOUT_SUFFIX = [
@@ -114,8 +107,7 @@ arch('un controlador no abre transacciones')
 
 arch('un controlador no bloquea la OP')
     ->expect('App\Http\Controllers')
-    ->not->toUse(ProductionOrderLock::class)
-    ->ignoring(CONTROLLERS_LOCKING_ORDERS);
+    ->not->toUse(ProductionOrderLock::class);
 
 arch('un modelo no usa Actions ni la capa HTTP')
     ->expect('App\Models')
@@ -153,7 +145,6 @@ test('una excepción que ya no hace falta sale de su lista', function (string $c
         'usa HTTP' => [SERVICES_USING_HTTP, '/^use App\\\\Http\\\\/m'],
         'lee la petición' => [CLASSES_READING_REQUEST, '/(?<![\w>:$\\\\])(request|auth|session)\(/'],
         'abre transacciones' => [CONTROLLERS_OPENING_TRANSACTIONS, '/\bDB::/'],
-        'bloquea la OP' => [CONTROLLERS_LOCKING_ORDERS, '/^use App\\\\Services\\\\Production\\\\ProductionOrderLock;/m'],
         'usa AlertService' => [MODELS_USING_ALERTS, '/^use App\\\\Services\\\\AlertService;/m'],
         'sin sufijo' => [ACTIONS_WITHOUT_SUFFIX, '/^class \w+(?<!Action)\b/m'],
     ];
