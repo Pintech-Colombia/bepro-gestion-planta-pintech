@@ -230,12 +230,22 @@ it('sin historial cambia la unidad y sus presentaciones la siguen', function () 
         'presentation_label' => 'Tarro',
         'is_active' => true,
     ]);
+    // Una inactiva también la sigue: al reactivarla, su contenido debe estar en la unidad del producto.
+    $inactive = ProductVariant::create([
+        'product_id' => $fresh->id,
+        'code' => 'AZUL-2',
+        'unit_of_measure_id' => $this->gallon->id,
+        'presentation_value' => 5,
+        'presentation_label' => 'Cuñete',
+        'is_active' => false,
+    ]);
 
     $this->put(route('products.update', $fresh), kilogramProductPayload($fresh, ['unit_of_measure_id' => $this->kg->id]))
         ->assertSessionHasNoErrors();
 
     expect($fresh->fresh()->unit_of_measure_id)->toBe($this->kg->id)
-        ->and($variant->fresh()->unit_of_measure_id)->toBe($this->kg->id);
+        ->and($variant->fresh()->unit_of_measure_id)->toBe($this->kg->id)
+        ->and($inactive->fresh()->unit_of_measure_id)->toBe($this->kg->id);
 });
 
 it('la edición del producto avisa que la unidad está bloqueada y trae los kilos fijos de cada unidad', function () {

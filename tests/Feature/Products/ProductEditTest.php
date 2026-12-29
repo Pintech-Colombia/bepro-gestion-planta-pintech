@@ -292,3 +292,22 @@ test('the product description has the same limit as the quotation line it fills'
         ->post(route('products.store'), [...$payload, 'description' => str_repeat('a', QuotationItem::DESCRIPTION_MAX_LENGTH)])
         ->assertSessionDoesntHaveErrors('description');
 });
+
+test('a change of CIF, threshold or status without its permission saves nothing of that edit', function (array $change): void {
+    $before = $this->product->fresh()->getAttributes();
+
+    actingAs(catalogEditorUser())
+        ->put(route('products.update', $this->product), [
+            'name' => 'Nombre que no se guarda',
+            'category_id' => $this->category->id,
+            'unit_of_measure_id' => $this->uom->id,
+            ...$change,
+        ])
+        ->assertForbidden();
+
+    expect($this->product->fresh()->getAttributes())->toBe($before);
+})->with([
+    'CIF' => [['cif_percentage' => '45']],
+    'umbral' => [['price_threshold' => '10']],
+    'estado' => [['is_active' => false]],
+]);

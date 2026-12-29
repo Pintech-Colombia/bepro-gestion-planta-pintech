@@ -529,6 +529,39 @@ test('it refreshes product and variant prices when profit margin is updated', fu
     expect($variant->current_price)->toBe('49.0000');
 });
 
+test('editing the CIF or the threshold recalculates the cost and moves the price even below the threshold', function (string $cif, string $threshold, string $expectedPrice) {
+    $formula = Formula::factory()->create(['product_id' => $this->product->id, 'is_price_reference' => true]);
+    FormulaDetail::create(['formula_id' => $formula->id, 'raw_material_id' => $this->rawMaterialOne->id, 'quantity' => 10, 'unit_of_measure_id' => $this->unit->id, 'step_order' => 1]);
+    $variant = ProductVariant::create([
+        'product_id' => $this->product->id,
+        'code' => 'P-RECALC-FORZADO',
+        'presentation_label' => 'Galón',
+        'unit_of_measure_id' => $this->unit->id,
+        'presentation_value' => 1,
+    ]);
+    // CIF 25 %, umbral 3 %: 100 de costo y 125 de precio. Después la materia prima sube 1 % y nadie ha recalculado.
+    app(ProductionCostRecalculationService::class)->recalculateForProduct((int) $this->product->id);
+    $this->rawMaterialOne->update(['current_price' => '10.1']);
+
+    $this->put(route('products.update', $this->product), [
+        'name' => $this->product->name,
+        'category_id' => $this->product->category_id,
+        'unit_of_measure_id' => $this->product->unit_of_measure_id,
+        'cif_percentage' => $cif,
+        'price_threshold' => $threshold,
+    ])->assertSessionHasNoErrors();
+
+    foreach ([$this->product->fresh(), $variant->fresh()] as $repriced) {
+        expect($repriced->current_cost)->toBe('101.0000')
+            ->and($repriced->current_price)->toBe($expectedPrice);
+    }
+})->with([
+    // 101 × 1,26: 1,8 % más que 125.
+    'cambia el CIF' => ['26', '3', '127.2600'],
+    // 101 × 1,25: 1 % más que 125.
+    'cambia el umbral' => ['25', '10', '126.2500'],
+]);
+
 /**
  * Crea la fórmula con las dos materias primas a un precio de relleno y luego le pone el precio real a la primera.
  */

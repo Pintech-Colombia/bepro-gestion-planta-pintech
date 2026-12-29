@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\Production\CreateProductionOrderAction;
+use App\Enums\FormulaLineCostingBasis;
 use App\Enums\Permission;
 use App\Enums\QrDocumentType;
 use App\Enums\SystemRole;
 use App\Models\FinishedInventory;
 use App\Models\Formula;
+use App\Models\FormulaDetail;
 use App\Models\Product;
 use App\Models\ProductDocument;
 use App\Models\ProductionOrder;
@@ -21,6 +23,7 @@ use App\Models\Warehouse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Productos y presentaciones: desactivar con historial, eliminar solo sin él (docs/POLITICA_ELIMINACION.md §3.1).
@@ -83,6 +86,11 @@ it('elimina un producto sin historial junto con sus presentaciones y documentos'
     $this->assertDatabaseMissing('product_variants', ['id' => $variant->id]);
     $this->assertDatabaseMissing('product_documents', ['id' => $document->id]);
     Storage::disk('local')->assertMissing($document->file_path);
+
+    // Cada borrado deja su copia en la auditoría, también los que arrastra el producto.
+    foreach ([$product, $variant, $document] as $deleted) {
+        expect(Activity::query()->where('event', 'deleted')->whereMorphedTo('subject', $deleted)->count())->toBe(1);
+    }
 });
 
 it('no elimina un producto con historial y conserva presentaciones, documentos y archivos', function () {
@@ -123,6 +131,38 @@ it('no desactiva un producto con órdenes en curso, pero sí con órdenes termin
         ->assertRedirect(route('products.index'));
     expect($product->fresh()->is_active)->toBeFalse();
 });
+
+it('si el estado del producto no puede cambiar, tampoco guarda lo demás que venía en la edición', function (Closure $blockedProduct) {
+    actingAsRole(SystemRole::Admin);
+    $product = $blockedProduct();
+    $before = $product->fresh()->getAttributes();
+
+    $this->put(route('products.update', $product), [
+        ...productUpdatePayload($product, ! $product->is_active),
+        'name' => 'Nombre que no se guarda',
+        'description' => 'Descripción que no se guarda',
+        'cif_percentage' => '77',
+        'price_threshold' => '7',
+    ])->assertSessionHasNoErrors()->assertInertiaFlash('error');
+
+    expect($product->fresh()->getAttributes())->toBe($before);
+})->with([
+    'al desactivar, con una orden en curso' => [fn () => ProductionOrder::factory()->pending()->create()->product],
+    'al reactivar, con un ingrediente inactivo' => [function () {
+        $product = Product::factory()->inactive()->create();
+        $formula = Formula::factory()->create(['product_id' => $product->id, 'is_active' => true]);
+        $ingredient = Product::factory()->inactive()->create();
+        FormulaDetail::create([
+            'formula_id' => $formula->id,
+            'product_id' => $ingredient->id,
+            'costing_basis' => FormulaLineCostingBasis::Bulk,
+            'quantity' => 1,
+            'unit_of_measure_id' => $ingredient->unit_of_measure_id,
+        ]);
+
+        return $product;
+    }],
+]);
 
 it('muestra la casilla de estado del producto solo a quien puede desactivarlo', function () {
     $product = Product::factory()->create();
