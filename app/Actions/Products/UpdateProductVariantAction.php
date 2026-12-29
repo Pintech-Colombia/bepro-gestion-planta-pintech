@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\DeactivationGuardService;
 use App\Services\ProductionCostRecalculationService;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -26,11 +27,14 @@ class UpdateProductVariantAction
 
     /**
      * @param  array<string, mixed>  $validated
-     * @return string|null el motivo por el que no se puede desactivar, o `null` si se guardó.
+     * @return ProductVariant sin el costo ni el precio recalculados: quedan en la base, no en este objeto.
+     *
+     * @throws DomainException si no se puede desactivar, con el motivo.
+     * @throws ValidationException si cambia el contenido y ya tiene historial.
      */
-    public function execute(Product $product, ProductVariant $variant, array $validated): ?string
+    public function execute(Product $product, ProductVariant $variant, array $validated): ProductVariant
     {
-        return DB::transaction(function () use ($product, $variant, $validated): ?string {
+        return DB::transaction(function () use ($product, $variant, $validated): ProductVariant {
             $locked = ProductVariant::query()->lockForUpdate()->findOrFail($variant->id);
 
             // El request ya lo revisó, pero sin bloqueo: un lote, una OP o una cotización que se crean a la vez apuntan a esta
@@ -45,7 +49,7 @@ class UpdateProductVariantAction
                 $blocker = $this->deactivationGuard->variantBlocker($locked);
 
                 if ($blocker !== null) {
-                    return $blocker;
+                    throw new DomainException($blocker);
                 }
             }
 
@@ -53,7 +57,7 @@ class UpdateProductVariantAction
             $locked->update([...$validated, 'unit_of_measure_id' => $product->unit_of_measure_id]);
             $this->productionCostRecalculationService->repriceEditedVariant($product, $locked);
 
-            return null;
+            return $locked;
         });
     }
 }

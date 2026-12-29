@@ -519,9 +519,15 @@ it('crea una OP con una fórmula que lleva productos: el producto va a «Product
 });
 
 it('no deja desactivar una presentación que una fórmula activa usa para costear', function () {
-    ralWithWhite('presentation', $this->whiteGallon->id);
+    $formula = ralWithWhite('presentation', $this->whiteGallon->id);
 
-    expect(app(DeactivationGuardService::class)->variantBlocker($this->whiteGallon))->toContain('la usa para costear un ingrediente');
+    $this->patch(route('products.variants.update', [$this->white, $this->whiteGallon]), [
+        ...$this->whiteGallon->only(['code', 'presentation_label', 'presentation_value']),
+        'is_active' => false,
+    ])->assertSessionHasNoErrors()
+        ->assertInertiaFlash('error', "No se puede desactivar la presentación: la fórmula v{$formula->version} de RAL 7016 la usa para costear un ingrediente. Cámbiala allí primero.");
+
+    expect($this->whiteGallon->fresh()->is_active)->toBeTrue();
 });
 
 it('no deja desactivar un producto que una fórmula activa lleva como ingrediente', function () {

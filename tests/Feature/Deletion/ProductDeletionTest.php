@@ -209,6 +209,21 @@ it('no desactiva una presentación con stock de producto terminado', function ()
     expect($variant->fresh()->is_active)->toBeTrue();
 });
 
+it('si una presentación no se puede desactivar, tampoco guarda lo demás que venía en la edición', function () {
+    actingAsRole(SystemRole::Admin);
+    $variant = ProductVariant::factory()->create();
+    FinishedInventory::factory()->create(['product_variant_id' => $variant->id, 'quantity' => 5]);
+    $before = $variant->fresh()->getAttributes();
+
+    $this->patch(route('products.variants.update', [$variant->product_id, $variant]), [
+        ...variantUpdatePayload($variant, false),
+        'code' => 'NO-SE-GUARDA',
+        'presentation_label' => 'Presentación que no se guarda',
+    ])->assertSessionHasNoErrors()->assertInertiaFlash('error');
+
+    expect($variant->fresh()->getAttributes())->toBe($before);
+});
+
 it('no desactiva un producto con stock de producto terminado', function () {
     actingAsRole(SystemRole::Admin);
     $inventory = FinishedInventory::factory()->create(['quantity' => 5]);

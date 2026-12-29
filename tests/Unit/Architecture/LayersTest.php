@@ -10,10 +10,8 @@ use App\Actions\Users\ChangeUserPasswordAction;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Inventory\RawMaterialController;
 use App\Http\Controllers\Inventory\WarehouseController;
-use App\Http\Controllers\ProductController;
 use App\Http\Controllers\Production\LineAdjustmentController;
 use App\Http\Controllers\Production\PackagingPlanController;
-use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\UserController;
 use App\Models\InventoryMovement;
@@ -55,8 +53,6 @@ const CLASSES_READING_REQUEST = [
 ];
 
 const CONTROLLERS_OPENING_TRANSACTIONS = [
-    ProductController::class,
-    ProductVariantController::class,
     RawMaterialController::class,
     WarehouseController::class,
     UserController::class,
