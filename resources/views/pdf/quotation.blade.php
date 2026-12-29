@@ -27,7 +27,7 @@
 
         $money = fn ($value): string => NumberFormat::clientPrice($value);
 
-        $sideBySide = ($closingLayout ?? null) === \App\Actions\Quotations\RenderQuotationPdfAction::LAYOUT_SIDE_BY_SIDE;
+        $sideBySide = ($closingLayout ?? null) === \App\Services\Quotations\QuotationPdfRenderer::LAYOUT_SIDE_BY_SIDE;
     @endphp
     <style>
         /*
@@ -490,7 +490,7 @@
     @endif
 
     {{--
-        ⑥ NOTAS Y ASESOR. Por defecto el asesor firma debajo de las notas. RenderQuotationPdfAction los pone lado a
+        ⑥ NOTAS Y ASESOR. Por defecto el asesor firma debajo de las notas. QuotationPdfRenderer los pone lado a
         lado solo cuando así la firma se pasaría a otra hoja.
     --}}
     @if ($sideBySide)

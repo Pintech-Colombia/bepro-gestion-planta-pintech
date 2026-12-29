@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\Quotations\RenderQuotationPdfAction;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\QuotationItemType;
@@ -21,6 +20,7 @@ use App\Http\Requests\Quotations\UpdateQuotationStatusRequest;
 use App\Models\Client;
 use App\Models\Quotation;
 use App\Models\User;
+use App\Services\Quotations\QuotationPdfRenderer;
 use App\Services\QuotationService;
 use App\Support\EnumOptions;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +33,7 @@ class QuotationController extends Controller
 {
     public function __construct(
         private readonly QuotationService $quotationService,
-        private readonly RenderQuotationPdfAction $renderQuotationPdf,
+        private readonly QuotationPdfRenderer $quotationPdfRenderer,
     ) {}
 
     public function index(IndexQuotationRequest $request): Response
@@ -213,7 +213,7 @@ class QuotationController extends Controller
         $this->authorize('exportPdf', $quotation);
 
         $filename = $quotation->pdfFilename();
-        $pdf = $this->renderQuotationPdf->execute($quotation);
+        $pdf = $this->quotationPdfRenderer->render($quotation);
 
         $response = $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
 

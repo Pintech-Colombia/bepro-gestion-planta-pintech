@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Actions\Production\BuildProductionOrderShowDataAction;
-use App\Actions\Quotations\BuildQuotationPdfDataAction;
 use App\Enums\PaintDevelopmentRequestStatus;
 use App\Enums\SystemRole;
 use App\Models\Client;
@@ -12,6 +11,7 @@ use App\Models\ProductionOrder;
 use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\User;
+use App\Services\Quotations\QuotationPdfData;
 use App\Services\TimezoneService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -179,14 +179,13 @@ test('plantilla de exportacion PDF de SDR renderiza fechas formateadas para huma
     expect($rendered)->toContain('03/09/2026 20:00'); // reviewed_at en zona planta (01:00 UTC = 20:00 dia previo)
 });
 
-test('BuildQuotationPdfDataAction preserva la fecha de cotizacion en d/m/Y sin desfase de zona horaria', function () {
+test('QuotationPdfData preserva la fecha de cotizacion en d/m/Y sin desfase de zona horaria', function () {
     $quotation = Quotation::factory()->make([
         'quotation_number' => 1,
         'quotation_date' => '2026-09-04',
     ]);
 
-    $action = app(BuildQuotationPdfDataAction::class);
-    $data = $action->execute($quotation);
+    $data = app(QuotationPdfData::class)->forQuotation($quotation);
 
     expect($data['quotation_date'])->toBe('04/09/2026');
 });
