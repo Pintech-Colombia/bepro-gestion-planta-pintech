@@ -16,7 +16,7 @@ use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserPasswordRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Models\User;
-use App\Services\AssignableRoleService;
+use App\Services\Roles\AssignableRoleService;
 use App\Support\AuditUserAgent;
 use App\Support\DeploymentEnvironment;
 use DomainException;

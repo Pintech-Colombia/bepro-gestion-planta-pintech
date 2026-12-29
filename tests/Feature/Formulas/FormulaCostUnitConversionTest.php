@@ -8,7 +8,7 @@ use App\Models\Product;
 use App\Models\ProductionCost;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
-use App\Services\ProductionCostRecalculationService;
+use App\Services\Pricing\ProductionCostRecalculationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 

@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Formulas;
 
 use App\Enums\NumberType;
 use App\Models\FormulaDetail;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
+use App\Services\DecimalCalculator;
 
 class FormulaService
 {

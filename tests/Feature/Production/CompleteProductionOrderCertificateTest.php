@@ -21,7 +21,7 @@ use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\QualityInspectionCertificateService;
+use App\Services\QrCodes\QualityInspectionCertificateService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Hash;

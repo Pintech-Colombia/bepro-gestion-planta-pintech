@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs\Concerns;
 
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 

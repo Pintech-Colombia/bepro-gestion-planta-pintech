@@ -12,8 +12,8 @@ use App\Http\Requests\Concerns\ValidatesBatchEntryDate;
 use App\Models\FinishedInventoryMovement;
 use App\Models\FinishedProductBatch;
 use App\Rules\PlantDate;
-use App\Services\InventoryService;
-use App\Services\WarehouseContextService;
+use App\Services\Inventory\ManualInventoryMovementService;
+use App\Services\Warehouses\WarehouseContextService;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -79,7 +79,7 @@ class StoreFinishedInventoryMovementRequest extends FormRequest
     {
         return [
             'warehouse_id.in' => __('Solo puedes registrar movimientos en tus bodegas asignadas.'),
-            'notes.required' => __(InventoryService::REASON_REQUIRED_MESSAGE),
+            'notes.required' => __(ManualInventoryMovementService::REASON_REQUIRED_MESSAGE),
         ];
     }
 

@@ -8,7 +8,7 @@ use App\Models\RawMaterialCategory;
 use App\Models\ShrinkWrap;
 use App\Models\ShrinkWrapType;
 use App\Models\ShrinkWrapTypeItem;
-use App\Services\RawMaterialUsageService;
+use App\Services\RawMaterials\RawMaterialUsageService;
 use Inertia\Testing\AssertableInertia;
 use Spatie\Activitylog\Models\Activity;
 

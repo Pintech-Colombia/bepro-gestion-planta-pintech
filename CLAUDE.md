@@ -98,9 +98,11 @@ Route (routes/web.php, role: middleware)
 - A write that needs a transaction, a lock, a rule on stored data, or more than one change is an **Action**. A single
   validated `create`/`update` stays in the controller. Read-only code is never an Action.
 - A Service never calls Actions nor depends on `App\Http`. It writes only as a shared piece, as an inventory gateway
-  (`InventoryService`, `FinishedInventoryMovementService`) or for system-derived data (costs, alerts).
+  (`ManualInventoryMovementService`, `FinishedInventoryMovementService`) or for system-derived data (costs, alerts).
 - Actions and Services never read `request()`, `auth()` or `session()`: pass the user as a parameter.
-- Same module name in every layer folder. Never move Models, Notifications or Jobs: their class names are stored in the DB.
+- Same module name in every layer folder. The root of `app/Services` holds only the five shared Services
+  (`docs/ARQUITECTURA.md` §8): a new one goes in its module folder. Never move Models, Notifications or Jobs: their
+  class names are stored in the DB.
 - `tests/Unit/Architecture/LayersTest.php` enforces this. Its exception lists hold only permanent cases, each with
   its reason, and are not a pattern to copy.
 

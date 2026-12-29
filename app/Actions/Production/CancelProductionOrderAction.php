@@ -9,7 +9,7 @@ use App\Models\ProductionOrder;
 use App\Models\RemnantConsumption;
 use App\Models\User;
 use App\Services\Production\ProductionOrderLock;
-use App\Services\ProductionOrderQrCodeService;
+use App\Services\Production\ProductionOrderQrCodeService;
 use App\Support\NumberFormat;
 use Illuminate\Support\Facades\DB;
 

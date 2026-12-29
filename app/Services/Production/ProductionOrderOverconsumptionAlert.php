@@ -7,7 +7,7 @@ namespace App\Services\Production;
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\ProductionOrder;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\DecimalCalculator;
 use App\Support\NumberFormat;
 

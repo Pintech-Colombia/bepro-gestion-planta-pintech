@@ -8,9 +8,9 @@ use App\Jobs\RecalculateRawMaterialDependentCosts;
 use App\Jobs\RecalculateRawMaterialReferencePrice;
 use App\Models\InventoryBatch;
 use App\Models\RawMaterial;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\DecimalCalculator;
-use App\Services\RawMaterialUsageService;
+use App\Services\RawMaterials\RawMaterialUsageService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

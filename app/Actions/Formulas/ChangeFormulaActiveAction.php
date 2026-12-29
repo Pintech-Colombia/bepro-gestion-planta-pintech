@@ -7,7 +7,7 @@ namespace App\Actions\Formulas;
 use App\Actions\Formulas\Concerns\LocksFormulaProduct;
 use App\Models\Formula;
 use App\Services\DeactivationGuardService;
-use App\Services\ProductionCostRecalculationService;
+use App\Services\Pricing\ProductionCostRecalculationService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

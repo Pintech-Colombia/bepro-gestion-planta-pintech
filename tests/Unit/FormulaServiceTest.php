@@ -6,7 +6,7 @@ use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
-use App\Services\FormulaService;
+use App\Services\Formulas\FormulaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

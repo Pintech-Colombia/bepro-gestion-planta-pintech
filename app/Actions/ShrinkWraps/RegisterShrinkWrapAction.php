@@ -10,7 +10,7 @@ use App\Models\ProductionOrder;
 use App\Models\ShrinkWrap;
 use App\Models\ShrinkWrapType;
 use App\Models\ShrinkWrapTypeItem;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Services\DecimalCalculator;
 use App\Services\Inventory\FifoStockAllocatorService;
 use App\Services\TimezoneService;

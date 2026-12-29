@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Production;
 
 use App\Models\ProductionOrder;
 use Dompdf\FontMetrics;

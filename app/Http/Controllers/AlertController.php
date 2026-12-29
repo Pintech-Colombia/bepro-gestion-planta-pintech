@@ -9,7 +9,7 @@ use App\Enums\Permission;
 use App\Filters\AlertFilter;
 use App\Http\Requests\Alerts\IndexAlertRequest;
 use App\Models\Alert;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use App\Support\EnumOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

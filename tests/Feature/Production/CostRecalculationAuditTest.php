@@ -11,7 +11,7 @@ use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
-use App\Services\ProductionCostRecalculationService;
+use App\Services\Pricing\ProductionCostRecalculationService;
 use Spatie\Activitylog\Models\Activity;
 
 // El recálculo de costos guarda el producto y sus presentaciones: la auditoría solo debe registrar lo que cambió. Con

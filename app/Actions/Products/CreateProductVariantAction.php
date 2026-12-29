@@ -6,7 +6,7 @@ namespace App\Actions\Products;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Services\ProductionCostRecalculationService;
+use App\Services\Pricing\ProductionCostRecalculationService;
 use Illuminate\Support\Facades\DB;
 
 /**

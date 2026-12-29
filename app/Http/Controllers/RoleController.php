@@ -12,7 +12,7 @@ use App\Filters\RoleFilter;
 use App\Http\Requests\Roles\IndexRoleRequest;
 use App\Http\Requests\Roles\StoreRoleRequest;
 use App\Http\Requests\Roles\UpdateRoleRequest;
-use App\Services\PermissionCatalogService;
+use App\Services\Roles\PermissionCatalogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

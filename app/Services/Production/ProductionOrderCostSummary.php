@@ -15,7 +15,7 @@ use App\Models\ProductionOrderPackagingPlan;
 use App\Models\RemnantConsumption;
 use App\Services\DecimalCalculator;
 use App\Services\Pricing\ProductionCostCalculatorService;
-use App\Services\VariantSalesPriceService;
+use App\Services\Pricing\VariantSalesPriceService;
 
 /**
  * El resumen de costos de una OP, en un solo lugar: la tarjeta del detalle, la vista previa mientras se digita, el PDF y

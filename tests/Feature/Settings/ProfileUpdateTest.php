@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\SystemRole;
 use App\Models\User;
-use App\Services\SignatureOptimizerService;
+use App\Services\Users\SignatureOptimizerService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;

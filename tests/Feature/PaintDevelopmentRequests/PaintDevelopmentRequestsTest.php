@@ -11,7 +11,7 @@ use App\Enums\SystemRole;
 use App\Models\Alert;
 use App\Models\PaintDevelopmentRequest;
 use App\Models\User;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

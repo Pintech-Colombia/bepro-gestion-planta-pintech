@@ -15,9 +15,9 @@ use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\Inventory\ManualInventoryMovementService;
 use App\Services\Inventory\RawMaterialMonthlyMovementService;
-use App\Services\InventoryService;
-use App\Services\WarehouseContextService;
+use App\Services\Warehouses\WarehouseContextService;
 use App\Support\EnumOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +28,7 @@ use Inertia\Response;
 class InventoryMovementController extends Controller
 {
     public function __construct(
-        private readonly InventoryService $inventoryService,
+        private readonly ManualInventoryMovementService $manualInventoryMovementService,
         private readonly WarehouseContextService $warehouseContextService,
         private readonly RawMaterialMonthlyMovementService $monthlyMovement,
     ) {}
@@ -137,7 +137,7 @@ class InventoryMovementController extends Controller
     {
         $this->authorize('create', InventoryMovement::class);
 
-        $movement = $this->inventoryService->storeMovement(
+        $movement = $this->manualInventoryMovementService->storeMovement(
             $request->validated(),
             (int) $request->user()->id,
             rejectRepeatedEntry: true,

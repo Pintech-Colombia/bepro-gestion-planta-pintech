@@ -214,8 +214,9 @@ Viven en las policies/Actions junto al permiso, nunca en la matriz. Se listan aq
   `sales_orders.view_own|view_all`; valor del inventario de MP y de PT → `costs.view`. Sin ningún bloque, un aviso.
   Un rol nuevo nunca recibe un error.
 - **Movimientos MP inmutables — ✅ retirado (2026-09-14):** se eliminaron las rutas `inventory-movements.edit/update/destroy`,
-  su lógica en `InventoryService` y la página de edición, que era un placeholder desde el commit inicial: **la interfaz nunca
-  permitió editar ni borrar**, pero el backend lo aceptaba por petición directa y podía reescribir el costo de un lote.
+  su lógica en `ManualInventoryMovementService` y la página de edición, que era un placeholder desde el commit inicial:
+  **la interfaz nunca permitió editar ni borrar**, pero el backend lo aceptaba por petición directa y podía reescribir el
+  costo de un lote.
   Un error se corrige con un movimiento compensatorio manual (salida o entrada sobre el mismo lote) y una nota. Se
   descartó (2026-09-21) añadir motivo y una acción "Revertir movimiento": la corrección manual basta.
 - **Avisos personales (campana):** todo usuario autenticado ve y marca leídos los suyos, sin permiso (rutas

@@ -17,7 +17,7 @@ use App\Models\ShrinkWrap;
 use App\Models\ShrinkWrapType;
 use App\Models\ShrinkWrapTypeItem;
 use App\Models\Warehouse;
-use App\Services\AlertService;
+use App\Services\Alerts\AlertService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;

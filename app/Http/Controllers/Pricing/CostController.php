@@ -9,7 +9,7 @@ use App\Filters\CostFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pricing\IndexCostRequest;
 use App\Models\Product;
-use App\Services\VariantSalesPriceService;
+use App\Services\Pricing\VariantSalesPriceService;
 use Inertia\Inertia;
 use Inertia\Response;
 

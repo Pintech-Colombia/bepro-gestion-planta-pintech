@@ -14,7 +14,7 @@ use App\Models\InventoryMovement;
 use App\Models\RawMaterial;
 use App\Models\Warehouse;
 use App\Rules\PlantDate;
-use App\Services\InventoryService;
+use App\Services\Inventory\ManualInventoryMovementService;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -41,7 +41,7 @@ class StoreInventoryMovementRequest extends FormRequest
                 // Sin control de inventario (agua, etiquetas) no hay saldo: un lote suyo nunca se descontaría.
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (RawMaterial::query()->whereKey((int) $value)->where('tracks_inventory', false)->exists()) {
-                        $fail(__(InventoryService::UNTRACKED_MATERIAL_MESSAGE));
+                        $fail(__(ManualInventoryMovementService::UNTRACKED_MATERIAL_MESSAGE));
                     }
                 },
             ],
@@ -91,7 +91,7 @@ class StoreInventoryMovementRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'notes.required' => __(InventoryService::REASON_REQUIRED_MESSAGE),
+            'notes.required' => __(ManualInventoryMovementService::REASON_REQUIRED_MESSAGE),
         ];
     }
 

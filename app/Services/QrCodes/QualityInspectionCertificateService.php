@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\QrCodes;
 
 use App\Enums\ProductionOrderStatus;
 use App\Enums\QrDocumentType;
@@ -10,6 +10,9 @@ use App\Models\ProductionOrder;
 use App\Models\QrCode;
 use App\Models\QrDocument;
 use App\Models\User;
+use App\Services\Production\ProductionOrderQrCodeService;
+use App\Services\TimezoneService;
+use App\Services\VersionedDocumentStore;
 use App\Support\DownloadFileName;
 use App\Support\ImageDataUri;
 use App\Support\NumberFormat;

@@ -8,7 +8,7 @@ use App\Enums\QrDocumentType;
 use App\Http\Requests\Products\StoreProductDocumentRequest;
 use App\Models\Product;
 use App\Models\ProductDocument;
-use App\Services\ProductDocumentService;
+use App\Services\Products\ProductDocumentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;

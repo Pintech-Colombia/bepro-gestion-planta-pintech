@@ -15,7 +15,7 @@ use App\Models\QrDocument;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\QualityInspectionCertificateService;
+use App\Services\QrCodes\QualityInspectionCertificateService;
 use Database\Seeders\RolePermissionSeeder;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode as QrCodeImage;

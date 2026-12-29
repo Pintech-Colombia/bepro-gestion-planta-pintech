@@ -6,7 +6,7 @@ namespace App\Actions\Formulas\Concerns;
 
 use App\Models\Product;
 use App\Services\Formulas\FormulaProductGraph;
-use App\Services\FormulaService;
+use App\Services\Formulas\FormulaService;
 use DomainException;
 use Illuminate\Validation\ValidationException;
 

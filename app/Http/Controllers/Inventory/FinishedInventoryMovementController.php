@@ -17,7 +17,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\FinishedInventory\FinishedInventoryMovementService;
-use App\Services\WarehouseContextService;
+use App\Services\Warehouses\WarehouseContextService;
 use App\Support\EnumOptions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;

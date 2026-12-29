@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Inventory;
 
 use App\Models\InventoryBatch;
+use App\Services\YearlySequenceNumberGenerator;
 
 final class RawMaterialLotNumberGenerator
 {

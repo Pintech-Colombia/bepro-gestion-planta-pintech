@@ -6,7 +6,7 @@ namespace App\Services\Users;
 
 use App\Enums\SystemRole;
 use App\Models\User;
-use App\Services\AssignableRoleService;
+use App\Services\Roles\AssignableRoleService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use LogicException;

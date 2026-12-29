@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Services\RawMaterialReferencePriceService;
+use App\Services\RawMaterials\RawMaterialReferencePriceService;
 
 // Las reglas del negocio viven en config/ con un valor fijo: iguales en todos los entornos y cambiadas con un PR, que
 // queda revisado y en el historial. Del entorno del servidor solo salen las credenciales y la infraestructura.

@@ -15,7 +15,7 @@ use App\Http\Requests\RawMaterials\Concerns\ManualReferencePriceRules;
 use App\Models\InventoryBatch;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
-use App\Services\RawMaterialUsageService;
+use App\Services\RawMaterials\RawMaterialUsageService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;

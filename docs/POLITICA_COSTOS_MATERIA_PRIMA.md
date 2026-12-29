@@ -9,7 +9,7 @@ El precio de referencia de una materia prima **con control de inventario** sale 
 configurada. Una sin control de inventario (agua, etiquetas) tiene precio manual y el recálculo nunca lo toca.
 
 ### Archivos principales
-- `app/Services/RawMaterialReferencePriceService.php` (`calculateReferencePrice`: la regla)
+- `app/Services/RawMaterials/RawMaterialReferencePriceService.php` (`calculateReferencePrice`: la regla)
 - `app/Jobs/RecalculateRawMaterialReferencePrice.php` (el recálculo en segundo plano)
 - `config/production.php` (la política)
 
@@ -44,7 +44,7 @@ compras que ya se acabaron. Ojo: no es el precio al que la OP consume, que es FI
 
 ## Cuándo se recalcula el precio de referencia
 En segundo plano (`RecalculateRawMaterialReferencePrice`, después de confirmar la transacción), nunca en la petición:
-1. al registrar un movimiento de inventario de materia prima (`InventoryService::storeMovement`);
+1. al registrar un movimiento de inventario de materia prima (`ManualInventoryMovementService::storeMovement`);
 2. al completar una OP, para cada materia prima que consumió;
 3. al registrar un termoencogido, para los materiales que gastó;
 4. al activar el control de inventario de una materia prima que ya tiene lotes.

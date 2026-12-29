@@ -8,7 +8,7 @@ use App\Enums\InventoryMovementType;
 use App\Models\InventoryMovement;
 use App\Services\TimezoneService;
 
-class InventoryMovementService
+class InventoryConsumptionRecorder
 {
     public function __construct(
         private readonly TimezoneService $timezone,

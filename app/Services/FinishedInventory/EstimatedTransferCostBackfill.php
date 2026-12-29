@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Relleno del costo de traslado de los lotes de PT creados antes de que el lote lo guardara. Lo llama la migración
- * 2026_11_17_110001; está aquí, y no en ella, para poder probarlo.
+ * 2026_11_17_110001; está aquí, y no en ella, para poder probarlo. No es solo de la migración: al completar una OP que
+ * consume un lote sin costo de traslado, `BatchSourceDrawdown` lo estima con esta misma regla (`fill`), y la vista previa
+ * de costos también, sin guardarlo (`estimateFor`).
  *
  * Por cada lote sin costo de traslado: el `cost_price` de su entrada «Producción» (la primera, si hubiera más) con el CIF
  * que el producto tiene **hoy** (el del día de completar no quedó guardado en ningún lado), marcado como estimado. Un

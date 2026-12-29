@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Services\VariantSalesPriceService;
+use App\Services\Pricing\VariantSalesPriceService;
 
 beforeEach(function () {
     $this->service = app(VariantSalesPriceService::class);

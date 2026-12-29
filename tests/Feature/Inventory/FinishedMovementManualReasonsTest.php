@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Enums\FinishedInventoryMovementReason;
 use App\Enums\InventoryMovementType;
 use App\Enums\SystemRole;
-use App\Services\InventoryService;
+use App\Services\Inventory\ManualInventoryMovementService;
 use App\Support\EnumOptions;
 use Illuminate\Support\Arr;
 
@@ -112,7 +112,7 @@ it('asks for a note exactly with the reasons the drawer marks, and only an adjus
         expect($option['requires_note'])->toBe($option['value'] === 'adjustment');
 
         $option['requires_note']
-            ? $post('   ')->assertJsonValidationErrors(['notes' => __(InventoryService::REASON_REQUIRED_MESSAGE)])
+            ? $post('   ')->assertJsonValidationErrors(['notes' => __(ManualInventoryMovementService::REASON_REQUIRED_MESSAGE)])
             : $post(null)->assertJsonMissingValidationErrors(['notes']);
 
         $post('Conteo')->assertJsonMissingValidationErrors(['notes']);
