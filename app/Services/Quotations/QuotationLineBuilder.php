@@ -136,4 +136,25 @@ class QuotationLineBuilder
 
         return $prepared;
     }
+
+    /**
+     * @param  array<string, mixed>  $item  una línea de `QuotationLineBuilder::price`
+     * @return array<string, mixed>
+     */
+    public function itemAttributes(array $item, int $index): array
+    {
+        return [
+            'product_id' => $item['product_id'],
+            'product_variant_id' => $item['product_variant_id'],
+            'type' => $item['type'] ?? null,
+            'description' => $item['description'],
+            'color' => $item['color'],
+            'quantity' => $item['quantity'],
+            'list_unit_price' => $item['list_unit_price'],
+            'price_adjustment_pct' => $item['price_adjustment_pct'],
+            'unit_price' => $item['unit_price'],
+            'subtotal' => $item['subtotal'],
+            'sort_order' => $index + 1,
+        ];
+    }
 }

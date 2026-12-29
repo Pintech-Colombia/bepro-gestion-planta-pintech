@@ -355,7 +355,7 @@ export default function QuotationForm({
                 onSubmit={handleSubmit}
                 className="space-y-6"
             >
-                {/* Error sin campo: la cotización dejó de ser borrador mientras se editaba (`QuotationService`). */}
+                {/* Error sin campo: la cotización dejó de ser borrador mientras se editaba (`UpdateQuotationAction`). */}
                 <FormError id="status" message={fieldErrors.status} />
                 <Card>
                     <CardHeader className="flex-row items-center justify-between gap-3">
@@ -415,7 +415,7 @@ export default function QuotationForm({
                                     setData('client_id', String(value));
 
                                     // La razón social y el NIT no se ven como campos, pero se guardan como copia del
-                                    // cliente en la cotización (`QuotationService`).
+                                    // cliente en la cotización (`CreateQuotationAction` y `UpdateQuotationAction`).
                                     if (client) {
                                         setData(
                                             'client_business_name',

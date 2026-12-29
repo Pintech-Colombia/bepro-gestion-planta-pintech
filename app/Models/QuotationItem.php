@@ -70,7 +70,7 @@ class QuotationItem extends Model
 
     /**
      * Mismo log que la cotización: la línea se lee junto con ella. Crear la cotización no registra sus líneas (la
-     * cotización ya deja su entrada, como el pedido con las suyas); al editarla, `QuotationService` empareja las líneas
+     * cotización ya deja su entrada, como el pedido con las suyas); al editarla, `UpdateQuotationAction` las empareja
      * y cada una que cambia, se agrega o se quita deja la suya. Se registra lo que la persona define en la línea: el
      * ajuste y el precio unitario sí; el precio de lista (del catálogo) y el subtotal (calculado) no. Si el precio de lista
      * cambió desde el último guardado, guardar recalcula el ajuste para el precio que quedó (y una descripción vacía toma
