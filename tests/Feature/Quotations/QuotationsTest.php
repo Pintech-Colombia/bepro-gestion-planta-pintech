@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Quotations\BuildQuotationPdfDataAction;
-use App\Actions\Quotations\RenderQuotationPdfAction;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\QuotationItemType;
@@ -19,6 +17,8 @@ use App\Models\Quotation;
 use App\Models\SalesOrder;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
+use App\Services\Quotations\QuotationPdfData;
+use App\Services\Quotations\QuotationPdfRenderer;
 use App\Services\QuotationService;
 use App\Services\VariantSalesPriceService;
 use App\Support\EnumOptions;
@@ -362,7 +362,7 @@ it('renders quotation pdf template with bepro layout sections', function () {
         'sort_order' => 1,
     ]);
 
-    $quotationData = app(BuildQuotationPdfDataAction::class)->execute($quotation);
+    $quotationData = app(QuotationPdfData::class)->forQuotation($quotation);
 
     $html = view('pdf.quotation', [
         'quotation' => $quotationData,
@@ -397,7 +397,7 @@ it('prints quotation pdf with decimal iva percentage formatted as percentage poi
         'iva_percentage' => '19.50',
     ]);
 
-    $quotationData = app(BuildQuotationPdfDataAction::class)->execute($quotation);
+    $quotationData = app(QuotationPdfData::class)->forQuotation($quotation);
 
     $html = view('pdf.quotation', [
         'quotation' => $quotationData,
@@ -417,7 +417,7 @@ it('prints the commercial observations apart from the legal fine print, only whe
     ]);
 
     $html = view('pdf.quotation', [
-        'quotation' => app(BuildQuotationPdfDataAction::class)->execute($quotation),
+        'quotation' => app(QuotationPdfData::class)->forQuotation($quotation),
         'beproLogoBase64' => null,
         'pintechLogoBase64' => null,
     ])->render();
@@ -456,14 +456,14 @@ it('lets long observations flow instead of pushing the signature block to the ne
         ]);
     }
 
-    $pdf = app(RenderQuotationPdfAction::class)->execute($quotation);
+    $pdf = app(QuotationPdfRenderer::class)->render($quotation);
 
     expect($pdf->getDomPDF()->getCanvas()->get_page_count())->toBe(1);
 });
 
 it('fits eight products with long names on a single letter page', function () {
     // El jefe comercial: en promedio 4 a 6 productos, fácilmente 8. Con nombres largos del catálogo la firma ya no
-    // cabe debajo de las notas y RenderQuotationPdfAction las pone lado a lado para no pasar a otra hoja.
+    // cabe debajo de las notas y QuotationPdfRenderer las pone lado a lado para no pasar a otra hoja.
     $this->product->update(['name' => 'BP PRIMER EPÓXICO ESTRUCTURAL 60% SÓLIDOS GRIS CLARO']);
 
     $quotation = quotationWithFixedPdfTexts($this->client->id, $this->comercialUser, [
@@ -489,17 +489,17 @@ it('fits eight products with long names on a single letter page', function () {
     // Precondición: con la firma debajo estos datos ocupan 2 hojas, así que la hoja única solo sale del cambio a lado a
     // lado. Si un día caben en 1, el test ya no prueba ese cambio y hay que alargar los datos.
     $stacked = Pdf::loadView('pdf.quotation', [
-        'quotation' => app(BuildQuotationPdfDataAction::class)->execute($quotation),
+        'quotation' => app(QuotationPdfData::class)->forQuotation($quotation),
         'beproLogoBase64' => ImageDataUri::fromFile(public_path(config('quotation.pdf_logos.header'))),
         'pintechLogoBase64' => ImageDataUri::fromFile(public_path(config('quotation.pdf_logos.footer'))),
-        'closingLayout' => RenderQuotationPdfAction::LAYOUT_STACKED,
+        'closingLayout' => QuotationPdfRenderer::LAYOUT_STACKED,
     ])->setPaper('letter');
     $stacked->render();
 
     expect($stacked->getDomPDF()->getCanvas()->get_page_count())
         ->toBe(2, 'Con la firma debajo los datos ya caben en una hoja: alárgalos para seguir probando el cambio a lado a lado.');
 
-    $pdf = app(RenderQuotationPdfAction::class)->execute($quotation);
+    $pdf = app(QuotationPdfRenderer::class)->render($quotation);
 
     expect($pdf->getDomPDF()->getCanvas()->get_page_count())->toBe(1);
 });
@@ -532,7 +532,7 @@ it('signs the quotation pdf with the signature of the user who created it', func
         'created_by' => $this->comercialUser->id,
     ]);
 
-    $signature = app(BuildQuotationPdfDataAction::class)->execute($quotation)['advisor']['signature'];
+    $signature = app(QuotationPdfData::class)->forQuotation($quotation)['advisor']['signature'];
 
     expect($signature)->toStartWith('data:image/png;base64,');
 
@@ -555,7 +555,7 @@ it('leaves the advisor signature empty when the creator has none or the file is 
         'created_by' => $this->comercialUser->id,
     ]);
 
-    expect(app(BuildQuotationPdfDataAction::class)->execute($quotation)['advisor']['signature'])->toBeNull();
+    expect(app(QuotationPdfData::class)->forQuotation($quotation)['advisor']['signature'])->toBeNull();
 })->with([
     'sin firma' => [null],
     'archivo inexistente' => ['signatures/borrada.png'],
@@ -569,7 +569,7 @@ it('formats the free-text area and thickness for the quotation pdf', function (?
         'thickness_mils' => $thickness,
     ]);
 
-    $data = app(BuildQuotationPdfDataAction::class)->execute($quotation);
+    $data = app(QuotationPdfData::class)->forQuotation($quotation);
 
     expect($data['area'])->toBe($expectedArea)
         ->and($data['thickness_mils'])->toBe($expectedThickness);
@@ -601,7 +601,7 @@ it('prints item quantities with the thousands separator', function (string $quan
     ]);
 
     $html = view('pdf.quotation', [
-        'quotation' => app(BuildQuotationPdfDataAction::class)->execute($quotation),
+        'quotation' => app(QuotationPdfData::class)->forQuotation($quotation),
         'beproLogoBase64' => null,
         'pintechLogoBase64' => null,
         'generatedAt' => now()->format('d/m/Y H:i'),

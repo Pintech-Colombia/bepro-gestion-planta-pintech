@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Quotations;
+namespace App\Services\Quotations;
 
 use App\Models\Quotation;
 use App\Support\ImageDataUri;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
 
-class RenderQuotationPdfAction
+class QuotationPdfRenderer
 {
     public const LAYOUT_STACKED = 'stacked';
 
     public const LAYOUT_SIDE_BY_SIDE = 'side_by_side';
 
     public function __construct(
-        private readonly BuildQuotationPdfDataAction $buildQuotationPdfData,
+        private readonly QuotationPdfData $quotationPdfData,
     ) {}
 
     /**
@@ -24,21 +24,21 @@ class RenderQuotationPdfAction
      * lado a lado: DomPDF no sabe de antemano dónde cae la firma, así que se mide renderizando. La segunda pasada solo
      * ocurre cuando la primera no cupo en una hoja.
      */
-    public function execute(Quotation $quotation): DomPdf
+    public function render(Quotation $quotation): DomPdf
     {
         $viewData = [
-            'quotation' => $this->buildQuotationPdfData->execute($quotation),
+            'quotation' => $this->quotationPdfData->forQuotation($quotation),
             'beproLogoBase64' => ImageDataUri::fromFile(public_path(config('quotation.pdf_logos.header'))),
             'pintechLogoBase64' => ImageDataUri::fromFile(public_path(config('quotation.pdf_logos.footer'))),
         ];
 
-        $stacked = $this->render($viewData, self::LAYOUT_STACKED);
+        $stacked = $this->renderLayout($viewData, self::LAYOUT_STACKED);
 
         if ($this->pageCount($stacked) === 1) {
             return $stacked;
         }
 
-        $sideBySide = $this->render($viewData, self::LAYOUT_SIDE_BY_SIDE);
+        $sideBySide = $this->renderLayout($viewData, self::LAYOUT_SIDE_BY_SIDE);
 
         return $this->pageCount($sideBySide) < $this->pageCount($stacked) ? $sideBySide : $stacked;
     }
@@ -46,7 +46,7 @@ class RenderQuotationPdfAction
     /**
      * @param  array<string, mixed>  $viewData
      */
-    private function render(array $viewData, string $closingLayout): DomPdf
+    private function renderLayout(array $viewData, string $closingLayout): DomPdf
     {
         /** @var DomPdf $pdf */
         $pdf = Pdf::loadView('pdf.quotation', [...$viewData, 'closingLayout' => $closingLayout]);

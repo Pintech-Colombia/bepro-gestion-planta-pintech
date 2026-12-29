@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Quotations;
+namespace App\Services\Quotations;
 
 use App\Models\Quotation;
 use App\Models\User;
 use App\Support\NumberFormat;
 use Illuminate\Support\Facades\Storage;
 
-class BuildQuotationPdfDataAction
+class QuotationPdfData
 {
     private const NOT_APPLICABLE = 'N.A.';
 
     /**
      * @return array<string, mixed>
      */
-    public function execute(Quotation $quotation): array
+    public function forQuotation(Quotation $quotation): array
     {
         $quotation->loadMissing(['client', 'creator', 'items.product.category', 'items.productVariant']);
 
