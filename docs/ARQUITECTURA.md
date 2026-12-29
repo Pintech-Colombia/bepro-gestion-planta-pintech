@@ -107,7 +107,9 @@ Un Service **no** abre una transacción para envolver un caso de uso completo: e
   archivo nuevo se borra si la transacción falla.
 - **Cómo decir «no se puede»**: depende de cómo lo muestra la pantalla. `ValidationException` si muestra el error por su
   clave, sea de un campo o del estado del documento (`status`, `sales_order`). `DomainException` si el controlador lo
-  convierte en un aviso. El código nuevo no devuelve un texto ni verdadero o falso para eso.
+  convierte en un aviso. El código nuevo no devuelve un texto ni verdadero o falso para eso. **Borrar es la excepción**:
+  `DeleteUnusedRecordAction` y las Actions que la usan devuelven `false` si hay historial, para que el controlador ofrezca
+  desactivar.
 
 ## 7. Guía rápida
 
@@ -185,8 +187,8 @@ un módulo se buscan las reglas que no tienen test y se cubren primero.
 El test **no** ve: un controlador que guarda dos registros sin transacción, un caso de uso escrito dentro de un Service, una
 Action que solo lee ni un controlador que decide qué hijos se borran. Eso se revisa a mano con §7.
 
-Para seguir un ejemplo: Cotizaciones (`app/Actions/Quotations` y `app/Services/Quotations`), Pedidos
-(`app/Actions/SalesOrders`) y Fórmulas (`app/Actions/Formulas`).
+Para seguir un ejemplo: Cotizaciones (`app/Actions/Quotations` y `app/Services/Quotations`), Productos
+(`app/Actions/Products`), Pedidos (`app/Actions/SalesOrders`) y Fórmulas (`app/Actions/Formulas`).
 
 ## 10. Qué clases no se mueven
 

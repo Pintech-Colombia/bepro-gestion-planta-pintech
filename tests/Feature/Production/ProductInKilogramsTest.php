@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Products\UpdateProductAction;
 use App\Enums\FormulaLineCostingBasis;
 use App\Enums\ProductionOrderStatus;
 use App\Jobs\RecalculateProductDependentCosts;
@@ -23,6 +24,7 @@ use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -212,6 +214,20 @@ it('no cambia la unidad de un producto con historial', function () {
         ->assertSessionHasErrors(['unit_of_measure_id' => Product::UNIT_LOCKED_MESSAGE]);
 
     expect($this->paste->fresh()->unit_of_measure_id)->toBe($this->kg->id);
+});
+
+it('no cambia la unidad si el historial aparece después de validar el formulario', function () {
+    $product = Product::factory()->create(['name' => 'PASTA ROJA', 'unit_of_measure_id' => $this->gallon->id]);
+    // Lo que vio la petición: todavía sin historial. La fórmula llega después.
+    expect($product->unitLocked())->toBeFalse();
+    Formula::factory()->create(['product_id' => $product->id]);
+
+    expect(fn () => app(UpdateProductAction::class)->execute($product, ['name' => 'PASTA VERDE', 'unit_of_measure_id' => $this->kg->id]))
+        ->toThrow(ValidationException::class, Product::UNIT_LOCKED_MESSAGE);
+
+    expect($product->fresh())
+        ->unit_of_measure_id->toBe($this->gallon->id)
+        ->name->toBe('PASTA ROJA');
 });
 
 it('sin historial cambia la unidad y sus presentaciones la siguen', function () {

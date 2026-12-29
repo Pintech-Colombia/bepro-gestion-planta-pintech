@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\Shared\DeleteUnusedRecordAction;
+use App\Actions\Products\DeleteProductAction;
+use App\Actions\Products\UpdateProductAction;
 use App\Enums\Permission;
 use App\Enums\QrDocumentType;
 use App\Enums\RawMaterialType;
@@ -20,24 +21,20 @@ use App\Models\ProductDocument;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\UnitOfMeasure;
-use App\Services\DeactivationGuardService;
 use App\Services\DecimalCalculator;
-use App\Services\ProductionCostRecalculationService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProductController extends Controller
 {
     public function __construct(
-        private readonly ProductionCostRecalculationService $productionCostRecalculationService,
         private readonly DecimalCalculator $calculator,
-        private readonly DeactivationGuardService $deactivationGuard,
-        private readonly DeleteUnusedRecordAction $deleteUnused,
+        private readonly UpdateProductAction $updateProduct,
+        private readonly DeleteProductAction $deleteProduct,
     ) {}
 
     public function index(IndexProductRequest $request): Response
@@ -241,59 +238,10 @@ class ProductController extends Controller
             abort(403, __('No tienes autorización para activar o desactivar productos.'));
         }
 
-        $blocker = DB::transaction(function () use ($product, $validated, $activeChanged): ?string {
-            // Con la fila bloqueada, una orden que se crea a la vez espera (CreateProductionOrderAction toma un bloqueo
-            // compartido sobre el producto) y no puede colarse entre la comprobación y la desactivación.
-            if ($activeChanged) {
-                $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
-                $blocker = $validated['is_active']
-                    ? $this->deactivationGuard->productActivationBlocker($locked)
-                    : $this->deactivationGuard->productBlocker($locked);
-
-                if ($blocker !== null) {
-                    return $blocker;
-                }
-            }
-
-            // El request ya lo revisó, pero sin bloqueo: una OP que se crea a la vez toma un bloqueo compartido sobre el
-            // producto y espera este, así que lo que llegó antes se ve aquí.
-            if (array_key_exists('unit_of_measure_id', $validated)
-                && (int) $validated['unit_of_measure_id'] !== $product->unit_of_measure_id
-                && Product::query()->lockForUpdate()->findOrFail($product->id)->unitLocked()) {
-                throw ValidationException::withMessages(['unit_of_measure_id' => __(Product::UNIT_LOCKED_MESSAGE)]);
-            }
-
-            $product->update($validated);
-
-            // El contenido de una presentación está en la unidad del producto: su unidad es siempre la de él.
-            if ($product->wasChanged('unit_of_measure_id')) {
-                $product->variants()->get()->each->update(['unit_of_measure_id' => $product->unit_of_measure_id]);
-            }
-
-            if ($product->wasChanged('cif_percentage') || $product->wasChanged('price_threshold')) {
-                // `OrLog`: con productos en su fórmula, una línea que no se puede costear (sin peso, sin costo del producto
-                // fuente) no tumba el guardado; queda en el log y se reprecia con el costo que ya tiene.
-                $costRecord = $this->productionCostRecalculationService->recalculateForProductOrLog(
-                    (int) $product->id,
-                    ['cif_or_threshold_changed' => (int) $product->id],
-                    forcePriceRefresh: true,
-                );
-
-                // Sin fórmula de referencia: el precio del producto y el de sus presentaciones con el costo que ya tiene.
-                if ($costRecord === null) {
-                    $this->productionCostRecalculationService->repriceProductWithoutFormula($product);
-                }
-            } elseif ($product->wasChanged(['reference_kg_per_product_unit', 'unit_of_measure_id'])) {
-                // El peso de referencia (o el fijo de una unidad de peso) mueve el costo de los productos que lo llevan en
-                // su fórmula (P13).
-                $this->productionCostRecalculationService->dispatchDependentsOf((int) $product->id);
-            }
-
-            return null;
-        });
-
-        if ($blocker !== null) {
-            Inertia::flash('error', $blocker);
+        try {
+            $this->updateProduct->execute($product, $validated);
+        } catch (DomainException $exception) {
+            Inertia::flash('error', $exception->getMessage());
 
             return back();
         }
@@ -419,14 +367,7 @@ class ProductController extends Controller
     {
         $this->authorize('delete', $product);
 
-        // Sus variantes y documentos se van con él si tampoco tienen historial; si algo lo referencia, la clave foránea
-        // rechaza el borrado y todo se revierte (docs/POLITICA_ELIMINACION.md §3.1).
-        $deleted = $this->deleteUnused->execute($product, function (Product $locked): void {
-            $locked->variants()->get()->each->delete();
-            $locked->productDocuments()->get()->each->delete();
-        });
-
-        if (! $deleted) {
+        if (! $this->deleteProduct->execute($product)) {
             Inertia::flash('error', __('El producto tiene historial (fórmulas, costos, órdenes, cotizaciones o inventario). Desactívalo en su lugar.'));
 
             return back();
