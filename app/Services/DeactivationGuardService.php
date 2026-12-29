@@ -15,6 +15,7 @@ use App\Models\ProductionOrder;
 use App\Models\ProductionOrderPackagingPlan;
 use App\Models\ProductionRemnant;
 use App\Models\ProductVariant;
+use App\Models\RawMaterial;
 use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -94,6 +95,22 @@ class DeactivationGuardService
                 'version' => $line->formula->version,
                 'product' => $line->formula->product?->name,
             ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * También impide eliminarla: con un lote ya tiene historial (`RemoveRawMaterialAction`).
+     */
+    public function rawMaterialBlocker(RawMaterial $rawMaterial): ?string
+    {
+        $hasAvailableBatches = $rawMaterial->inventoryBatches()
+            ->available()
+            ->exists();
+
+        if ($hasAvailableBatches) {
+            return __('No se puede desactivar ni eliminar la materia prima porque tiene lotes activos con stock disponible.');
         }
 
         return null;

@@ -162,7 +162,7 @@ Eliminar un producto sin historial se lleva antes, en la misma transacción, sus
 - **Eliminar:** una Action reutilizable que abre una transacción, bloquea la fila, borra y traduce el `23503` a un
   mensaje de "tiene historial". Cada módulo la usa en su `destroy`.
 - **Desactivar:** endpoint propio por módulo con su permiso y sus reglas de bloqueo (§3.1), como
-  `RawMaterialController`.
+  `RemoveRawMaterialAction` y `ReactivateRawMaterialAction`.
 - **Selectores:** todo selector para documentos nuevos filtra `is_active` (el registro y, en variantes y fórmulas,
   también su producto). Revisar los ~40 puntos que hoy filtran y los que faltan.
 - **Pantallas:** botón "Desactivar/Activar" y botón "Eliminar" separados, cada uno con su permiso; listados con filtro
@@ -183,7 +183,8 @@ fórmulas, clientes, documentos · (4) selectores · (5) usuarios (`hasActivity`
 - ✅ `App\Actions\Shared\DeleteUnusedRecordAction` (intenta el borrado; traduce el `23503` de PostgreSQL y el
   `FOREIGN KEY constraint failed` de SQLite).
 - ✅ `App\Services\DeactivationGuardService`: bloqueos de producto (órdenes en curso), presentación (stock de producto
-  terminado) y bodega (stock u órdenes en curso). `ProductionOrderStatus::open()`.
+  terminado), bodega (stock u órdenes en curso) y, desde el 2026-12-29, materia prima (lotes con saldo).
+  `ProductionOrderStatus::open()`.
 - ✅ Productos (se llevan sus presentaciones y documentos sin historial), presentaciones, bodegas, fórmulas y clientes
   (permiso `clients.deactivate`, casilla "Cliente activo", listado con estado y menú de acciones de fila).
 - ✅ Documentos de producto y de QR: auditados; el archivo se borra con `DB::afterCommit` (si la transacción se revierte,

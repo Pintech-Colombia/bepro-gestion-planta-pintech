@@ -11,8 +11,10 @@ use App\Models\ProductionOrder;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\ShrinkWrapTypeItem;
+use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -78,6 +80,15 @@ class RawMaterialUsageService
         }
 
         return false;
+    }
+
+    /**
+     * Si «eliminar» borra la materia prima de verdad: exige raw_materials.delete y que nunca se haya usado. Si no,
+     * RemoveRawMaterialAction la desactiva. Única fuente de esa decisión para el listado, el detalle y la Action.
+     */
+    public function deletesPermanently(?User $user, RawMaterial $rawMaterial, bool $hasActivity): bool
+    {
+        return $user !== null && Gate::forUser($user)->allows('delete', $rawMaterial) && ! $hasActivity;
     }
 
     /**
