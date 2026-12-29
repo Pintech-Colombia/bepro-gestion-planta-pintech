@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Actions\Users;
 
 use App\Models\User;
-use App\Support\AuditUserAgent;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -20,9 +19,13 @@ use Illuminate\Support\Str;
  */
 class ChangeUserPasswordAction
 {
-    public function execute(User $user, string $password, User $actor): void
+    /**
+     * @param  string|null  $ip  La IP de la petición.
+     * @param  string|null  $userAgent  El navegador, ya pasado por AuditUserAgent: con un byte inválido no se podría guardar el registro.
+     */
+    public function execute(User $user, string $password, User $actor, ?string $ip, ?string $userAgent): void
     {
-        DB::transaction(function () use ($user, $password, $actor): void {
+        DB::transaction(function () use ($user, $password, $actor, $ip, $userAgent): void {
             $user->forceFill([
                 'password' => $password,
                 'remember_token' => Str::random(60),
@@ -37,8 +40,8 @@ class ChangeUserPasswordAction
                 ->performedOn($user)
                 ->event('password_changed')
                 ->withProperties([
-                    'ip' => request()->ip(),
-                    'user_agent' => AuditUserAgent::from(request()),
+                    'ip' => $ip,
+                    'user_agent' => $userAgent,
                 ])
                 ->log($actor->is($user)
                     ? "Contraseña cambiada desde el perfil: {$user->email}"

@@ -64,6 +64,25 @@ test('a user cannot change their own email from the profile', function () {
         ->and($user->email_verified_at)->not->toBeNull();
 });
 
+test('the profile ignores a role or an is_active sent with it', function () {
+    $user = userWithRole(SystemRole::Operator, ['is_active' => true]);
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => 'Nombre nuevo',
+            'email' => $user->email,
+            'role' => SystemRole::SuperAdmin->value,
+            'is_active' => false,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    $user = $user->fresh();
+    expect($user->name)->toBe('Nombre nuevo')
+        ->and($user->is_active)->toBeTrue()
+        ->and($user->getRoleNames()->all())->toBe([SystemRole::Operator->value]);
+});
+
 test('the profile accepts the same email in other letter case and keeps it verified', function () {
     $user = User::factory()->create();
     $user->forceFill(['email' => 'Mixto@Example.com'])->save();
@@ -191,6 +210,57 @@ test('signature can be removed', function () {
     expect($user->refresh()->signature_path)->toBeNull();
     Storage::disk('local')->assertMissing($path);
 });
+
+test('saving the profile without a new signature or asking to remove it keeps the current one', function (array $extra) {
+    $user = User::factory()->create(['signature_path' => 'signatures/current.png']);
+    Storage::disk('local')->put('signatures/current.png', 'content');
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Nombre nuevo', 'email' => $user->email, ...$extra])
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->refresh()->name)->toBe('Nombre nuevo')
+        ->and($user->signature_path)->toBe('signatures/current.png');
+    Storage::disk('local')->assertExists('signatures/current.png');
+})->with([
+    'sin remove_signature' => [[]],
+    'con remove_signature en falso' => [['remove_signature' => false]],
+]);
+
+test('replacing the signature deletes the previous file', function () {
+    $user = User::factory()->create(['signature_path' => 'signatures/old.png']);
+    Storage::disk('local')->put('signatures/old.png', 'old-content');
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'signature' => UploadedFile::fake()->image('firma.png', 200, 50),
+        ])
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->refresh()->signature_path)->not->toBe('signatures/old.png')
+        ->and(Storage::disk('local')->allFiles('signatures'))->toBe([$user->signature_path]);
+});
+
+test('a profile that cannot be saved keeps the previous signature and leaves no new file', function (Closure $change) {
+    $user = User::factory()->create(['name' => 'Nombre original', 'signature_path' => 'signatures/keep_me.png']);
+    Storage::disk('local')->put('signatures/keep_me.png', 'existing-signature');
+    Activity::creating(fn (Activity $activity) => $activity->event === 'updated'
+        ? throw new RuntimeException('auditoría caída')
+        : true);
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Nombre nuevo', 'email' => $user->email, ...$change()])
+        ->assertServerError();
+
+    expect($user->refresh()->name)->toBe('Nombre original')
+        ->and($user->signature_path)->toBe('signatures/keep_me.png')
+        ->and(Storage::disk('local')->allFiles('signatures'))->toBe(['signatures/keep_me.png']);
+})->with([
+    'con una firma nueva' => [fn (): array => ['signature' => UploadedFile::fake()->image('firma.png', 200, 50)]],
+    'quitando la firma' => [fn (): array => ['remove_signature' => true]],
+]);
 
 test('signature upload rejects invalid file type', function () {
     $user = User::factory()->create();
@@ -338,6 +408,25 @@ test('a user changes their own password with the current one, and this session s
 
     Auth::forgetGuards();
     $this->get(route('profile.edit'))->assertOk();
+});
+
+test('the own password change is audited with the real ip and browser, even with invalid bytes', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->withServerVariables(['REMOTE_ADDR' => '10.20.30.40'])
+        ->withHeader('User-Agent', "Firefox/140\xff")
+        ->put(route('profile.password.update'), [
+            'current_password' => 'password',
+            'password' => 'Una-Clave-Nueva-2026',
+            'password_confirmation' => 'Una-Clave-Nueva-2026',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    expect(Activity::query()->where('event', 'password_changed')->sole()->properties->all())
+        ->toBe(['ip' => '10.20.30.40', 'user_agent' => 'Firefox/140?'])
+        ->and(Hash::check('Una-Clave-Nueva-2026', $user->fresh()->password))->toBeTrue();
 });
 
 test('the own password does not change without the current one, and the attempts are limited', function () {

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\Shared\DeleteUnusedRecordAction;
-use App\Actions\Users\AssignUserRoleAction;
 use App\Actions\Users\ChangeUserPasswordAction;
+use App\Actions\Users\CreateUserAction;
+use App\Actions\Users\DeleteUserAction;
+use App\Actions\Users\UpdateUserAction;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Filters\UserFilter;
@@ -16,12 +17,12 @@ use App\Http\Requests\Users\UpdateUserPasswordRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Models\User;
 use App\Services\AssignableRoleService;
-use App\Services\SignatureOptimizerService;
+use App\Support\AuditUserAgent;
 use App\Support\DeploymentEnvironment;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Activitylog\Models\Activity;
@@ -31,8 +32,9 @@ class UserController extends Controller
 {
     public function __construct(
         private readonly AssignableRoleService $assignableRoleService,
-        private readonly DeleteUnusedRecordAction $deleteUnused,
-        private readonly AssignUserRoleAction $assignUserRole,
+        private readonly CreateUserAction $createUser,
+        private readonly UpdateUserAction $updateUser,
+        private readonly DeleteUserAction $deleteUser,
         private readonly ChangeUserPasswordAction $changeUserPassword,
     ) {}
 
@@ -99,38 +101,9 @@ class UserController extends Controller
     /**
      * Guardar nuevo usuario en la base de datos.
      */
-    public function store(StoreUserRequest $request, SignatureOptimizerService $optimizer): RedirectResponse
+    public function store(StoreUserRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
-
-        $signaturePath = null;
-        if ($request->hasFile('signature')) {
-            $signaturePath = $optimizer->optimizeAndStore($request->file('signature'));
-        }
-
-        try {
-            DB::transaction(function () use ($validated, $signaturePath) {
-                $user = new User([
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'phone' => ! empty($validated['phone']) ? $validated['phone'] : null,
-                    'job_title' => ! empty($validated['job_title']) ? $validated['job_title'] : null,
-                    'password' => $validated['password'],
-                    'is_active' => $validated['is_active'],
-                    'signature_path' => $signaturePath,
-                ]);
-                // No es asignable en masa: junto con los demás se descartaría sin avisar.
-                $user->forceFill(['email_verified_at' => now()])->save();
-
-                $this->assignUserRole->execute($user, $validated['role']);
-            });
-        } catch (\Throwable $e) {
-            if ($signaturePath) {
-                Storage::disk(User::SIGNATURE_DISK)->delete($signaturePath);
-            }
-
-            throw $e;
-        }
+        $this->createUser->execute($request->validated(), $request->file('signature'));
 
         Inertia::flash('success', 'Usuario creado exitosamente.');
 
@@ -161,7 +134,7 @@ class UserController extends Controller
      */
     public function updatePassword(UpdateUserPasswordRequest $request, User $user): RedirectResponse
     {
-        $this->changeUserPassword->execute($user, $request->validated('password'), $request->user());
+        $this->changeUserPassword->execute($user, $request->validated('password'), $request->user(), $request->ip(), AuditUserAgent::from($request));
 
         Inertia::flash('success', 'Contraseña cambiada. Sus sesiones abiertas se cerraron.');
 
@@ -171,7 +144,7 @@ class UserController extends Controller
     /**
      * Actualizar usuario.
      */
-    public function update(UpdateUserRequest $request, User $user, SignatureOptimizerService $optimizer): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
         $validated = $request->validated();
 
@@ -182,87 +155,12 @@ class UserController extends Controller
             abort(403, 'No tienes autorización para cambiar el rol de los usuarios.');
         }
 
-        if ($user->id === $request->user()?->id) {
-            if (! $validated['is_active']) {
-                Inertia::flash('error', 'No puedes desactivar tu propia cuenta de usuario.');
-
-                return back();
-            }
-
-            if ($roleChanged) {
-                Inertia::flash('error', 'No puedes cambiar tu propio rol.');
-
-                return back();
-            }
-        }
-
-        // Siempre debe quedar al menos un SuperAdmin activo, o nadie podría recuperar el acceso (docs/MATRIZ_RBAC.md §4).
-        // Es la única regla ligada a un rol: los demás usuarios se protegen por permisos (UserPolicy).
-        $losesSuperAdmin = $user->isSuperAdmin()
-            && (! $validated['is_active'] || $validated['role'] !== SystemRole::SuperAdmin->value);
-
-        $oldSignatureToDelete = null;
-        $newSignaturePath = null;
-
-        if ($request->hasFile('signature')) {
-            $newSignaturePath = $optimizer->optimizeAndStore($request->file('signature'));
-            $oldSignatureToDelete = $user->signature_path;
-            $validated['signature_path'] = $newSignaturePath;
-        } elseif ($request->boolean('remove_signature')) {
-            $oldSignatureToDelete = $user->signature_path;
-            $validated['signature_path'] = null;
-        }
-
         try {
-            $updated = DB::transaction(function () use ($user, $validated, $roleChanged, $losesSuperAdmin): bool {
-                if ($losesSuperAdmin) {
-                    // Bloquear el rol serializa las degradaciones simultáneas: sin esto, dos SuperAdmins que se
-                    // desactivan a la vez verían al otro todavía activo y no quedaría ninguno.
-                    $this->assignableRoleService->lock(SystemRole::SuperAdmin->value);
-
-                    if (! $this->hasOtherActiveSuperAdmin($user)) {
-                        return false;
-                    }
-                }
-
-                // Antes de guardar el usuario: los roles se bloquean primero (AssignUserRoleAction).
-                if ($roleChanged) {
-                    $this->assignUserRole->execute($user, $validated['role']);
-                }
-
-                $user->update([
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'phone' => ! empty($validated['phone']) ? $validated['phone'] : null,
-                    'job_title' => ! empty($validated['job_title']) ? $validated['job_title'] : null,
-                    'is_active' => $validated['is_active'],
-                    ...(array_key_exists('signature_path', $validated)
-                        ? ['signature_path' => $validated['signature_path']]
-                        : []),
-                ]);
-
-                return true;
-            });
-        } catch (\Throwable $e) {
-            if ($newSignaturePath) {
-                Storage::disk(User::SIGNATURE_DISK)->delete($newSignaturePath);
-            }
-
-            throw $e;
-        }
-
-        if (! $updated) {
-            if ($newSignaturePath) {
-                Storage::disk(User::SIGNATURE_DISK)->delete($newSignaturePath);
-            }
-
-            Inertia::flash('error', 'No se puede desactivar o degradar al único super administrador activo del sistema.');
+            $this->updateUser->execute($user, $validated, $request->user(), $request->file('signature'), $request->boolean('remove_signature'));
+        } catch (DomainException $e) {
+            Inertia::flash('error', $e->getMessage());
 
             return back();
-        }
-
-        if ($oldSignatureToDelete) {
-            Storage::disk(User::SIGNATURE_DISK)->delete($oldSignatureToDelete);
         }
 
         Inertia::flash('success', 'Usuario actualizado exitosamente.');
@@ -278,44 +176,19 @@ class UserController extends Controller
      * - Tiene registros en tablas con FK created_by (órdenes, fórmulas, movimientos, etc.).
      * - Tiene actividad registrada vía Spatie activity log.
      */
-    public function destroy(User $user): RedirectResponse
+    public function destroy(Request $request, User $user): RedirectResponse
     {
         $this->authorize('delete', $user);
 
-        if ($user->id === auth()->id()) {
-            Inertia::flash('error', 'No puedes eliminar tu propia cuenta.');
+        try {
+            $deleted = $this->deleteUser->execute($user, $request->user());
+        } catch (DomainException $e) {
+            Inertia::flash('error', $e->getMessage());
 
             return back();
         }
 
-        // La autoría en la auditoría no tiene clave foránea; el resto del historial lo protegen las claves foráneas.
-        if ($user->hasActivity()) {
-            Inertia::flash('error', 'No se puede eliminar el usuario porque tiene actividad registrada en el sistema. Desactiva su cuenta en su lugar.');
-
-            return back();
-        }
-
-        $result = DB::transaction(function () use ($user): string {
-            // Mismo bloqueo que update(): dos SuperAdmins que se eliminan o desactivan a la vez no pueden dejar el
-            // sistema sin ninguno activo.
-            if ($user->isSuperAdmin() && $user->is_active) {
-                $this->assignableRoleService->lock(SystemRole::SuperAdmin->value);
-
-                if (! $this->hasOtherActiveSuperAdmin($user)) {
-                    return 'last_super_admin';
-                }
-            }
-
-            return $this->deleteUnused->execute($user) ? 'deleted' : 'has_history';
-        });
-
-        if ($result === 'last_super_admin') {
-            Inertia::flash('error', 'No se puede eliminar al único super administrador activo del sistema.');
-
-            return back();
-        }
-
-        if ($result === 'has_history') {
+        if (! $deleted) {
             Inertia::flash('error', 'No se puede eliminar el usuario porque tiene registros asociados en el sistema. Desactiva su cuenta en su lugar.');
 
             return back();
@@ -355,10 +228,5 @@ class UserController extends Controller
             'name' => $role->name,
             'label' => SystemRole::labelFor($role->name),
         ];
-    }
-
-    private function hasOtherActiveSuperAdmin(User $user): bool
-    {
-        return User::superAdmins()->active()->whereKeyNot($user->id)->exists();
     }
 }
